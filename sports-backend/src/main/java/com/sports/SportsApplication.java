@@ -285,7 +285,7 @@ public class SportsApplication {
         File cfg = new File("./data/app-config.json");
         if (!cfg.exists()) return null;
         try {
-            return new com.fasterxml.jackson.databind.ObjectMapper().readValue(cfg, Map.class);
+            return new tools.jackson.databind.ObjectMapper().readValue(cfg, Map.class);
         } catch (Exception e) {
             System.err.println("[app-config] 读取应用运行配置失败，回退默认配置: " + e.getMessage());
             return null;
@@ -310,7 +310,7 @@ public class SportsApplication {
             return;
         }
         try {
-            Map<String, Object> c = new com.fasterxml.jackson.databind.ObjectMapper().readValue(cfg, Map.class);
+            Map<String, Object> c = new tools.jackson.databind.ObjectMapper().readValue(cfg, Map.class);
             String type = String.valueOf(c.getOrDefault("type", "")).toLowerCase();
             String host = str(c.get("host"), "localhost");
             String port = str(c.get("port"), "3306");

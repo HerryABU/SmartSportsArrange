@@ -1,8 +1,8 @@
 package com.sports.service.excel;
 
 import com.alibaba.excel.EasyExcel;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.dto.excel.*;
 import com.sports.entity.arrange.Arrangement;
 import com.sports.entity.athlete.Athlete;
@@ -480,8 +480,8 @@ public class ExcelService {
         } else if (cmObj instanceof String) {
             // JSON string from multipart form
             try {
-                columnMap = new com.fasterxml.jackson.databind.ObjectMapper()
-                        .readValue((String) cmObj, new com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {});
+                columnMap = new tools.jackson.databind.ObjectMapper()
+                        .readValue((String) cmObj, new tools.jackson.core.type.TypeReference<Map<String, String>>() {});
             } catch (Exception e) {
                 throw new RuntimeException("columnMap 解析失败: " + e.getMessage());
             }

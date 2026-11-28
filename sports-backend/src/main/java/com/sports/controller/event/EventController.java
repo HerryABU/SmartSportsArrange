@@ -25,7 +25,7 @@ import com.sports.common.util.ExportNaming;
 public class EventController {
 
     private final EventService eventService;
-    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final tools.jackson.databind.ObjectMapper objectMapper;
 
     @GetMapping
     public ApiResponse<List<Event>> list(

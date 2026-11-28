@@ -1,8 +1,8 @@
 package com.sports.service.referee;
 
 import com.alibaba.excel.EasyExcel;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.entity.referee.Referee;
 import com.sports.entity.user.User;
 import com.sports.repository.referee.RefereeRepository;
@@ -318,7 +318,7 @@ public class RefereeService {
     private String writeJson(List<String> items) {
         try {
             return MAPPER.writeValueAsString(items);
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new RuntimeException("序列化专长项目失败: " + e.getMessage());
         }
     }
@@ -328,7 +328,7 @@ public class RefereeService {
         if (json == null || json.isBlank()) return new ArrayList<>();
         try {
             return MAPPER.readValue(json, new TypeReference<List<String>>() {});
-        } catch (IOException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             return new ArrayList<>();
         }
     }

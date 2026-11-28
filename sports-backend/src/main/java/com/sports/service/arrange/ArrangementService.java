@@ -1,7 +1,7 @@
 package com.sports.service.arrange;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.common.util.Grades;
 import com.sports.common.util.QualifyPolicy;
 import com.sports.collab.ScheduleCollaborationService;

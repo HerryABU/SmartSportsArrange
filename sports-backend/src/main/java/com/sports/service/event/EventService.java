@@ -1,7 +1,7 @@
 package com.sports.service.event;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.entity.event.Event;
 import com.sports.common.util.QualifyPolicy;
 import com.sports.repository.event.EventRepository;
@@ -38,10 +38,9 @@ public class EventService {
     private final RegistrationRepository registrationRepository;
 
     /** 仅用于「部分更新」的字段合并；忽略未知属性，避免前端多传键导致 400 */
-    private final ObjectMapper objectMapper = new ObjectMapper()
-            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-            .configure(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
+    private final ObjectMapper objectMapper = tools.jackson.databind.json.JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     /** 查询所有启用的项目 */
     @Transactional(readOnly = true)
@@ -836,12 +835,12 @@ public class EventService {
         }
         List<Map<String, Object>> items = new ArrayList<>();
         try {
-            com.fasterxml.jackson.databind.JsonNode root = objectMapper.readTree(text);
-            com.fasterxml.jackson.databind.JsonNode arr = root.isArray() ? root : root.path("events");
+            tools.jackson.databind.JsonNode root = objectMapper.readTree(text);
+            tools.jackson.databind.JsonNode arr = root.isArray() ? root : root.path("events");
             if (arr == null || !arr.isArray()) {
                 throw new IllegalArgumentException("JSON 结构不正确：应为数组，或含 events 数组的对象");
             }
-            for (com.fasterxml.jackson.databind.JsonNode n : arr) {
+            for (tools.jackson.databind.JsonNode n : arr) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> m = objectMapper.convertValue(n, Map.class);
                 items.add(m);

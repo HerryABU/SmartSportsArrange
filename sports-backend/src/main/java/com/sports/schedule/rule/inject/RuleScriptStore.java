@@ -1,7 +1,7 @@
 package com.sports.schedule.rule.inject;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.entity.system.SystemConfig;
 import com.sports.repository.system.SystemConfigRepository;
 import org.springframework.stereotype.Component;

@@ -1,6 +1,6 @@
 package com.sports.controller.arrange;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.common.web.ApiResponse;
 import com.sports.service.arrange.ArrangementService;
 import com.sports.service.audit.AuditService;
@@ -78,7 +78,7 @@ public class ArrangementController {
         Object raw = body.get("scripts");
         List<com.sports.schedule.rule.inject.RuleScript> scripts = raw == null
                 ? List.of()
-                : objectMapper.convertValue(raw, new com.fasterxml.jackson.core.type.TypeReference<
+                : objectMapper.convertValue(raw, new tools.jackson.core.type.TypeReference<
                         List<com.sports.schedule.rule.inject.RuleScript>>() {
                 });
         List<com.sports.schedule.rule.inject.RuleScript> saved = ruleInjectionService.save(scripts);

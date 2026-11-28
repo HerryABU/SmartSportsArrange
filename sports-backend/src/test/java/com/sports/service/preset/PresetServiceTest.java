@@ -120,7 +120,7 @@ class PresetServiceTest {
         assertTrue(builtin.getTemplatesJson().contains("混合组"));
         assertTrue(builtin.getTemplatesJson().contains("4×100米接力"));
         // 内置模板数量锁定 21 条：防止以后增删条目时注释/文案与实际数据再次漂移
-        assertEquals(21, new com.fasterxml.jackson.databind.ObjectMapper()
+        assertEquals(21, new tools.jackson.databind.ObjectMapper()
                 .readTree(builtin.getTemplatesJson()).size());
     }
 

@@ -1,7 +1,7 @@
 package com.sports.service.preset;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.sports.entity.preset.ScheduleOrderPreset;
 import com.sports.repository.preset.ScheduleOrderPresetRepository;
 import com.sports.service.system.SystemService;
