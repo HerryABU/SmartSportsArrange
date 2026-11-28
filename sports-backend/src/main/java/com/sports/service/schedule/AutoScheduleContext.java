@@ -90,6 +90,12 @@ public class AutoScheduleContext {
     /** 自动推算（unlimited/minimize）时给算法放宽的「天数上界」：estimatedDays + 缓冲，
      *  使求解器有空间把兼项事件错开到不同天——无时间约束，而非卡死在 estimatedDays 这一硬上限 */
     public int maxDays;
+    /**
+     * 多天错开开关：可用比赛日 > 1 时，有共同运动员的项目必须尽量分散到不同天，
+     * 即便径田可顺延/可并行也要错开。days=0/-1 自动放宽天数后同样为 true，
+     * 表示「无时间约束」已交给算法，由算法自行决定在哪天错开。
+     */
+    public boolean spreadSharedAcrossDays;
     public List<Window> windows;
     /** 全校避让时段（GLOBAL） */
     public List<AdminTimeProtection> globalBlocks;

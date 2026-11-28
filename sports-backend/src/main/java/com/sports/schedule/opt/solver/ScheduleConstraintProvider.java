@@ -74,9 +74,20 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
     private static volatile boolean minimizeDaysMode = false;
     private static final int MINIMIZE_DAY_FACTOR = 5;
 
+    /**
+     * 多天错开：可用比赛日 > 1 时，有共同运动员的项目应尽量分散到不同天。
+     * 与 {@link #minimizeDaysMode} 一样由 ScheduleService 通过静态桥设置并复位。
+     */
+    private static volatile boolean spreadSharedDaysMode = false;
+
     /** 由 ScheduleService 在求解前调用；求解结束必须复位，避免污染后续请求。 */
     public static void setMinimizeDaysMode(boolean v) {
         minimizeDaysMode = v;
+    }
+
+    /** 多天错开开关（Timefold 由反射实例化，拿不到请求级配置，只能走静态桥）。 */
+    public static void setSpreadSharedDaysMode(boolean v) {
+        spreadSharedDaysMode = v;
     }
 
     /** 当前跨天惩罚：`尽可能减少` 时放大，其余情况用基准值。 */
@@ -118,6 +129,8 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
                 mustNotOverlapInBin(cf),
                 groupMustStartTogether(cf),
                 athleteMustNotClash(cf),
+                spreadSharedAcrossDays(cf),
+                fieldAfterTrack(cf),
                 projectBlockContiguity(cf),
                 keepRealDuration(cf),
                 preferEarlierDay(cf),
@@ -307,6 +320,43 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
                         && a.sharesAthlete(b) && athleteClash(a, b))
                 .penalize(HardMediumSoftScore.ONE_MEDIUM)
                 .asConstraint("athleteMustNotClash");
+    }
+
+    /**
+     * 软：多天时把有共同运动员的项目错开到不同天——即使径田可并行也不挤在同一天。
+     * 与 preferEarlierDay（压缩工期）形成对冲：错开是「兼项规避」的主动手段。
+     */
+    private Constraint spreadSharedAcrossDays(ConstraintFactory cf) {
+        return cf.forEachIncludingUnassigned(ScheduleUnit.class)
+                .filter(u -> spreadSharedDaysMode && u.isPlaced() && u.hasAthletes())
+                .join(ScheduleUnit.class, Joiners.lessThan(ScheduleUnit::getKey))
+                .filter((a, b) -> b.isPlaced() && b.hasAthletes()
+                        && a.sharesAthlete(b)
+                        && a.getPlacement().getDay() == b.getPlacement().getDay())
+                .penalize(HardMediumSoftScore.ONE_SOFT, (a, b) -> 50)
+                .asConstraint("spreadSharedAcrossDays");
+    }
+
+    /**
+     * 软：径赛优先、田赛后放——同一运动员的田赛若早于/紧贴径赛结束，记软罚分。
+     * 只影响排序偏好，不改变「径田可顺延」的非致命分级。
+     */
+    private Constraint fieldAfterTrack(ConstraintFactory cf) {
+        return cf.forEachIncludingUnassigned(ScheduleUnit.class)
+                .filter(u -> u.isPlaced() && u.hasAthletes())
+                .join(ScheduleUnit.class, Joiners.lessThan(ScheduleUnit::getKey))
+                .filter((a, b) -> b.isPlaced() && b.hasAthletes()
+                        && a.isTrack() != b.isTrack()
+                        && a.sharesAthlete(b)
+                        && a.getPlacement().getDay() == b.getPlacement().getDay())
+                .penalize(HardMediumSoftScore.ONE_SOFT, (a, b) -> {
+                    ScheduleUnit field = a.isTrack() ? b : a;
+                    ScheduleUnit track = a.isTrack() ? a : b;
+                    int fieldStart = field.getPlacement().getAbsoluteStartMinute();
+                    int trackEnd = track.getPlacement().getAbsoluteStartMinute() + track.getDuration();
+                    return fieldStart < trackEnd + CONFLICT_BUFFER_MIN ? 10 : 0;
+                })
+                .asConstraint("fieldAfterTrack");
     }
 
     /**

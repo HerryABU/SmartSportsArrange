@@ -371,7 +371,9 @@ public class ScheduleService {
         //                   毫秒级、可复现、可解释；跳过求解器/GA/LNS，其余（自检/下界/协作/告警）全链路共用。
         // OPTIMIZE（优化模式，缺省）：既有行为完全不变——Timefold 组合求解 + GA + LNS，
         //                   规则引擎的解作为求解器的初始解（规则是起点，优化是提升）。
-        RuleScheduleConfig ruleConfig = RuleScheduleConfig.from(override);
+        // 必须从准备后的 cfg 解析：prepare 会把 days=0/-1 规范化为 unlimited/minimize、
+        // 写出 dayMode 与 spreadSharedAcrossDays；用原始 override 会让这些契约全部丢失。
+        RuleScheduleConfig ruleConfig = RuleScheduleConfig.from(cfg);
         // AI 模式专属：道次款型（默认「ai」由模型输出派遣优先级）自本次编排起贯穿整条放置链，
         // 一路传到 ArrangementService.arrange → LaneAdvisorService；非 AI 模式传 null = 既有口径。
         String laneStyleRule = ruleConfig.aiMode() ? ruleConfig.aiLaneStyle() : null;
@@ -393,6 +395,9 @@ public class ScheduleService {
         // 不在 Spring 容器里，拿不到请求级配置 → 走静态桥（同 RuleInjectionHolder 模式）。
         // 必须 finally 复位：静态状态会跨请求存活，忘了复位会污染后续所有编排。
         ScheduleConstraintProvider.setMinimizeDaysMode(minimizeDays);
+        // 多天错开开关同样走静态桥：Timefold 约束与规则/贪心共用同一份口径，
+        // 且必须 finally 复位，避免跨请求污染。
+        ScheduleConstraintProvider.setSpreadSharedDaysMode(ctx.spreadSharedAcrossDays);
         try {
             if (ruleConfig.ruleMode()) {
                 solveComponent.fillSolvedFromRules(units, trackPool, fieldPool, dedicatedPools, mainVenueCode,
@@ -405,6 +410,7 @@ public class ScheduleService {
             }
         } finally {
             ScheduleConstraintProvider.setMinimizeDaysMode(false);
+            ScheduleConstraintProvider.setSpreadSharedDaysMode(false);
         }
         if (solverStat[0] > 0) {
             log.info("约束求解: 采用 {} 个项目的位置与时长，求解后残余兼项冲突 {} 处",

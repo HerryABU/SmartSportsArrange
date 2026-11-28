@@ -45,20 +45,31 @@ public final class ScheduleAnalysisMath {
      * 该默认值必须与 {@code ArrangementService.resolveLanes} 对齐，否则赛程时长估算与道次编排会不一致。</p>
      */
     public static int concurrencyOf(Event e) {
+        int capacity = venueCapacity(e);
+        // 标准口径（逻辑反转）：项目先定义「每组需要多少人」(maxPerHeat)，
+        // 再与场地容量取小，得到每组实际几道；报名人数由调用方除以此值得到几组。
+        // maxPerHeat 旧语义是「每组上限」且从未参与计算，本次反转后成为唯一主定义。
+        Integer need = e.getMaxPerHeat();
+        if (need != null && need > 0) return Math.max(1, Math.min(need, capacity));
         Integer c = e.getConcurrency();
-        if (c != null && c > 0) return c;
+        if (c != null && c > 0) return Math.max(1, Math.min(c, capacity));
         if (Boolean.FALSE.equals(e.getTrack())) {
-            // 田赛回退链：显式 groupSize（每组次几人，如田赛工位数）> 默认工位数(8)
             Integer gs = e.getGroupSize();
-            if (gs != null && gs > 0) return gs;
+            if (gs != null && gs > 0) return Math.max(1, Math.min(gs, capacity));
             return DEFAULT_FIELD_GROUP;
         }
-        // 径赛回退链：groupSize（每组次几人/泳道数，如游泳）> 道次数 > 默认道次
         Integer gs = e.getGroupSize();
-        if (gs != null && gs > 0) return gs;
+        if (gs != null && gs > 0) return Math.max(1, Math.min(gs, capacity));
+        return capacity;
+    }
+
+    /** 场地容量：径赛=跑道数（laneCount/defaultLanes），田赛=默认工位数。 */
+    private static int venueCapacity(Event e) {
+        if (Boolean.FALSE.equals(e.getTrack())) return DEFAULT_FIELD_GROUP;
         Integer lc = e.getLaneCount();
         if (lc != null && lc > 0) return lc;
-        return e.getDefaultLanes() != null && e.getDefaultLanes() > 0 ? e.getDefaultLanes() : 8;
+        Integer dl = e.getDefaultLanes();
+        return dl != null && dl > 0 ? dl : 8;
     }
 
     /**

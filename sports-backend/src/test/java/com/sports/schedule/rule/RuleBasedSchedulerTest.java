@@ -43,13 +43,13 @@ class RuleBasedSchedulerTest {
 
     private RuleUnit unit(String key, String pool, int rawDur, long... athletes) {
         List<Placement> cands = grid(pool, 2, 300);
-        return new RuleUnit(key, 1L, key, "高一", true, pool, null,
+        return new RuleUnit(key, 1L, key, "高一", true, false, pool, null,
                 5, rawDur, Math.max(10, rawDur * 35 / 100), athletes, cands);
     }
 
     private RuleScheduleConfig cfg() {
         return new RuleScheduleConfig("rule", true, false, Policy.REGISTRATION, 15, 8, true,
-                RuleScheduleConfig.DEFAULT_AI_ROUNDS, RuleScheduleConfig.DEFAULT_AI_LANE_STYLE);
+                RuleScheduleConfig.DEFAULT_AI_ROUNDS, RuleScheduleConfig.DEFAULT_AI_LANE_STYLE, false, "fixed");
     }
 
     // ---------- 核心属性 ----------
@@ -62,9 +62,9 @@ class RuleBasedSchedulerTest {
         for (int off = 0; off + 10 <= 300; off += 5) {
             one.add(placement("径赛", 0, 0, 1, "d", "上午", 480 + off, 480, 300));
         }
-        RuleUnit a = new RuleUnit("A", 1L, "A", "高一", true, "径赛", null,
+        RuleUnit a = new RuleUnit("A", 1L, "A", "高一", true, false, "径赛", null,
                 5, 30, 10, new long[]{101}, one);
-        RuleUnit b = new RuleUnit("B", 2L, "B", "高一", true, "径赛", null,
+        RuleUnit b = new RuleUnit("B", 2L, "B", "高一", true, false, "径赛", null,
                 5, 20, 10, new long[]{102}, one);
         RulePlan plan = scheduler.plan(List.of(a, b), cfg());
         assertEquals(2, plan.placedCount());
@@ -114,9 +114,9 @@ class RuleBasedSchedulerTest {
     @DisplayName("田赛分组同刻开赛：同 groupKey 的单元落在同日同分钟")
     void fieldGroupSameStart() {
         List<Placement> cands = grid("田赛", 2, 300);
-        RuleUnit a = new RuleUnit("A", 1L, "A", "高一", false, "田赛", "G1",
+        RuleUnit a = new RuleUnit("A", 1L, "A", "高一", false, false, "田赛", "G1",
                 5, 60, 25, new long[]{1, 2}, cands);
-        RuleUnit b = new RuleUnit("B", 2L, "B", "高一", false, "田赛", "G1",
+        RuleUnit b = new RuleUnit("B", 2L, "B", "高一", false, false, "田赛", "G1",
                 5, 60, 25, new long[]{3, 4}, cands);
         RulePlan plan = scheduler.plan(List.of(a, b), cfg());
         assertEquals(2, plan.placedCount());
@@ -137,7 +137,7 @@ class RuleBasedSchedulerTest {
             for (int off = 0; off + 10 <= 300; off += 5) {
                 one.add(placement("径赛", 0, 0, 1, "d", "上午", 480 + off, 480, 300));
             }
-            units.add(new RuleUnit("U" + i, (long) i, "U" + i, "高一", true, "径赛", null,
+            units.add(new RuleUnit("U" + i, (long) i, "U" + i, "高一", true, false, "径赛", null,
                     5, 60, 21, new long[]{seed++, seed++}, one));
         }
         RulePlan plan = scheduler.plan(units, cfg());
@@ -151,7 +151,7 @@ class RuleBasedSchedulerTest {
         for (int off = 0; off + 10 <= 15; off += 5) {
             tiny.add(placement("径赛", 0, 0, 1, "d", "上午", 480 + off, 480, 15));
         }
-        RuleUnit big = new RuleUnit("BIG", 9L, "BIG", "高一", true, "径赛", null,
+        RuleUnit big = new RuleUnit("BIG", 9L, "BIG", "高一", true, false, "径赛", null,
                 5, 60, 21, new long[]{99}, tiny);
         RulePlan p2 = scheduler.plan(List.of(big), cfg());
         assertEquals(0, p2.placedCount());
@@ -206,9 +206,9 @@ class RuleBasedSchedulerTest {
     void leastConflictFallbackHonest() {
         // 构造：运动员 9 的每分钟都被占用 → 第二个单元只能冲突最少
         List<Placement> cands = grid("径赛", 1, 120);
-        RuleUnit a = new RuleUnit("A", 1L, "A", "高一", true, "径赛", null,
+        RuleUnit a = new RuleUnit("A", 1L, "A", "高一", true, false, "径赛", null,
                 5, 60, 21, new long[]{9}, cands);
-        RuleUnit b = new RuleUnit("B", 2L, "B", "高一", true, "径赛", null,
+        RuleUnit b = new RuleUnit("B", 2L, "B", "高一", true, false, "径赛", null,
                 5, 60, 21, new long[]{9}, cands);
         RulePlan plan = scheduler.plan(List.of(a, b), cfg());
         assertEquals(2, plan.placedCount());

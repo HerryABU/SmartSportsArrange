@@ -250,6 +250,8 @@ public class ArrangementAllocator {
                 for (int l = 0; l < lanes; l++) if (!laneTaken[h][l]) freeLanes.add(l + 1);
                 List<Arrangement> pending = inHeat.stream()
                         .filter(a -> a.getLane() == null).collect(Collectors.toList());
+                // 不满员组：两边不选，只从中间向两翼取道（8 道 6 人 → 4,5,3,6,2,7）
+                freeLanes = innerLanesFirst(freeLanes, lanes, pending.size());
                 List<Arrangement> shuffled = new ArrayList<>(pending);
                 if (rnd != null) {
                     Collections.shuffle(shuffled, rnd);
@@ -280,7 +282,9 @@ public class ArrangementAllocator {
                 for (int l = 0; l < lanes; l++) {
                     if (!laneTaken[h][l]) free.add(l + 1);
                 }
-                int[] freeLanes = free.stream().mapToInt(Integer::intValue).toArray();
+                // 不满员组：两边不选，先按「中间向两翼」收敛可用道集合，再交给匈牙利求公平分配
+                int[] freeLanes = innerLanesFirst(free, lanes, pending.size())
+                        .stream().mapToInt(Integer::intValue).toArray();
 
                 long[][] cost = new long[pending.size()][freeLanes.length];
                 for (int i = 0; i < pending.size(); i++) {
@@ -755,24 +759,35 @@ public class ArrangementAllocator {
 
     // ==================== 辅助方法 ====================
 
+    /**
+     * 标准分道法（两边不选）：不满员组从中间道向两翼取道，空出最外侧两边道。
+     * 8 道 6 人 → {4,5,3,6,2,7}（1、8 道不选）；满员组原样返回，所有道都被占用。
+     * 公共下游共用，确保班级均衡 / 规划层 / 蛇形三种款型口径一致。
+     */
+    private static List<Integer> innerLanesFirst(List<Integer> free, int lanes, int need) {
+        if (need >= free.size()) return free;
+        double center = (lanes + 1) / 2.0;
+        List<Integer> sorted = new ArrayList<>(free);
+        sorted.sort(Comparator.comparingDouble((Integer l) -> Math.abs(l - center)).thenComparingInt(l -> l));
+        return new ArrayList<>(sorted.subList(0, Math.min(need, sorted.size())));
+    }
 
     public static int resolveLanes(Event e) {
-        // 项目内并发人数优先：田赛 = 同时进行的工位数（X 人一批）；径赛 = 每组道次数
+        // 标准口径（逻辑反转）：先定义「每组需要多少人」(maxPerHeat)，与实际报名人数相除得组数，
+        // 每组几道 = min(需要人数, 场地容量)。场地容量：径赛=跑道数，田赛=默认工位数。
+        // 导入时「道次列填 0」令 defaultLanes=0，绝不能返回 0/1（每人独占一组或除零）。
+        int capacity = Boolean.FALSE.equals(e.getTrack()) ? DEFAULT_FIELD_GROUP
+                : (e.getLaneCount() != null && e.getLaneCount() > 0 ? e.getLaneCount()
+                : (e.getDefaultLanes() != null && e.getDefaultLanes() > 0 ? e.getDefaultLanes() : 8));
+        Integer need = e.getMaxPerHeat();
+        if (need != null && need > 0) return Math.max(1, Math.min(need, capacity));
         Integer c = e.getConcurrency();
-        if (c != null && c > 0) return c;
+        if (c != null && c > 0) return Math.max(1, Math.min(c, capacity));
         if (Boolean.FALSE.equals(e.getTrack())) {
-            // 田赛回退链：groupSize（每组工位数）> 默认工位数。
-            // 注意：导入时「道次列填 0」令 defaultLanes=0，绝不能返回 0/1，否则批量编排落入
-            // 「每人独占一组」（形同未编排）或除零；故缺失时给合理默认工位数 8。
             Integer gs = e.getGroupSize();
-            if (gs != null && gs > 0) return gs;
-            return DEFAULT_FIELD_GROUP;
+            return gs != null && gs > 0 ? Math.max(1, Math.min(gs, capacity)) : DEFAULT_FIELD_GROUP;
         }
-        Integer lc = e.getLaneCount();
-        if (lc != null && lc > 0) return lc;
-        Integer dl = e.getDefaultLanes();
-        if (dl != null && dl > 0) return dl;
-        return 8;
+        return capacity;
     }
 
 }

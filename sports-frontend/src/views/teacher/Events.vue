@@ -455,9 +455,10 @@
             <div class="form-tip">按<b>百分比</b>筛选：取前 P%（向上取整、至少 1 人、至多全员）。
               改这里会自动算出上面的人数；两者都填时<b>百分比优先</b>（人数带默认值 8，否则会被它悄悄顶掉）</div>
           </el-form-item>
-          <el-form-item label="每组上限">
+          <el-form-item label="每组需要人数">
             <el-input-number v-model="formData.maxPerHeat" :min="1" :max="12" style="width: 100%" />
-            <div class="form-tip">单组最多人数（一般等于道次数）</div>
+            <div class="form-tip">标准口径：先定每组需要多少人，再按实际报名人数与场地容量算几组、
+              每组几道；不满员组从中间道向两翼排，<b>两边道不选</b>（8 道 6 人占 4/5/3/6/2/7）</div>
           </el-form-item>
         </template>
         <el-form-item label="排名顺序" v-if="formData.eventType !== '径赛'">

@@ -18,6 +18,7 @@ public record RuleUnit(
         String eventName,
         String grade,
         boolean track,
+        boolean sprint,             // 短跑（100/200 米）：与田赛兼项时须留更大赶场缓冲
         String poolLabel,           // 并发池：径赛 / 田赛 / 专用场地池
         String groupKey,            // 田赛分组（null = 普通单元）
         int interval,               // 项目间隔（分钟）

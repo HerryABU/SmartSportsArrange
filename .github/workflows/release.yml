@@ -1,8 +1,8 @@
 name: Release
 
-# 打 tag 即打包发布：v2.9.0 → 校验 tag 与版本一致 → 编译打包 jar → GitHub Release 附带 jar。
+# 打 tag 即打包发布：v2.9.2 → 校验 tag 与版本一致 → 编译打包 jar → GitHub Release 附带 jar。
 # 参考 nvs/.github/workflows/release.yml。
-# - 只认 v<数字> 开头的 tag（如 v2.9.0），打错版本校验直接失败，不发错误包。
+# - 只认 v<数字> 开头的 tag（如 v2.9.2），打错版本校验直接失败，不发错误包。
 # - 构建链与 ci.yml 一致：前端 vite → resources/static → mvn package -DskipTests；
 #   无 onnx 自动跳过、照常打包（AI 能力缺失不影响发布）。
 # - workflow_dispatch 手动触发只构建留 artifact，不创建 Release（避免误发）。

@@ -119,4 +119,35 @@ class RuleScheduleConfigTest {
                 RuleScheduleConfig.from(null).conflictBufferMinutes(),
                 "未显式传 ruleConflictBufferMinutes 时必须回落到同一真相源");
     }
+
+    @Test
+    @DisplayName("时间三态：0/-1 的无约束口径必须传到规则层，不能被放宽后的 days 误判为固定天数")
+    void noConstraintDayModeReachesRuleLayer() {
+        Map<String, Object> unlimited = new HashMap<>();
+        unlimited.put("mode", "rule");
+        unlimited.put("dayMode", "unlimited");
+        unlimited.put("days", 10);   // prepare 会把 0 放宽成 maxDays，不能再据此反推 fixed
+        RuleScheduleConfig u = RuleScheduleConfig.from(unlimited);
+        assertEquals("unlimited", u.dayMode());
+        assertTrue(u.spreadSharedAcrossDays(), "无时间约束时须把项目错开到不同天交给算法决定");
+
+        Map<String, Object> minimize = new HashMap<>();
+        minimize.put("mode", "rule");
+        minimize.put("dayMode", "minimize");
+        RuleScheduleConfig m = RuleScheduleConfig.from(minimize);
+        assertEquals("minimize", m.dayMode());
+        assertTrue(m.spreadSharedAcrossDays());
+
+        Map<String, Object> fixedOne = new HashMap<>();
+        fixedOne.put("mode", "rule");
+        fixedOne.put("dayMode", "fixed");
+        fixedOne.put("days", 1);
+        assertFalse(RuleScheduleConfig.from(fixedOne).spreadSharedAcrossDays());
+
+        Map<String, Object> fixedTwo = new HashMap<>();
+        fixedTwo.put("mode", "rule");
+        fixedTwo.put("dayMode", "fixed");
+        fixedTwo.put("days", 2);
+        assertTrue(RuleScheduleConfig.from(fixedTwo).spreadSharedAcrossDays());
+    }
 }

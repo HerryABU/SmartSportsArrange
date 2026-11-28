@@ -29,7 +29,9 @@ public record RuleScheduleConfig(
         int advanceCount,
         boolean conflictCheckEnabled,
         int aiAdversarialRounds,
-        String aiLaneStyle) {
+        String aiLaneStyle,
+        boolean spreadSharedAcrossDays,
+        String dayMode) {
 
     /** 规则模式标识（config.mode 的合法值，大小写不敏感） */
     public static final String MODE_RULE = "rule";
@@ -50,7 +52,7 @@ public record RuleScheduleConfig(
     public static final RuleScheduleConfig DEFAULT = new RuleScheduleConfig(
             MODE_OPTIMIZE, false, false, FixedLaneAssignment.Policy.REGISTRATION,
             DEFAULT_CONFLICT_BUFFER, DEFAULT_ADVANCE_COUNT, true,
-            DEFAULT_AI_ROUNDS, DEFAULT_AI_LANE_STYLE);
+            DEFAULT_AI_ROUNDS, DEFAULT_AI_LANE_STYLE, false, "fixed");
 
     /**
      * 从编排请求 config 解析（不修改原 Map）。
@@ -74,14 +76,24 @@ public record RuleScheduleConfig(
                 intVal(config.get("ruleAdvanceCount"), DEFAULT_ADVANCE_COUNT),
                 boolVal(config.get("ruleConflictCheckEnabled"), true),
                 intVal(config.get("aiAdversarialRounds"), DEFAULT_AI_ROUNDS),
-                str(config.get("aiLaneStyle"), DEFAULT_AI_LANE_STYLE));
+                str(config.get("aiLaneStyle"), DEFAULT_AI_LANE_STYLE),
+                // 准备阶段已把「可用比赛日 > 1」写成显式标志；缺省回退按 dayMode/days 推导，
+                // 兼容未走 prepare 的旧调用（单测/外部直接调用）。
+                boolVal(config.get("spreadSharedAcrossDays"),
+                        deriveSpread(str(config.get("dayMode"), "fixed"), intVal(config.get("days"), 1))),
+                str(config.get("dayMode"), "fixed"));
     }
 
     /** 规则模式专属键（供前端文档与日志观测） */
     public static final List<String> KNOWN_KEYS = List.of(
             "mode", "ruleLanePolicy", "ruleConflictBufferMinutes",
             "ruleAdvanceCount", "ruleConflictCheckEnabled",
-            "aiAdversarialRounds", "aiLaneStyle");
+            "aiAdversarialRounds", "aiLaneStyle", "spreadSharedAcrossDays", "dayMode");
+
+    /** 多天错开回退推导：unlimited/minimize 或显式 days>1 都要错开共同运动员的项目。 */
+    private static boolean deriveSpread(String dayMode, int days) {
+        return "unlimited".equals(dayMode) || "minimize".equals(dayMode) || days > 1;
+    }
 
     private static String str(Object v, String dflt) {
         return v == null ? dflt : String.valueOf(v);

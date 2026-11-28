@@ -243,6 +243,7 @@ public class ScheduleSolveComponent {
             String key = "u" + i;
             unitByKey.put(key, u);
             ruleUnits.add(new RuleUnit(key, u.event.getId(), u.event.getName(), u.grade, u.track,
+                    isSprint(u.event.getDistanceType(), u.event.getCode()),
                     pool.label, u.track ? null : event2Group.get(u.event.getId()),
                     Math.max(SchedulePlacementMath.intervalOf(u, unitInterval), 1), u.rawDuration, floor,
                     SchedulePlacementMath.sortedAthletes(u), cands));
@@ -271,6 +272,17 @@ public class ScheduleSolveComponent {
         }
         log.info("规则编排: 排入 {}/{} 个单元, 残余兼项冲突 {} 处, 耗时 {}ms",
                 plan.placedCount(), ruleUnits.size(), plan.residualConflicts(), plan.elapsedMillis());
+    }
+
+    /**
+     * 短跑判定：distanceType="短跑" 或项目编码为 100/200 米（男女通用）。
+     * 短跑后赶田赛需要更大缓冲，仅用于排布偏好，不改变冲突分级口径。
+     */
+    private static boolean isSprint(String distanceType, String code) {
+        if (distanceType != null && distanceType.contains("短")) return true;
+        if (code == null) return false;
+        String c = code.trim().toUpperCase();
+        return c.equals("100M") || c.equals("100F") || c.equals("200M") || c.equals("200F");
     }
 
 

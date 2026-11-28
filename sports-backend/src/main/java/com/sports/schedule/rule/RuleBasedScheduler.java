@@ -1,6 +1,8 @@
 package com.sports.schedule.rule;
 
+import com.sports.schedule.core.math.ConflictMath;
 import com.sports.schedule.opt.solver.Placement;
+import com.sports.schedule.opt.solver.ScheduleConstraintProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -60,8 +62,8 @@ public class RuleBasedScheduler {
         Map<String, Assignment> out = new LinkedHashMap<>();
         // 并发位占用表：binKey → 已占区间 [start, end)（绝对分钟 = day*1440 + minute）
         Map<String, List<int[]>> binUsed = new HashMap<>();
-        // 运动员占用表：athleteId → 已占区间（绝对分钟），用于兼项规避
-        Map<Long, List<int[]>> busy = new HashMap<>();
+        // 运动员占用表：athleteId → 已占区间（绝对分钟 + 径田/短跑标记），用于兼项规避与「田赛后放」
+        Map<Long, List<Busy>> busy = new HashMap<>();
         // 组次开赛时刻登记：groupKey@day → startMinute（同组同时开赛）
         Map<String, Integer> groupStart = new HashMap<>();
 
@@ -102,9 +104,13 @@ public class RuleBasedScheduler {
         return plan;
     }
 
+    /** 带项目性质的运动员占用区间：day 由绝对分钟反推，跨天天然隔离 */
+    private record Busy(int start, int end, boolean track, boolean sprint, int day) {
+    }
+
     /** 单个单元的确定性落位；返回残余冲突数 */
     private int placeOne(RuleUnit u, List<Placement> candidates, RuleScheduleConfig config,
-                         Map<String, List<int[]>> binUsed, Map<Long, List<int[]>> busy,
+                         Map<String, List<int[]>> binUsed, Map<Long, List<Busy>> busy,
                          Map<String, Integer> groupStart, Map<String, Assignment> out) {
         // 组次同时开赛约束：同组已定起点 → 只考察与之一致的候选
         Integer forcedStart = null;
@@ -120,6 +126,7 @@ public class RuleBasedScheduler {
         Placement best = null;
         int bestDur = 0;
         int bestConflicts = Integer.MAX_VALUE;
+        int bestScore = Integer.MAX_VALUE;
         for (Placement p : candidates) {
             if (forcedStart != null && p.getStartMinute() != forcedStart) continue;
             int dur = Math.max(u.minDuration(), Math.min(u.rawDuration(), p.getMaxDuration()));
@@ -130,13 +137,18 @@ public class RuleBasedScheduler {
                     p.getAbsoluteStartMinute() + dur, u.interval())) continue;
             int conflicts = config.conflictCheckEnabled()
                     ? countConflicts(u.athletes(), p.getAbsoluteStartMinute(),
-                    p.getAbsoluteStartMinute() + dur, busy, config.conflictBufferMinutes())
+                    p.getAbsoluteStartMinute() + dur, u.track(), busy, config.conflictBufferMinutes())
                     : 0;
-            if (conflicts < bestConflicts) {                           // 候选已按时间/槽位排好序
+            // 兼项偏好只影响「同分候选」的选择，不与真实冲突混为一谈：
+            // ① 多天时共享运动员的项目错开到不同天；② 径赛优先、田赛后放（100/200 米加重）。
+            int preference = orderPenalty(u, p, dur, busy, config);
+            int score = conflicts * 1000 + preference;
+            if (score < bestScore) {                                   // 候选已按时间/槽位排好序
                 best = p;
                 bestDur = dur;
                 bestConflicts = conflicts;
-                if (conflicts == 0) break;                             // first-fit：零冲突即取
+                bestScore = score;
+                if (score == 0) break;                                 // 零冲突零偏好即取（确定性 first-fit）
             }
         }
         if (best == null) {
@@ -145,7 +157,8 @@ public class RuleBasedScheduler {
         reserve(binUsed, best.getBinKey(), best.getAbsoluteStartMinute(), best.getAbsoluteStartMinute() + bestDur);
         for (long aid : u.athletes()) {
             busy.computeIfAbsent(aid, k -> new ArrayList<>())
-                    .add(new int[]{best.getAbsoluteStartMinute(), best.getAbsoluteStartMinute() + bestDur});
+                    .add(new Busy(best.getAbsoluteStartMinute(), best.getAbsoluteStartMinute() + bestDur,
+                            u.track(), u.sprint(), best.getDay()));
         }
         if (u.groupKey() != null) {
             groupStart.put(u.groupKey() + "@" + best.getDay(), best.getStartMinute());
@@ -169,19 +182,55 @@ public class RuleBasedScheduler {
         used.computeIfAbsent(binKey, k -> new ArrayList<>()).add(new int[]{start, end});
     }
 
-    private static int countConflicts(long[] athletes, int start, int end,
-                                      Map<Long, List<int[]>> busy, int bufferMinutes) {
+    /**
+     * 真实兼项冲突：仅同池（径径 / 田田）且同一天重叠/紧邻才计数。
+     * 跨天隔离、径田可顺延与 {@link ConflictMath} / {@link ScheduleConstraintProvider} 同口径。
+     */
+    private static int countConflicts(long[] athletes, int start, int end, boolean track,
+                                      Map<Long, List<Busy>> busy, int bufferMinutes) {
         int n = 0;
+        int day = start / 1440 + 1;
         for (long aid : athletes) {
-            List<int[]> spans = busy.get(aid);
+            List<Busy> spans = busy.get(aid);
             if (spans == null) continue;
-            for (int[] s : spans) {
-                if (start < s[1] + bufferMinutes && s[0] - bufferMinutes < end) {
+            for (Busy s : spans) {
+                if (s.day() != day || s.track() != track) continue;
+                if (start < s.end() + bufferMinutes && s.start() - bufferMinutes < end) {
                     n++;
                     break;
                 }
             }
         }
         return n;
+    }
+
+    /**
+     * 排布偏好（不计入真实冲突）：
+     * ① 多天时共享运动员的项目错开到不同天（即使径田可并行）；
+     * ② 径赛优先、田赛后放——田赛不得早于/紧贴同运动员的径赛；100/200 米短跑加重缓冲。
+     */
+    private static int orderPenalty(RuleUnit u, Placement p, int dur,
+                                    Map<Long, List<Busy>> busy, RuleScheduleConfig config) {
+        int penalty = 0;
+        int start = p.getAbsoluteStartMinute();
+        int end = start + dur;
+        for (long aid : u.athletes()) {
+            for (Busy b : busy.getOrDefault(aid, List.of())) {
+                if (config.spreadSharedAcrossDays() && b.day() == p.getDay()) {
+                    penalty += 2;   // 多天错开：同一天有共同运动员 → 让候选天错开
+                }
+                if (u.track() == b.track()) continue;
+                if (u.track()) {
+                    // 径赛优先：待排径赛晚于已排田赛 → 罚
+                    if (start > b.end()) penalty += 2;
+                } else {
+                    // 田赛后放：田赛早于/紧贴已排径赛 → 罚；短跑赶场加倍
+                    if (start < b.end() + config.conflictBufferMinutes()) {
+                        penalty += b.sprint() ? 6 : 3;
+                    }
+                }
+            }
+        }
+        return penalty;
     }
 }

@@ -332,6 +332,14 @@ public class AutoSchedulePreparer {
         if (c.windows.isEmpty()) {
             throw new RuntimeException("运动会日程未配置可用时段，请先在「系统设置 → 运动会日程」中配置日期与时段");
         }
+        // 多天错开：只要算法有 >1 个比赛日可用（显式 days>1，或 days=0/-1 自动放宽后），
+        // 就把「有共同运动员的项目尽量分散到不同天」作为显式开关传下去。
+        // 此前 dayMode 只写进返回结果，规则/贪心/求解三条放置路径都读不到，导致 6 项全挤 day1。
+        c.spreadSharedAcrossDays = c.windows.stream().map(w -> w.day).distinct().count() > 1;
+        cfg.put("spreadSharedAcrossDays", c.spreadSharedAcrossDays);
+        // days=0/-1 的「无时间约束」必须显式带上 dayMode 供规则层识别，
+        // 不能靠被自动放宽后的 cfg.days（正数）反推，否则 unlimited/minimize 会被误判成 fixed。
+        cfg.put("dayMode", c.dayMode);
     }
 
     /**
