@@ -105,6 +105,13 @@ class ConflictServiceTest {
         String suggestion = String.valueOf(c.get("suggestion"));
         assertTrue(suggestion.contains("径赛优先、田赛后放"),
                 "建议应给出「径赛优先、田赛后放」的可执行结论，实际：" + suggestion);
+        assertEquals(Boolean.TRUE, c.get("sequenced"), "必须输出显式可顺延标记，供前端中性展示");
+        assertEquals(ConflictService.MARKER_SEQUENCED, c.get("marker"),
+                "标记必须明确「径赛优先、田赛后放」且声明非严重");
+        Map<String, Object> sum = conflictService.summary(conflicts);
+        assertEquals(1, sum.get("sequenced"), "汇总应单列可顺延数");
+        assertEquals(0, sum.get("warn"), "可顺延不得混入「一般冲突」");
+        assertEquals(0, sum.get("blocker"), "可顺延不得计入严重冲突");
 
         int[] cnt = conflictService.countConflicts();
         assertEquals(1, cnt[0], "可顺延冲突应计入总数");

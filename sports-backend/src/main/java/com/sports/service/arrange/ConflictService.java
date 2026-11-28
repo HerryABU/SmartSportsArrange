@@ -67,6 +67,8 @@ public class ConflictService {
     public static final String TYPE_OVERLAP = "时间重叠";
     public static final String TYPE_TIGHT_GAP = "间隔不足";
     public static final String TYPE_SEQUENCED = "径田可顺延";
+    /** 用户可见的显式标记：不叫严重冲突，但必须标明处理口径 */
+    public static final String MARKER_SEQUENCED = "径赛优先、田赛后放（已标记，非严重）";
 
     /**
      * 检测全部运动员的兼项冲突。
@@ -128,9 +130,13 @@ public class ConflictService {
     /** 冲突汇总统计，供接口与导出附带展示 */
     public Map<String, Object> summary(List<Map<String, Object>> conflicts) {
         Map<String, Object> m = new LinkedHashMap<>();
+        int severe = countSevere(conflicts);
+        int sequenced = countSequenced(conflicts);
         m.put("total", conflicts.size());
-        m.put("blocker", countSevere(conflicts));
-        m.put("warn", conflicts.size() - countSevere(conflicts));
+        m.put("blocker", severe);
+        // 可顺延既不是严重也不是一般冲突，单独计数；total = blocker + warn + sequenced
+        m.put("warn", conflicts.size() - severe - sequenced);
+        m.put("sequenced", sequenced);
         Set<Long> athletes = new HashSet<>();
         Map<String, Integer> byType = new LinkedHashMap<>();
         for (Map<String, Object> c : conflicts) {
@@ -218,6 +224,14 @@ public class ConflictService {
         return s.getEvent() != null ? s.getEvent().getTrack() : null;
     }
 
+    private int countSequenced(List<Map<String, Object>> conflicts) {
+        int n = 0;
+        for (Map<String, Object> c : conflicts) {
+            if (Boolean.TRUE.equals(c.get("sequenced"))) n++;
+        }
+        return n;
+    }
+
     /** 把纯函数 {@link ConflictMath.Kind} 映射回检测端严重度文本 */
     private static String toSeverity(ConflictMath.Gap gap) {
         return switch (gap.kind()) {
@@ -244,8 +258,11 @@ public class ConflictService {
         m.put("athleteId", aid);
         m.put("athleteName", ath.get("name"));
         m.put("athleteNumber", ath.get("number"));
+        boolean sequenced = gap.kind() == ConflictMath.Kind.SEQUENCED;
         m.put("severity", toSeverity(gap));
         m.put("type", toType(gap));
+        m.put("sequenced", sequenced);
+        m.put("marker", sequenced ? MARKER_SEQUENCED : "");
         m.put("gapMinutes", gap.gapMinutes());
         m.put("eventA", eventSummary(x));
         m.put("eventB", eventSummary(y));

@@ -444,7 +444,8 @@ public class ExcelService {
     public static String detectTypeOrNull(String name) {
         if (name == null) return null;
         String l = name.toLowerCase();
-        if (l.contains("score") || l.contains("成绩")) return "score";
+        if (l.contains("人数统计") || l.contains("headcount")) return "headcount";
+        else if (l.contains("score") || l.contains("成绩")) return "score";
         else if (l.contains("名单报名") || l.contains("名单+报名") || l.contains("报名名单")) return "athlete_signup";
         else if (l.contains("报名表")) return "signup";
         else if (l.contains("全名单") || l.contains("名单")) return "roster";
@@ -539,6 +540,7 @@ public class ExcelService {
             case "class" -> processClassRow(values);
             case "event" -> processEventRow(values);
             case "eventsimple" -> processEventSimpleRow(values);
+            case "headcount" -> processHeadcountRow(values);
             case "roster" -> processRosterRow(values);
             case "signup" -> processSignupRow(values);
             case "athlete_signup" -> processCombinedRow(values);
@@ -880,6 +882,8 @@ public class ExcelService {
         Integer teamMembers = parseIntSafe(v.get("teamMembers"), 0);
         Boolean team = parseBooleanSafe(v.get("team"), teamMembers != null && teamMembers > 1);
         Integer sortOrder = parseIntSafe(v.get("sortOrder"), 0);
+        Integer need = parseIntSafe(v.get("maxPerHeat"), null);
+        if (need == null || need <= 0) need = Boolean.FALSE.equals(track) ? 1 : 8;
 
         Event event = Event.builder()
                 .name(name).code(code)
@@ -901,6 +905,8 @@ public class ExcelService {
                 .refereesPerGroup(parseIntSafe(v.get("refereesPerGroup"), 0))
                 .drawLots(parseBooleanSafe(v.get("drawLots"), Boolean.FALSE))
                 .maxParticipants(parseIntSafe(v.get("maxParticipants"), null))
+                .maxPerHeat(need)
+                .reportedHeadcount(parseIntSafe(v.get("reportedHeadcount"), null))
                 .defaultLanes(laneCount)
                 .scoringType(v.get("scoringType") != null ? v.get("scoringType") : "global")
                 .record(trimToNull(v.get("record")))
@@ -931,6 +937,7 @@ public class ExcelService {
             gender = trimToNull(v.get("genderLimit"));
         }
         Integer maxParticipants = parseIntSafe(v.get("maxParticipants"), null);
+        Integer need = parseIntSafe(v.get("maxPerHeat"), null);
 
         // 7列精简模板不含「是否田径」列，由项目类型推断径赛/田赛/趣味/球类，复用现有字段
         boolean isTrack = "径赛".equals(category);
@@ -948,6 +955,8 @@ public class ExcelService {
                 .defaultVenueCode(venueCode)
                 .genderLimit(gender)
                 .maxParticipants(maxParticipants)
+                .maxPerHeat(need != null && need > 0 ? need : (isTrack ? (concurrency != null && concurrency > 0 ? concurrency : 8) : 1))
+                .reportedHeadcount(parseIntSafe(v.get("reportedHeadcount"), null))
                 .laneCount(laneCount)
                 .defaultLanes(laneCount)
                 .isEnabled(true).sortOrder(0);
@@ -964,6 +973,25 @@ public class ExcelService {
             }
         }
         eventRepository.save(b.build());
+    }
+
+    /**
+     * 人数统计表（插更）：按项目编码 upsert，绝不因为「项目已存在」而整行跳过。
+     *
+     * <p>班主任从下到上报名的累计人数是默认口径；组委会统一统计时，把「上报人数」填进本表，
+     * 覆盖相同项目的统计值。每行只更新明确填写的列，未填列保留原值，
+     * 与「每组需要人数」一起决定几组几道。</p>
+     */
+    private void processHeadcountRow(Map<String, String> v) {
+        String code = trimToNull(v.get("eventCode"));
+        if (code == null) throw new RuntimeException("人数统计行缺少项目编码");
+        Event e = eventRepository.findByCode(code)
+                .orElseThrow(() -> new RuntimeException("项目编码不存在: " + code));
+        Integer need = parseIntSafe(v.get("maxPerHeat"), null);
+        Integer reported = parseIntSafe(v.get("reportedHeadcount"), null);
+        if (need != null && need > 0) e.setMaxPerHeat(need);
+        if (reported != null && reported >= 0) e.setReportedHeadcount(reported);
+        eventRepository.save(e);
     }
 
     // ==================== 全名单表（5列）：年级/班级/姓名/学号/性别 ====================

@@ -88,7 +88,8 @@ class SheetTypeResolverTest {
         assertEquals("track", map.get("2"));
         assertEquals("laneCount", map.get("3"));
         assertEquals("sortOrder", map.get("4"));
-        assertEquals("groupSize", map.get("5"));
+        // 逻辑反转：「每组次几人」是每组需要人数（maxPerHeat），不是旧的 groupSize 上限
+        assertEquals("maxPerHeat", map.get("5"));
         assertEquals("bundleGroup", map.get("6"));
         assertEquals("concurrency", map.get("7"));
         assertEquals("defaultVenueCode", map.get("8"));

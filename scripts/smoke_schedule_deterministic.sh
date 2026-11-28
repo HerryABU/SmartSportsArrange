@@ -7,10 +7,14 @@
 #   运动员 SMK-A01..SMK-A32，径赛四项目互不相交；田赛与径赛共享前 16 人，用于验证径田语义
 #   时间   注册时间固定 2026-09-01 08:00:00，比赛日固定 2026-09-20 / 2026-09-21
 #
-# 三个场景共用一个 jar 进程（隔离运行目录 + DB 副本，真实库零改动）：
+# 多个场景共用一个 jar 进程（隔离运行目录 + DB 副本，真实库零改动）：
 #   A 单跑道：100/200/400/800 米严格串行（前一项结束后才开下一项）
 #   B 双跑道：仅不同跑道之间才并行，每条跑道同刻仍只有 1 项；全局并发 <= 场地数
 #   C 径田兼项 + 跨天：共享运动员的径赛/田赛不得产生「严重」兼项冲突
+#   D/E days=0/-1：无时间约束口径真实到达算法
+#   F 6 人 / 8 道：不满员组两边道不选
+#   G 固定重叠的径赛+田赛：不叫严重，但必须有显式「径赛优先、田赛后放」标记
+#   H 人数统计 Excel 插更：上报人数覆盖逐条累计，每组需要人数重算几组几道
 #
 # 勿回退的踩坑点：
 #   1) 只有 /api/schedule/auto（落库）消费 trackSlots；/api/schedule/plan 只读预演不能验证
@@ -251,6 +255,88 @@ c.commit(); print("[F] 加入 6 人 / 8 跑道项目 SMK-60"); c.close()
 PY
 run_auto F body_one_day.json
 
+# ===== 场景 H1：人数累计口径（班主任逐条上报，未插更） =====
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/registrations/headcount-plan" \
+  -H "Authorization: Bearer $TOKEN" -o headcount_before.json
+
+# ===== 场景 H2：人数统计 Excel 插更（按项目编码更新，不是整行跳过） =====
+# 用标准库直接生成最小 xlsx（不依赖 openpyxl）：表头「项目编码/每组需要人数/上报人数」
+python3 - <<'PY'
+def c(ref, text):
+    return f'<c r="{ref}" t="inlineStr"><is><t>{text}</t></is></c>'
+rows = [['项目编码', '每组需要人数', '上报人数'], ['SMK-60', '4', '10']]
+body = ''.join('<row r="%d">%s</row>' % (i, ''.join(c(chr(65+j)+str(i), v) for j, v in enumerate(row)))
+               for i, row in enumerate(rows, 1))
+ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+sheet = f'<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="{ns}"><sheetData>{body}</sheetData></worksheet>'
+ct = ('<?xml version="1.0" encoding="UTF-8"?>'
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      '</Types>')
+rels = ('<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '</Relationships>')
+wb = (f'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="{ns}" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      '<sheets><sheet name="人数统计" sheetId="1" r:id="rId1"/></sheets></workbook>')
+wbr = ('<?xml version="1.0" encoding="UTF-8"?>'
+       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+       '</Relationships>')
+import zipfile
+with zipfile.ZipFile('headcount.xlsx', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('[Content_Types].xml', ct)
+    z.writestr('_rels/.rels', rels)
+    z.writestr('xl/workbook.xml', wb)
+    z.writestr('xl/_rels/workbook.xml.rels', wbr)
+    z.writestr('xl/worksheets/sheet1.xml', sheet)
+print('[H2] 生成固定人数统计 xlsx: SMK-60 / 每组4人 / 上报10人')
+PY
+curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/excel/import-multi" \
+  -H "Authorization: Bearer $TOKEN" -F "files=@headcount.xlsx" -o excel_import.json
+echo "[H2] import bytes=$(wc -c < excel_import.json 2>/dev/null)"
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/registrations/headcount-plan" \
+  -H "Authorization: Bearer $TOKEN" -o headcount_after.json
+
+# ===== 场景 G：固定重叠的径赛 + 田赛，验证「不严重但显式标记」 =====
+python3 - <<'PY'
+import sqlite3
+c = sqlite3.connect("sports_meet.db"); cur = c.cursor(); F = '2026-09-01 08:00:00'
+for eid, name, code, track in [(9308,'SMK标记径赛','SMK-GT',1),(9309,'SMK标记田赛','SMK-GF',0)]:
+    cur.execute("""INSERT INTO event(id,name,code,track,lane_count,gender_limit,grade_group,category,
+        need_heats,occupies_track,is_enabled,sort_order,concurrency,max_participants,default_lanes,
+        max_per_heat,created_at,updated_at) VALUES(?,?,?,?,8,'M','高一',?,0,0,1,?,2,100,8,8,?,?)""",
+        (eid, name, code, track, '径赛' if track else '田赛', eid-9300, F, F))
+cur.execute("""UPDATE event SET team=0,team_members=0,draw_lots=0,fun_sports=0,cooperative=0,
+    advance_count=8,rank_order=0,group_size=8,scoring_type='global',advance_percent=NULL,
+    bundle_group=NULL,referees_per_group=0,interval_minutes=5,schedule_mode=NULL,distance_type=NULL,
+    default_venue=NULL,default_venue_code=NULL,per_batch_minutes=NULL,max_duration_minutes=NULL
+    WHERE id IN (9308,9309)""")
+cur.execute("""INSERT INTO athlete(id,name,number,gender,grade,status,graduated,class_info_id,created_at,updated_at)
+    VALUES(9491,'SMK-G01','SMK-G01','M','高一','active',0,9701,?,?)""", (F, F))
+for eid in (9308, 9309):
+    cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,created_at,updated_at,
+        registration_time,team,team_no,source) VALUES(?,?,?,'approved',?,?,?,0,0,'manual')""",
+        (97000+eid, 9491, eid, F, F, F))
+# 固定重叠：径赛 09:00-09:30，田赛 09:10-09:40，同在 day=1
+for eid, sid, st, en, venue in [(9308,98001,'09:00','09:30','冒烟跑道A'),
+                                 (9309,98002,'09:10','09:40','冒烟田赛区')]:
+    cur.execute("""INSERT INTO event_schedule(id,event_id,day,schedule_date,start_time,end_time,
+        duration_minutes,time_slot,grade,venue,sort_order,created_at,updated_at)
+        VALUES(?,?,1,'2026-09-20',?,?,30,'AM','高一',?,1,?,?)""", (sid,eid,st,en,venue,F,F))
+    cur.execute("""INSERT INTO arrangement(id,athlete_id,event_id,heat,lane,grade,gender,is_manual,
+        qualified,version,created_at,updated_at) VALUES(?,?,?,1,?,'高一','M',0,0,0,?,?)""",
+        (99000+eid, 9491, eid, 4 if eid==9308 else 1, F, F))
+c.commit(); print('[G] 固定重叠赛程：SMK-G01 径赛 09:00-09:30 / 田赛 09:10-09:40'); c.close()
+PY
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/conflicts" \
+  -H "Authorization: Bearer $TOKEN" -o conflicts_G.json
+echo "[G] conflicts bytes=$(wc -c < conflicts_G.json 2>/dev/null)"
+
 # ===== 统一断言（固定数据与固定字段，不使用模糊文本） =====
 python3 - <<'PY'
 import json, sqlite3, sys, os
@@ -369,6 +455,53 @@ print(f"[F] 6 人 / 8 跑道实际占用道次={lanesF}")
 if lanesF != [2, 3, 4, 5, 6, 7]:
     fail("F1", f"标准分道应占 2/3/4/5/6/7 道（空出两边 1/8），实际 {lanesF}")
 else: ok("F1", "不满员组从中间向两翼排，两边道不选")
+
+# ---- G：固定径田重叠，不叫严重但必须有显式标记 ----
+gdata = json.load(open("conflicts_G.json", encoding="utf-8"))
+gdata = gdata.get("data", gdata)
+gmine = [x for x in gdata.get("list", []) if x.get("athleteName") == "SMK-G01"]
+print(f"[G] SMK-G01 冲突条目={len(gmine)}")
+if not gmine: fail("G1", "固定重叠的径田兼项未被列出（检测链路失效）")
+else: ok("G1", "固定重叠的径田兼项被检出")
+gseq = [x for x in gmine if x.get("severity") == "可顺延" and x.get("sequenced") is True
+        and "径赛优先、田赛后放" in str(x.get("marker", "")) and x.get("type") == "径田可顺延"]
+if not gseq: fail("G2", f"缺少显式「径赛优先、田赛后放」可顺延标记: {gmine[:2]}")
+else: ok("G2", "标记为可顺延 + 径田可顺延 + 显式文案（非严重）")
+gsevere = [x for x in gmine if x.get("severity") == "严重"]
+if gsevere: fail("G3", f"径田兼项被误判为严重冲突: {gsevere[:2]}")
+else: ok("G3", "径田兼项不计入严重冲突")
+gsum = gdata.get("summary", {})
+invariant = (gsum.get("blocker", 0) + gsum.get("warn", 0) + gsum.get("sequenced", 0) == gsum.get("total", -1))
+if not invariant or gsum.get("sequenced", 0) < 1:
+    fail("G4", f"汇总未单列可顺延或 total 不守恒: {gsum}")
+else: ok("G4", f"汇总单列可顺延且 total=blocker+warn+sequenced: {gsum}")
+
+# ---- H：人数累计与人数统计 Excel 插更 ----
+def event_plan(path, eid=9307):
+    d = json.load(open(path, encoding="utf-8"))
+    d = d.get("data", d)
+    return next((x for x in d.get("events", []) if x.get("eventId") == eid), {})
+hb = event_plan("headcount_before.json")
+print(f"[H-before] {hb}")
+if hb.get("approvedCount") == 6 and hb.get("effectiveCount") == 6 \
+        and hb.get("countSource") == "class_teacher_upload" and hb.get("heats") == 1 \
+        and hb.get("usedLanes") == [2,3,4,5,6,7]:
+    ok("H1", "班主任逐条上报累计 6 人 → 1 组，8 道空出两边 1/8 道")
+else: fail("H1", f"上报累计口径不符: {hb}")
+imp = json.load(open("excel_import.json", encoding="utf-8"))
+impd = imp.get("data", imp)
+imsum = impd.get("summary", {})
+print(f"[H-import] {imsum}")
+if imsum.get("imported", 0) < 1: fail("H2", f"人数统计 Excel 插更未生效: {imsum}")
+else: ok("H2", "人数统计 Excel 按项目编码插更成功（未整行跳过）")
+ha = event_plan("headcount_after.json")
+print(f"[H-after] {ha}")
+if ha.get("reportedHeadcount") == 10 and ha.get("effectiveCount") == 10 \
+        and ha.get("countSource") == "excel_headcount" and ha.get("neededPerHeat") == 4 \
+        and ha.get("lanesPerHeat") == 4 and ha.get("heats") == 3 \
+        and ha.get("usedLanes") == [4,5] and ha.get("emptyEdgeLanes") == 6:
+    ok("H3", "插更后 10 人 / 每组 4 人 / 8 道 → 3 组，末组 4/5 道，两边道不选")
+else: fail("H3", f"插更后的几组几道口径不符: {ha}")
 
 # ---- 日志中的并发口径 ----
 hit_a = hit_b = False

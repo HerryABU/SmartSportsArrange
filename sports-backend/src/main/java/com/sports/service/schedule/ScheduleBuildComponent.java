@@ -7,6 +7,7 @@ import com.sports.entity.venue.Venue;
 import com.sports.repository.event.EventRepository;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.schedule.core.primitive.Pool;
+import com.sports.schedule.core.math.HeatPlanMath;
 import com.sports.schedule.core.math.ScheduleAnalysisMath;
 import com.sports.schedule.core.math.SchedulePlacementMath;
 import com.sports.schedule.core.primitive.Unit;
@@ -131,11 +132,14 @@ public class ScheduleBuildComponent {
             int count = regs.size();
             int concurrency = ScheduleAnalysisMath.concurrencyOf(e);
 
-            int entrants = count;
+            // 人数来源：班主任上报逐条累计（已审核报名）为默认；组委会统一人数统计经 Excel 插更后
+            // reportedHeadcount>0 时以其为权威。两条链路共用 HeatPlanMath 的「几组几道」口径。
+            int entrants = (e.getReportedHeadcount() != null && e.getReportedHeadcount() > 0)
+                    ? e.getReportedHeadcount() : count;
             if (Boolean.TRUE.equals(e.getTeam()) && e.getTeamMembers() != null && e.getTeamMembers() > 0) {
-                entrants = (int) Math.ceil((double) count / e.getTeamMembers());
+                entrants = (int) Math.ceil((double) entrants / e.getTeamMembers());
             }
-            int rounds = Math.max(1, (int) Math.ceil((double) entrants / Math.max(1, concurrency)));
+            int rounds = HeatPlanMath.plan(entrants, e.getMaxPerHeat(), Math.max(1, concurrency)).heats();
 
             u.track = isTrack;
             u.concurrency = concurrency;

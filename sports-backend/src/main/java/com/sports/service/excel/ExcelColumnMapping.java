@@ -78,6 +78,9 @@ public final class ExcelColumnMapping {
         COLUMN_ALIASES.put("concurrency",      List.of("每批组数","并发组数","每批同时组数","concurrency"));
         COLUMN_ALIASES.put("defaultVenueCode", List.of("场地号","场地编码","defaultVenueCode"));
         COLUMN_ALIASES.put("perBatchMinutes",  List.of("每批所需时间","每批分钟","每批所需分钟","perBatchMinutes"));
+        // 标准口径：每组需要人数（决定几组几道）与统一统计上报人数（插更值），不再与「每组上限」混淆
+        COLUMN_ALIASES.put("maxPerHeat",       List.of("每组需要人数","每组次需要人数","每组需要","maxPerHeat"));
+        COLUMN_ALIASES.put("reportedHeadcount",List.of("上报人数","统计人数","人数统计","实际上报人数","reportedHeadcount"));
     }
 
     private static void initTypeFields() {
@@ -106,7 +109,7 @@ public final class ExcelColumnMapping {
         eventFields.put("code","代码"); eventFields.put("name","项目");
         eventFields.put("category","类别"); eventFields.put("track","是否田径");
         eventFields.put("laneCount","道次"); eventFields.put("sortOrder","顺序号");
-        eventFields.put("groupSize","每组次几人"); eventFields.put("bundleGroup","捆绑字母");
+        eventFields.put("groupSize","每组次几人"); eventFields.put("maxPerHeat","每组需要人数"); eventFields.put("bundleGroup","捆绑字母");
         eventFields.put("concurrency","并行数"); eventFields.put("defaultVenueCode","场地编码");
         eventFields.put("genderLimit","性别"); eventFields.put("gradeGroup","年级组");
         eventFields.put("team","是否团体"); eventFields.put("teamMembers","团体人数");
@@ -122,11 +125,15 @@ public final class ExcelColumnMapping {
         // 落到 genderLimit 会导致「识别成功但性别列被当成未识别列、性别丢失」。
         Map<String, String> eventSimpleFields = new LinkedHashMap<>();
         eventSimpleFields.put("eventCode","项目代码"); eventSimpleFields.put("eventName","项目名称");
-        eventSimpleFields.put("teamMembers","每组人数"); eventSimpleFields.put("concurrency","每批组数");
+        eventSimpleFields.put("teamMembers","每组人数"); eventSimpleFields.put("maxPerHeat","每组需要人数"); eventSimpleFields.put("concurrency","每批组数");
         eventSimpleFields.put("category","项目类型"); eventSimpleFields.put("defaultVenueCode","场地号");
         eventSimpleFields.put("perBatchMinutes","每批所需时间(分)");
         eventSimpleFields.put("gender","性别"); eventSimpleFields.put("maxParticipants","最大报名人数");
         TYPE_FIELDS.put("eventsimple", eventSimpleFields);
+        // 人数统计表：组委会统一上报口径，按项目编码插更（重复行更新，不再整行跳过）。
+        // 「每组需要人数」决定几组几道，「上报人数」是累计人数的权威值。
+        TYPE_FIELDS.put("headcount", new LinkedHashMap<>(Map.of(
+            "eventCode","项目编码", "maxPerHeat","每组需要人数", "reportedHeadcount","上报人数")));
         // 填写说明页：只有「字段 / 填写说明」两列说明文字，不落任何业务数据，整表跳过
         Map<String, String> noticeFields = new LinkedHashMap<>();
         noticeFields.put("field","字段"); noticeFields.put("note","填写说明");
@@ -194,7 +201,9 @@ public final class ExcelColumnMapping {
         ev.put("道次", "laneCount");
         ev.put("顺序号", "sortOrder");
         ev.put("排序", "sortOrder");
-        ev.put("每组次几人", "groupSize");
+        // 逻辑反转：这一列是「每组需要多少人」，落到 maxPerHeat 参与几组几道计算；
+        // 旧的 groupSize 仅为田赛工位回退值，不再作为主定义。
+        ev.put("每组次几人", "maxPerHeat");
         ev.put("捆绑字母", "bundleGroup");
         ev.put("并行数", "concurrency");
         // 「场地号 / 场地编码」= 场地主数据编码（对应场地表的 code）；「场地 / 场地名称」= 场地显示名。
@@ -240,7 +249,7 @@ public final class ExcelColumnMapping {
         evs.put("项目编码", "eventCode");
         evs.put("项目", "eventCode");
         evs.put("项目名称", "eventName");
-        evs.put("每组人数", "teamMembers");
+        evs.put("每组人数", "maxPerHeat");
         evs.put("每队人数", "teamMembers");
         evs.put("团队人数", "teamMembers");
         evs.put("每批组数", "concurrency");
@@ -259,6 +268,20 @@ public final class ExcelColumnMapping {
         evs.put("最大报名人数", "maxParticipants");
         evs.put("报名人数上限", "maxParticipants");
         TYPE_COLUMN_ALIASES.put("eventsimple", evs);
+        // 人数统计表：精确别名，避免被 event/eventsimple 的「项目」抢成 name
+        Map<String, String> hc = new LinkedHashMap<>();
+        hc.put("项目编码", "eventCode");
+        hc.put("项目代码", "eventCode");
+        hc.put("项目", "eventCode");
+        hc.put("代码", "eventCode");
+        hc.put("每组需要人数", "maxPerHeat");
+        hc.put("每组人数", "maxPerHeat");
+        hc.put("每组次几人", "maxPerHeat");
+        hc.put("上报人数", "reportedHeadcount");
+        hc.put("统计人数", "reportedHeadcount");
+        hc.put("实际上报人数", "reportedHeadcount");
+        hc.put("报名人数", "reportedHeadcount");
+        TYPE_COLUMN_ALIASES.put("headcount", hc);
         // 填写说明页：「字段 / 填写说明」两列是说明文字，不是业务数据 → 落 note，仅用于预览展示
         Map<String, String> notice = new LinkedHashMap<>();
         notice.put("字段", "field");

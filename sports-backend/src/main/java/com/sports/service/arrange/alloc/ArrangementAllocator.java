@@ -3,6 +3,7 @@ package com.sports.service.arrange.alloc;
 import com.sports.entity.arrange.Arrangement;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
+import com.sports.schedule.core.math.HeatPlanMath;
 import com.sports.schedule.core.math.ScheduleAnalysisMath;
 import com.sports.schedule.exact.HungarianAssignment;
 import com.sports.schedule.rule.grouping.SnakeGrouping;
@@ -780,7 +781,7 @@ public class ArrangementAllocator {
                 : (e.getLaneCount() != null && e.getLaneCount() > 0 ? e.getLaneCount()
                 : (e.getDefaultLanes() != null && e.getDefaultLanes() > 0 ? e.getDefaultLanes() : 8));
         Integer need = e.getMaxPerHeat();
-        if (need != null && need > 0) return Math.max(1, Math.min(need, capacity));
+        if (need != null && need > 0) return HeatPlanMath.lanesPerHeat(need, capacity);
         Integer c = e.getConcurrency();
         if (c != null && c > 0) return Math.max(1, Math.min(c, capacity));
         if (Boolean.FALSE.equals(e.getTrack())) {

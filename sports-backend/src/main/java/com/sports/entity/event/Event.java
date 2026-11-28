@@ -186,9 +186,22 @@ public class Event {
     @Builder.Default
     private Boolean needHeats = true;
 
+    /**
+     * 每组需要人数（标准口径）：先定义每组几人，再与场地容量取小得到每组几道，
+     * 组数由实际报名人数决定。旧的「每组上限」语义已废弃。
+     */
     @Column
     @Builder.Default
     private Integer maxPerHeat = 8;
+
+    /**
+     * 统一人数统计（Excel 插更）：&gt;0 时作为该项目实际上报人数的权威值；
+     * 为空/0 时回落到报名表逐条累计的已审核人数。这样既支持班主任从下到上上报，
+     * 也支持组委会一次性汇总统计覆盖，二者不会互相覆盖。
+     */
+    @Column
+    @JsonProperty("reportedHeadcount")
+    private Integer reportedHeadcount;
 
     /** 最大报名人数 */
     @Column

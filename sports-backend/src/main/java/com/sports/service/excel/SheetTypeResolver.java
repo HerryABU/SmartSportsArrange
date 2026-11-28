@@ -39,20 +39,24 @@ public final class SheetTypeResolver {
         PRIORITY.put("athlete", 3);
         PRIORITY.put("event", 4);
         PRIORITY.put("eventsimple", 5);
-        PRIORITY.put("venue", 6);
-        PRIORITY.put("user", 7);
-        PRIORITY.put("registration", 8);
-        PRIORITY.put("signup", 9);
+        // 人数统计插更依赖项目已存在，必须排在 event/eventsimple 之后
+        PRIORITY.put("headcount", 6);
+        PRIORITY.put("venue", 7);
+        PRIORITY.put("user", 8);
+        PRIORITY.put("registration", 9);
+        PRIORITY.put("signup", 10);
         // 合一表：既建运动员又写报名，报名依赖「项目」，故必须排在 event/eventsimple 之后、score 之前
-        PRIORITY.put("athlete_signup", 10);
-        PRIORITY.put("score", 11);
+        PRIORITY.put("athlete_signup", 11);
+        PRIORITY.put("score", 12);
         // 填写说明页：无业务数据、整表跳过；排在最后，不参与任何表头指纹竞争
         PRIORITY.put("notice", 99);
     }
 
     /** 参与表头指纹判定的候选类型（顺序即平局时的优先级）。 */
+    // headcount 放最后：它与 eventsimple 共用「项目编码 / 每组人数」，平局时让位于既有项目表；
+    // 只有当表头明确出现「上报人数/统计人数」时，headcount 才会以更高命中数胜出。
     private static final List<String> CANDIDATES = List.of(
-            "grade", "class", "roster", "athlete", "event", "eventsimple", "venue", "signup", "registration", "athlete_signup", "score", "user");
+            "grade", "class", "roster", "athlete", "event", "eventsimple", "venue", "signup", "registration", "athlete_signup", "score", "user", "headcount");
 
     private SheetTypeResolver() {
     }
@@ -86,6 +90,7 @@ public final class SheetTypeResolver {
         LABELS.put("athlete", "运动员表（12列）");
         LABELS.put("event", "项目表（表格2）");
         LABELS.put("eventsimple", "运动项目表（7列）");
+        LABELS.put("headcount", "人数统计表（按项目插更）");
         LABELS.put("venue", "场地表");
         LABELS.put("user", "用户表");
         LABELS.put("registration", "报名表（旧：含号码）");

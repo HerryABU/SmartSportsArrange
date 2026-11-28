@@ -530,11 +530,11 @@
       <template #header>
         <div class="conflict-header">
           <span>⚔️ 兼项冲突检测</span>
-          <span class="hint">同一运动员的两个项目时间重叠（或间隔小于 15 分钟）时告警，附根因与调整建议</span>
+          <span class="hint">同一运动员的两个项目时间重叠（或间隔小于 15 分钟）时列出；径田兼项按「径赛优先、田赛后放」标记为可顺延，不计严重冲突</span>
           <div class="conflict-actions">
             <el-tag v-if="conflictSummary" size="small"
-              :type="conflictSummary.blocker ? 'danger' : (conflictSummary.total ? 'warning' : 'success')">
-              共 {{ conflictSummary.total }} 处（严重 {{ conflictSummary.blocker }} / 一般 {{ conflictSummary.warn }}），涉及 {{ conflictSummary.athleteCount }} 人
+              :type="conflictSummary.blocker ? 'danger' : (conflictSummary.warn ? 'warning' : 'success')">
+              共 {{ conflictSummary.total }} 处（严重 {{ conflictSummary.blocker }} / 一般 {{ conflictSummary.warn }} / 可顺延 {{ conflictSummary.sequenced || 0 }}），涉及 {{ conflictSummary.athleteCount }} 人
             </el-tag>
             <el-button size="small" type="primary" plain :icon="Search" :loading="conflictLoading" @click="loadConflicts">
               检测冲突
@@ -544,7 +544,7 @@
               导出清单
             </el-button>
             <el-button size="small" type="warning" plain :icon="Remove"
-              :disabled="!conflictList.length" @click="openCancelDialog">
+              :disabled="!(conflictSummary && conflictSummary.blocker > 0)" @click="openCancelDialog">
               取消冲突项目
             </el-button>
             <el-tooltip placement="top" effect="light">
@@ -556,7 +556,7 @@
               </template>
               <el-button size="small" type="danger" plain :icon="MagicStick"
                 :loading="resolveLoading"
-                :disabled="!items.length || !(conflictSummary && conflictSummary.total)"
+                :disabled="!items.length || !(conflictSummary && conflictSummary.blocker > 0)"
                 @click="resolveConflicts">
                 一键消解
               </el-button>
@@ -570,10 +570,16 @@
           <el-table-column type="index" label="#" width="46" align="center" />
           <el-table-column prop="severity" label="严重度" width="80" align="center">
             <template #default="{ row }">
-              <el-tag size="small" :type="row.severity === '严重' ? 'danger' : 'warning'">{{ row.severity }}</el-tag>
+              <el-tag size="small" :type="row.severity === '严重' ? 'danger' : (row.sequenced ? 'info' : 'warning')">{{ row.severity }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="type" label="类型" width="112" />
+          <el-table-column prop="marker" label="标记" width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span v-if="row.sequenced" style="color: #409eff">{{ row.marker }}</span>
+              <span v-else style="color: #909399">—</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="athleteName" label="运动员" width="88" />
           <el-table-column prop="athleteNumber" label="号码布" width="84" />
           <el-table-column prop="eventAName" label="项目A" min-width="110" show-overflow-tooltip />
@@ -1763,7 +1769,13 @@ async function loadConflicts() {
     const res = await request.get('/arrange/conflicts')
     applyConflicts(res || {})
     if (!conflictList.value.length) ElMessage.success('未检测到兼项冲突')
-    else ElMessage.warning(`检测到 ${conflictList.value.length} 处兼项冲突，请按「调整建议」列处理`)
+    else {
+      const s = conflictSummary.value || {}
+      const severe = s.blocker || 0
+      const seq = s.sequenced || 0
+      if (!severe && seq) ElMessage.info(`仅 ${seq} 处径田兼项可顺延（径赛优先、田赛后放），无需处理`)
+      else ElMessage.warning(`检测到 ${conflictList.value.length} 处兼项冲突（严重 ${severe} / 可顺延 ${seq}），请按「调整建议」列处理`)
+    }
   } catch (e) {
     console.error(e)
   } finally {

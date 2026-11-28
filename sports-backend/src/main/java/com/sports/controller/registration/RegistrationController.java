@@ -2,6 +2,7 @@ package com.sports.controller.registration;
 
 import com.sports.common.web.ApiResponse;
 import com.sports.entity.registration.Registration;
+import com.sports.service.registration.HeadcountPlanService;
 import com.sports.service.registration.RegistrationService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,6 +28,7 @@ import java.util.Map;
 public class RegistrationController {
 
     private final RegistrationService registrationService;
+    private final HeadcountPlanService headcountPlanService;
 
     @GetMapping
     public ApiResponse<ApiResponse.PageData<Map<String, Object>>> list(
@@ -40,6 +42,15 @@ public class RegistrationController {
         Pageable pageable = PageRequest.of(page - 1, size);
         Page<Map<String, Object>> result = registrationService.list(pageable, eventId, classId, status);
         return ApiResponse.page(result);
+    }
+
+    /**
+     * 人数累计口径：班主任上报（已审核报名）逐条累计；人数统计 Excel 插更值优先。
+     * 返回每个项目实际人数、几组几道、空出的两边道，与编排算法共用同一计算。
+     */
+    @GetMapping("/headcount-plan")
+    public ApiResponse<Map<String, Object>> headcountPlan() {
+        return ApiResponse.success(headcountPlanService.plans());
     }
 
     @GetMapping("/{id}")

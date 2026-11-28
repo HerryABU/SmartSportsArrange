@@ -497,7 +497,8 @@ public class EventService {
                 .drawLots(parseYesNo(val(row, 17), false))
                 .maxParticipants(nullIfBlankInt(val(row, 18)))
                 .needHeats(true)
-                .maxPerHeat(isTrack ? lanes : 1)
+                // F 列「每组次几人」= 每组需要人数；只有未填时才按道次兜底
+                .maxPerHeat(Math.max(1, parseIntSafe(val(row, 5), isTrack ? lanes : 1)))
                 .scoringType("global")
                 .isEnabled(true)
                 .createdAt(LocalDateTime.now())
@@ -551,6 +552,11 @@ public class EventService {
         if (src.getGroupSize() != null) target.setGroupSize(src.getGroupSize());
         if (src.getBundleGroup() != null) target.setBundleGroup(src.getBundleGroup());
         if (src.getDefaultVenue() != null) target.setDefaultVenue(src.getDefaultVenue());
+        // 主定义字段必须参与插更：否则人数统计 Excel 重复导入时「每组需要人数」和上报人数永远留旧值
+        if (src.getMaxPerHeat() != null && src.getMaxPerHeat() > 0) target.setMaxPerHeat(src.getMaxPerHeat());
+        if (src.getReportedHeadcount() != null && src.getReportedHeadcount() >= 0)
+            target.setReportedHeadcount(src.getReportedHeadcount());
+        if (src.getMaxParticipants() != null) target.setMaxParticipants(src.getMaxParticipants());
         if (src.getMaxDurationMinutes() != null) target.setMaxDurationMinutes(src.getMaxDurationMinutes());
         if (src.getIntervalMinutes() != null) target.setIntervalMinutes(src.getIntervalMinutes());
         if (src.getRefereesPerGroup() != null) target.setRefereesPerGroup(src.getRefereesPerGroup());

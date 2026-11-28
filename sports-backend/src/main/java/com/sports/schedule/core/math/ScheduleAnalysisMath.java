@@ -50,7 +50,7 @@ public final class ScheduleAnalysisMath {
         // 再与场地容量取小，得到每组实际几道；报名人数由调用方除以此值得到几组。
         // maxPerHeat 旧语义是「每组上限」且从未参与计算，本次反转后成为唯一主定义。
         Integer need = e.getMaxPerHeat();
-        if (need != null && need > 0) return Math.max(1, Math.min(need, capacity));
+        if (need != null && need > 0) return HeatPlanMath.lanesPerHeat(need, capacity);
         Integer c = e.getConcurrency();
         if (c != null && c > 0) return Math.max(1, Math.min(c, capacity));
         if (Boolean.FALSE.equals(e.getTrack())) {
