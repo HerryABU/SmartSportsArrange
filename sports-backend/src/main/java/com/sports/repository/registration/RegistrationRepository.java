@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +45,17 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
 
     @Query("SELECT r FROM Registration r WHERE r.event.id = :eventId AND r.status = 'approved'")
     List<Registration> findApprovedByEventId(@Param("eventId") Long eventId);
+
+    /**
+     * 一次取回多个项目的已审核报名（带 athlete 关联，避免逐条懒加载）。
+     *
+     * <p>供编排期按 (项目 × 年级) 展开单元时批量预取：旧实现对每个单元调用
+     * {@link #findApprovedByEventId}，同一项目被「年级数」次重复查询，60 单元即 120+ 次。
+     * 用 {@code join fetch} 一次把 athlete 带上，内存里再按年级分组。</p>
+     */
+    @Query("SELECT DISTINCT r FROM Registration r JOIN FETCH r.athlete "
+            + "WHERE r.event.id IN :eventIds AND r.status = 'approved'")
+    List<Registration> findApprovedByEventIds(@Param("eventIds") Collection<Long> eventIds);
 
     @Query("SELECT r FROM Registration r WHERE r.event.id = :eventId "
             + "AND (r.athlete.grade = :grade OR r.athlete.grade = :gradeShort) "

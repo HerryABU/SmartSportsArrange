@@ -448,15 +448,13 @@ public class ScheduleSolveComponent {
         AlgorithmPortfolio.Features features = AlgorithmPortfolio.extract(optUnits, allPlacements);
         if (portfolioInfo != null) {
             portfolioInfo.put("features", features.toMap());
-            List<String> names = new ArrayList<>();
-            for (AlgorithmPortfolio.Plan p : AlgorithmPortfolio.planFor(features, 1)) {
-                names.add(p.name());
-            }
-            portfolioInfo.put("candidates", names);
             portfolioInfo.put("basis", "按实例特征（紧张度 / 兼项密度）动态选择；"
                     + "多算法并行探索后取评分最优者");
+            // 候选名/胜出者/预算由 solveWithPortfolio 用真实执行回填——旧实现在这里另跑
+            // 一次 planFor(features, 1) 猜候选，既没 AI advisory、预算也被钳到 800ms，观测失真。
         }
-        SchedulePlan solvedPlan = scheduleOptimizer.solveWithPortfolio(problem, features).orElse(null);
+        SchedulePlan solvedPlan = scheduleOptimizer
+                .solveWithPortfolio(problem, features, portfolioInfo).orElse(null);
         if (solvedPlan == null) {
             // 求解失败也要给出 AI 自对抗的报告（否则 AI 模式下除错报告缺失，运维无从判断）
             if (ruleConfig != null && ruleConfig.aiMode() && portfolioInfo != null) {
@@ -464,6 +462,11 @@ public class ScheduleSolveComponent {
             }
             return;
         }
+
+        // 取出波次解供 GA 复用，并从对外信息中移除（_waves 是 SchedulePlan 对象，不能进 JSON）。
+        @SuppressWarnings("unchecked")
+        List<SchedulePlan> waveSeeds = portfolioInfo != null && portfolioInfo.get("_waves") instanceof List<?>
+                ? (List<SchedulePlan>) portfolioInfo.remove("_waves") : List.of();
 
         // 精修链调参：**在这里取一次**（而不是构造期快照）。facade 的 @Value 字段到这一步早已注入，
         // 因此拿到的就是配置文件里的真实值；构造期取值只会拿到 0 并把整条链关掉。
@@ -478,7 +481,7 @@ public class ScheduleSolveComponent {
                 Optional<SchedulePlan> evolved = geneticAlgorithm.evolve(
                         before, tuning.gaPopulation(), tuning.gaGenerations(),
                         java.time.Duration.ofMillis(Math.max(200, tuning.gaIndividualMillis())),
-                        tuning.gaMutationRate());
+                        tuning.gaMutationRate(), ScheduleOptimizer.RANDOM_SEED, waveSeeds);
                 if (evolved.isPresent()) {
                     solvedPlan = evolved.get();
                     if (portfolioInfo != null) {

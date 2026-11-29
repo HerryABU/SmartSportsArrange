@@ -409,8 +409,9 @@ public class ScheduleService {
                         windows, event2Group, unitInterval, ruleConfig, solvedPlacement, solverStat, portfolioInfo);
             }
         } finally {
-            ScheduleConstraintProvider.setMinimizeDaysMode(false);
-            ScheduleConstraintProvider.setSpreadSharedDaysMode(false);
+            // 用 remove() 而非 set(false)：并发请求各自持有自己的 ThreadLocal 开关，
+            // 普通 static 会让 A 的 finally 提前清掉 B 正在用的开关（旧实现的隐蔽 bug）。
+            ScheduleConstraintProvider.clearSolveModes();
         }
         if (solverStat[0] > 0) {
             log.info("约束求解: 采用 {} 个项目的位置与时长，求解后残余兼项冲突 {} 处",

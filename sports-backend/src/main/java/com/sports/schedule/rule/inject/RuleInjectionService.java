@@ -62,16 +62,31 @@ public class RuleInjectionService {
     /**
      * 带记忆的评估：Timefold 求解热路径会反复评估同一 (单元, 落位) 组合，
      * 故按调用方给出的 cacheKey 记忆结果；脚本变更（save）时整体失效。
+     *
+     * <p>⚠️ 传 {@link RuleContext} 的重载会<b>立即构造</b>上下文（两个 LinkedHashMap + builder），
+     * 即使命中 memo 也逃不掉——求解热路径上一单元一次评分被求值 6 次，纯属喂 GC。
+     * 求解约束请改用 {@link #assessCached(String, java.util.function.Supplier)}，
+     * 把上下文构造延迟到 miss 分支。</p>
      */
     public RuleOutcome assessCached(String cacheKey, RuleContext context) {
+        return assessCached(cacheKey, () -> context);
+    }
+
+    /**
+     * 惰性上下文版：memo 命中时完全不构造 {@link RuleContext}。
+     *
+     * <p>求解侧每条约束的 filter/penalize 都会对本单元求值，且 hard/medium/soft 三条约束
+     * 共用同一份 outcome——一次评分最多 6 次调用，其中 5 次应零分配直接返回。</p>
+     */
+    public RuleOutcome assessCached(String cacheKey, java.util.function.Supplier<RuleContext> contextSupplier) {
         if (!hasEnabledScripts() || cacheKey == null) {
-            return assess(context);
+            return assess(contextSupplier.get());
         }
         RuleOutcome hit = memo.get(cacheKey);
         if (hit != null) {
             return hit;
         }
-        RuleOutcome o = assess(context);
+        RuleOutcome o = assess(contextSupplier.get());
         if (memo.size() > MEMO_MAX) {
             memo.clear();
         }

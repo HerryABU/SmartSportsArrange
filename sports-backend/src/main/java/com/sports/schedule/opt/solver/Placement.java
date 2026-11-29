@@ -2,8 +2,6 @@ package com.sports.schedule.opt.solver;
 
 import lombok.Getter;
 
-import java.util.Objects;
-
 /**
  * 一个可放置位置（约束求解的「问题事实」，不是计划变量）。
  *
@@ -44,6 +42,16 @@ public class Placement {
     private final int windowStartMinute;
     private final int windowCapacity;
 
+    /**
+     * 构造期缓存的两个 key（由 Lombok {@code @Getter} 暴露 getBinKey/getDayStartKey）。
+     *
+     * <p>这两个 key 在约束 join、重叠判定、贪心修复内层循环里被反复调用——每次现拼字符串
+     * 会在评分热路径上产生大量短命 String，白白喂 GC。字段不可变且 Placement 本身是
+     * 问题事实（构造后不再修改），缓存后所有调用返回同一实例，语义完全不变。</p>
+     */
+    private final String binKey;
+    private final String dayStartKey;
+
     public Placement(String poolLabel, int slotIdx, int windowIdx, int day, String date, String slotName,
                      String venue, int startMinute, int windowStartMinute, int windowCapacity) {
         this.poolLabel = poolLabel;
@@ -56,17 +64,9 @@ public class Placement {
         this.startMinute = startMinute;
         this.windowStartMinute = windowStartMinute;
         this.windowCapacity = windowCapacity;
-        this.id = poolLabel + '#' + slotIdx + '#' + windowIdx + '@' + startMinute;
-    }
-
-    /**
-     * 「并发位」标识 = 池 × 槽位 × 窗口。
-     *
-     * <p>同一个并发位是<b>独占资源</b>：落在同一 bin 的两个项目时间区间不得重叠。
-     * 这等价于「该窗口内所有项目时长之和 ≤ 窗口容量」，因此无需再单独写容量约束。</p>
-     */
-    public String getBinKey() {
-        return poolLabel + '#' + slotIdx + '#' + windowIdx;
+        this.binKey = poolLabel + '#' + slotIdx + '#' + windowIdx;
+        this.dayStartKey = day + "@" + startMinute;
+        this.id = binKey + '@' + startMinute;
     }
 
     /** 该窗口的结束分钟（绝对） */
@@ -77,11 +77,6 @@ public class Placement {
     /** 放到此处后还能用多少分钟（项目整块时长不得超过它） */
     public int getMaxDuration() {
         return getWindowEndMinute() - startMinute;
-    }
-
-    /** 同日同起点的标识 —— 田赛分组「同时开赛」的判定依据 */
-    public String getDayStartKey() {
-        return day + "@" + startMinute;
     }
 
     /** 跨天可比较的绝对分钟（兼项冲突跨天判定用） */
@@ -98,7 +93,8 @@ public class Placement {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id);
+        // Objects.hash(id) 每次会分配一个 varargs 数组；id 本身已是唯一键，直接取其哈希即可。
+        return id.hashCode();
     }
 
     @Override

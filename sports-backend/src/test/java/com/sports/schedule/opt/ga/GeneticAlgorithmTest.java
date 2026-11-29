@@ -108,6 +108,29 @@ class GeneticAlgorithmTest {
         assertTrue(result.getScore().isFeasible(), "结果必须可行：" + result.getScore());
     }
 
+    @Test
+    @DisplayName("复用波次解：初始种群来自上游解，不再重复跑 SA 求解")
+    void reusesWaveSolutionsWithoutExtraSaSolves() {
+        SchedulePlan seed = optimizer.solve(problem(), Duration.ofMillis(400)).orElseThrow();
+        // 造 3 个「已求解」的波次解（复用 seed 的克隆即可，key 对齐、结构一致）
+        List<SchedulePlan> waves = List.of(seed.deepCopy(), seed.deepCopy(), seed.deepCopy());
+
+        ga.evolve(seed, 4, 2, Duration.ofMillis(100), 0.1, 42L, waves);
+
+        assertEquals(0, ga.lastSaSolvesForTest(),
+                "波次解足够填满种群时不应再跑 SA，否则仍在重复求解（GA 调优失效）");
+    }
+
+    @Test
+    @DisplayName("波次解不足时差额仍用 SA 补齐，种群规模不缩水")
+    void fallsBackToSaWhenWavesInsufficient() {
+        SchedulePlan seed = optimizer.solve(problem(), Duration.ofMillis(400)).orElseThrow();
+        ga.evolve(seed, 4, 2, Duration.ofMillis(100), 0.1, 42L, List.of(seed.deepCopy()));
+
+        assertEquals(2, ga.lastSaSolvesForTest(),
+                "只有 1 个波次解时，pop=4 应补 2 次 SA（seed + 1 波次 + 2 SA = 4）");
+    }
+
     // ==================== 夹具 ====================
 
     private static SchedulePlan problem() {

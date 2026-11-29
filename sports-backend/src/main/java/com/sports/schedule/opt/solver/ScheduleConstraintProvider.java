@@ -68,31 +68,47 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
      * 因此沿用本项目已有的静态桥模式（同 {@code RuleInjectionHolder}）：
      * 由 {@code ScheduleService} 在求解前设置、求解后复位。</p>
      *
+     * <p><b>必须用 ThreadLocal 而非普通 static</b>：{@code autoSchedule} 可由多个请求并发进入，
+     * 静态布尔会让 A 请求的「尽可能减少」在 A 求解未结束时被 B 的 {@code finally} 复位，
+     * 或被 B 的配置覆盖——结果不可复现、用户拿到别人的配置。ThreadLocal 把开关隔离到
+     * 求解线程；本项目求解是同步单线程（{@code Solver.solve()} 在调用线程执行，
+     * SolverConfigFactory 未配置 move thread），设置与评分必然同一线程，故可安全读取。</p>
+     *
      * <p>开启后跨天惩罚放大 {@link #MINIMIZE_DAY_FACTOR} 倍 —— 让求解器宁可把项目挤进
      * 同一时段，也不轻易多占一天。这才是「尽可能减少」与「不限（0）」的实质差别。</p>
      */
-    private static volatile boolean minimizeDaysMode = false;
+    private static final ThreadLocal<Boolean> MINIMIZE_DAYS_MODE = ThreadLocal.withInitial(() -> false);
     private static final int MINIMIZE_DAY_FACTOR = 5;
 
     /**
      * 多天错开：可用比赛日 > 1 时，有共同运动员的项目应尽量分散到不同天。
-     * 与 {@link #minimizeDaysMode} 一样由 ScheduleService 通过静态桥设置并复位。
+     * 与 {@link #MINIMIZE_DAYS_MODE} 一样由 ScheduleService 通过 ThreadLocal 桥设置并清理。
      */
-    private static volatile boolean spreadSharedDaysMode = false;
+    private static final ThreadLocal<Boolean> SPREAD_SHARED_DAYS_MODE = ThreadLocal.withInitial(() -> false);
 
-    /** 由 ScheduleService 在求解前调用；求解结束必须复位，避免污染后续请求。 */
+    /** 由 ScheduleService 在求解前调用；求解结束必须 {@link #clearSolveModes()}。 */
     public static void setMinimizeDaysMode(boolean v) {
-        minimizeDaysMode = v;
+        MINIMIZE_DAYS_MODE.set(v);
     }
 
     /** 多天错开开关（Timefold 由反射实例化，拿不到请求级配置，只能走静态桥）。 */
     public static void setSpreadSharedDaysMode(boolean v) {
-        spreadSharedDaysMode = v;
+        SPREAD_SHARED_DAYS_MODE.set(v);
+    }
+
+    /**
+     * 求解结束后成对清理两个开关。用 {@code remove()} 而非 {@code set(false)}：
+     * 线程会被容器复用，残留的 ThreadLocalMap 条目既是内存泄漏也是下个请求的脏状态。
+     */
+    public static void clearSolveModes() {
+        MINIMIZE_DAYS_MODE.remove();
+        SPREAD_SHARED_DAYS_MODE.remove();
     }
 
     /** 当前跨天惩罚：`尽可能减少` 时放大，其余情况用基准值。 */
     private static int dayPenalty() {
-        return minimizeDaysMode ? DAY_PENALTY * MINIMIZE_DAY_FACTOR : DAY_PENALTY;
+        return Boolean.TRUE.equals(MINIMIZE_DAYS_MODE.get())
+                ? DAY_PENALTY * MINIMIZE_DAY_FACTOR : DAY_PENALTY;
     }
 
     /**
@@ -117,6 +133,11 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
     /** 测试探针：当前跨天惩罚（供断言 `尽可能减少` 开关是否生效）。 */
     static int dayPenaltyForTest() {
         return dayPenalty();
+    }
+
+    /** 测试探针：多天错开开关（供断言两个开关在并发请求间互不污染）。 */
+    static boolean spreadSharedForTest() {
+        return Boolean.TRUE.equals(SPREAD_SHARED_DAYS_MODE.get());
     }
 
     @Override
@@ -202,7 +223,9 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
         Placement p = u.getPlacement();
         String key = u.getKey() + "|" + p.getDay() + "|" + p.getStartMinute() + "|"
                 + p.getPoolLabel() + "|" + u.getDuration();
-        return svc.assessCached(key, ruleContextOf(u));
+        // 惰性构造：同一单元一次评分被 3 条约束各求值 2 次（filter + penalize），
+        // 命中 memo 的 5 次不再构造 LinkedHashMap/RuleContext，省掉热路径上的 GC 压力。
+        return svc.assessCached(key, () -> ruleContextOf(u));
     }
 
     /**
@@ -328,7 +351,8 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
      */
     private Constraint spreadSharedAcrossDays(ConstraintFactory cf) {
         return cf.forEachIncludingUnassigned(ScheduleUnit.class)
-                .filter(u -> spreadSharedDaysMode && u.isPlaced() && u.hasAthletes())
+                .filter(u -> Boolean.TRUE.equals(SPREAD_SHARED_DAYS_MODE.get())
+                        && u.isPlaced() && u.hasAthletes())
                 .join(ScheduleUnit.class, Joiners.lessThan(ScheduleUnit::getKey))
                 .filter((a, b) -> b.isPlaced() && b.hasAthletes()
                         && a.sharesAthlete(b)

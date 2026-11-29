@@ -20,6 +20,10 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 
 /**
  * 兼项冲突检测：聚焦「径赛+田赛同一时段」应降级为「可顺延（非致命）」这一语义变更。
@@ -93,7 +97,7 @@ class ConflictServiceTest {
 
         when(eventScheduleRepository.findAll()).thenReturn(List.of(s1, s2));
         when(arrangementRepository.findAll()).thenReturn(List.of(a1, a2));
-        when(athleteRepository.findById(1L)).thenReturn(Optional.of(z));
+        when(athleteRepository.findAllById(java.util.Set.of(1L))).thenReturn(List.of(z));
 
         List<Map<String, Object>> conflicts = conflictService.detectConflicts();
         assertEquals(1, conflicts.size(), "径赛+田赛同时间段应命中 1 处（可顺延）冲突");
@@ -105,6 +109,9 @@ class ConflictServiceTest {
         String suggestion = String.valueOf(c.get("suggestion"));
         assertTrue(suggestion.contains("径赛优先、田赛后放"),
                 "建议应给出「径赛优先、田赛后放」的可执行结论，实际：" + suggestion);
+        verify(athleteRepository, times(1)).findAllById(any());
+        verify(athleteRepository, never()).findById(any());
+        assertEquals("张三", c.get("athleteName"), "批量补齐的姓名必须落在冲突行上");
         assertEquals(Boolean.TRUE, c.get("sequenced"), "必须输出显式可顺延标记，供前端中性展示");
         assertEquals(ConflictService.MARKER_SEQUENCED, c.get("marker"),
                 "标记必须明确「径赛优先、田赛后放」且声明非严重");
@@ -134,7 +141,7 @@ class ConflictServiceTest {
 
         when(eventScheduleRepository.findAll()).thenReturn(List.of(s1, s2));
         when(arrangementRepository.findAll()).thenReturn(List.of(a1, a2));
-        when(athleteRepository.findById(1L)).thenReturn(Optional.of(z));
+        when(athleteRepository.findAllById(java.util.Set.of(1L))).thenReturn(List.of(z));
 
         List<Map<String, Object>> conflicts = conflictService.detectConflicts();
         assertEquals(1, conflicts.size());

@@ -1,6 +1,7 @@
 package com.sports.service.arrange;
 
 import com.sports.entity.arrange.Arrangement;
+import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.event.EventSchedule;
 import com.sports.repository.arrange.ArrangementRepository;
@@ -93,14 +94,27 @@ public class ConflictService {
             athleteEvents.computeIfAbsent(a.getAthlete().getId(), k -> new HashSet<>()).add(a.getEvent().getId());
         }
 
-        // 3) 两两比较同一运动员的不同项目时间窗；同一 (运动员, 项目对, 时间对) 去重
+        // 3) 一次性批量补齐运动员姓名/号码（旧实现每个冲突运动员 findById 一次 → N+1；
+        //    60 人规模下每次冲突检测都多几十次查询，SQLite 单写者下会放大锁竞争）。
+        Map<Long, Map<String, Object>> athleteInfo = new HashMap<>();
+        if (!athleteEvents.isEmpty()) {
+            for (Athlete a : athleteRepository.findAllById(athleteEvents.keySet())) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("name", a.getName());
+                m.put("number", a.getNumber());
+                athleteInfo.put(a.getId(), m);
+            }
+        }
+
+        // 4) 两两比较同一运动员的不同项目时间窗；同一 (运动员, 项目对, 时间对) 去重
         List<Map<String, Object>> conflicts = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (Map.Entry<Long, Set<Long>> entry : athleteEvents.entrySet()) {
             Long aid = entry.getKey();
             List<Long> evs = new ArrayList<>(entry.getValue());
             if (evs.size() < 2) continue;
-            Map<String, Object> ath = athleteNameNumber(aid);
+            Map<String, Object> ath = athleteInfo.getOrDefault(aid,
+                    Map.of("name", "未知", "number", ""));
             for (int i = 0; i < evs.size(); i++) {
                 for (int j = i + 1; j < evs.size(); j++) {
                     List<EventSchedule> sa = eventSchedules.get(evs.get(i));
@@ -323,19 +337,6 @@ public class ConflictService {
         int day = s.getDay() == null ? 1 : s.getDay();
         return "第" + day + "天 " + s.getStartTime() + "~" + s.getEndTime()
                 + (s.getVenue() != null ? " @" + s.getVenue() : "");
-    }
-
-    private Map<String, Object> athleteNameNumber(Long aid) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        athleteRepository.findById(aid).ifPresent(a -> {
-            m.put("name", a.getName());
-            m.put("number", a.getNumber());
-        });
-        if (m.isEmpty()) {
-            m.put("name", "未知");
-            m.put("number", "");
-        }
-        return m;
     }
 
     /** B06/U05：冲突清单导出为 Excel，供现场调表使用 */

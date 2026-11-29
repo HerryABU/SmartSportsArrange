@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -122,6 +123,18 @@ public class ScheduleOptimizer {
      * <p>失败是安全的：某个候选算法抛异常只会被跳过，不影响其余候选。</p>
      */
     public Optional<SchedulePlan> solveWithPortfolio(SchedulePlan plan, AlgorithmPortfolio.Features features) {
+        return solveWithPortfolio(plan, features, null);
+    }
+
+    /**
+     * 波次求解 + 真实执行轨迹观测。
+     *
+     * @param infoOut 可选：写入实际候选算法名、胜出者与预算，供前端「算法选择」面板如实展示。
+     *                <b>刻意由本方法回填</b>：旧实现在上游另跑一次 {@code planFor(features, 1)}
+     *                去猜候选名，既没传 AI advisory、预算也被钳到 800ms，与真实执行不一致。
+     */
+    public Optional<SchedulePlan> solveWithPortfolio(SchedulePlan plan, AlgorithmPortfolio.Features features,
+                                                      Map<String, Object> infoOut) {
         // 自适应总预算（2026-09-27）：默认 4s 按「小实例」标定，项目数多的真实学校数据
         // 按单元数放大（每单元 ~250ms，上限 10s）——配置的 solver-seconds 是下限，
         // 大实例自动获得更多搜索时间（残留冲突与解质量的主要瓶颈是预算不足，而非算法选择）。
@@ -144,18 +157,32 @@ public class ScheduleOptimizer {
 
         List<AlgorithmPortfolio.Plan> plans =
                 AlgorithmPortfolio.planFor(features, total, advisory.orElse(null));
+        if (infoOut != null) {
+            List<String> names = new ArrayList<>();
+            for (AlgorithmPortfolio.Plan p : plans) names.add(p.name());
+            infoOut.put("candidates", names);
+            infoOut.put("budgetMillis", total);
+        }
         SchedulePlan best = null;
         String winner = null;
+        // 各波次的已求解结果：GA 初始种群可直接复用，免得再跑 pop-1 次完整 SA。
+        // key "_waves" 供内部传递，调用方取出后必须从对外 portfolioInfo 中移除。
+        List<SchedulePlan> waves = new ArrayList<>();
         for (AlgorithmPortfolio.Plan p : plans) {
             SchedulePlan r = solve(ordered, Duration.ofMillis(p.budgetMillis()), p.type(), p.seed()).orElse(null);
             if (r == null || r.getScore() == null) continue;
+            waves.add(r);
             if (best == null || r.getScore().compareTo(best.getScore()) > 0) {
                 best = r;
                 winner = p.name();
             }
         }
+        if (infoOut != null && !waves.isEmpty()) {
+            infoOut.put("_waves", waves);
+        }
         if (best != null) {
             log.info("算法组合调度: 候选 {} 个，胜出「{}」，score={}", plans.size(), winner, best.getScore());
+            if (infoOut != null) infoOut.put("winner", winner);
         } else {
             log.warn("算法组合调度: {} 个候选算法全部未产出结果，将回退贪心编排", plans.size());
         }

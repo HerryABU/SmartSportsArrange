@@ -44,6 +44,29 @@ class RuleInjectionServiceTest {
     }
 
     @Test
+    @DisplayName("assessCached(Supplier)：memo 命中时不构造上下文（求解热路径零分配）")
+    void assessCachedSupplierSkipsContextOnHit() {
+        when(store.load()).thenReturn(List.of(
+                new RuleScript("a", "启用", "builtin", true, "when lane == 1 then soft += 7")));
+        RuleInjectionService svc = new RuleInjectionService(store);
+        java.util.concurrent.atomic.AtomicInteger constructed = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.Supplier<RuleContext> supplier = () -> {
+            constructed.incrementAndGet();
+            return ctx();
+        };
+
+        RuleOutcome first = svc.assessCached("unit|day1|540|TRACK|60", supplier);
+        RuleOutcome second = svc.assessCached("unit|day1|540|TRACK|60", supplier);
+        RuleOutcome third = svc.assessCached("unit|day1|540|TRACK|60", supplier);
+
+        assertEquals(7, first.soft());
+        assertEquals(first.soft(), second.soft());
+        assertEquals(first.soft(), third.soft());
+        assertEquals(1, constructed.get(),
+                "同一 key 连续 3 次求值只应构造 1 次上下文，否则热路径上 6 次求值全在喂 GC");
+    }
+
+    @Test
     @DisplayName("test：返回命中明细；坏脚本返回 ok=false + error")
     void testReturnsDetailAndError() {
         RuleInjectionService svc = new RuleInjectionService(store);

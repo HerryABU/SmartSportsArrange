@@ -5,6 +5,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,8 +28,8 @@ class ProjectBlockContiguityTest {
 
     @AfterEach
     void resetStaticBridge() {
-        // 静态桥会跨用例存活，必须复位，否则污染后续测试（这条本身也是回归点）
-        ScheduleConstraintProvider.setMinimizeDaysMode(false);
+        // ThreadLocal 桥会随测试线程复用存活，必须 remove，否则污染后续用例
+        ScheduleConstraintProvider.clearSolveModes();
     }
 
     private ScheduleUnit unit(String key, long eventId, int day) {
@@ -99,10 +104,55 @@ class ProjectBlockContiguityTest {
     @Test
     @DisplayName("days!=−1 时必须回到基准惩罚（静态桥不能跨请求泄漏）")
     void modeResetsToBaseline() {
+        ScheduleConstraintProvider.clearSolveModes();
         int base = ScheduleConstraintProvider.dayPenaltyForTest();
         ScheduleConstraintProvider.setMinimizeDaysMode(true);
-        ScheduleConstraintProvider.setMinimizeDaysMode(false);
+        ScheduleConstraintProvider.clearSolveModes();
         assertEquals(base, ScheduleConstraintProvider.dayPenaltyForTest(),
                 "静态桥忘了复位会污染后续所有编排，这是最隐蔽的一类 bug");
+    }
+
+    @Test
+    @DisplayName("并发编排：两个请求各自持有自己的工期/错开开关，互不污染")
+    void solveModesAreIsolatedAcrossConcurrentRequests() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch bothSet = new CountDownLatch(2);
+            CountDownLatch release = new CountDownLatch(1);
+
+            // A: minimize=true, spread=true —— 模拟 days=-1 且多天错开的请求
+            Future<int[]> a = pool.submit(() -> {
+                ScheduleConstraintProvider.setMinimizeDaysMode(true);
+                ScheduleConstraintProvider.setSpreadSharedDaysMode(true);
+                bothSet.countDown();
+                if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("A 超时");
+                int[] seen = {ScheduleConstraintProvider.dayPenaltyForTest(),
+                        ScheduleConstraintProvider.spreadSharedForTest() ? 1 : 0};
+                ScheduleConstraintProvider.clearSolveModes();
+                return seen;
+            });
+            // B: 全 false —— 模拟 days>0 且不需要错开的请求，与 A 交错执行
+            Future<int[]> b = pool.submit(() -> {
+                ScheduleConstraintProvider.setMinimizeDaysMode(false);
+                ScheduleConstraintProvider.setSpreadSharedDaysMode(false);
+                bothSet.countDown();
+                if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("B 超时");
+                int[] seen = {ScheduleConstraintProvider.dayPenaltyForTest(),
+                        ScheduleConstraintProvider.spreadSharedForTest() ? 1 : 0};
+                ScheduleConstraintProvider.clearSolveModes();
+                return seen;
+            });
+
+            assertTrue(bothSet.await(5, TimeUnit.SECONDS), "两个线程应都完成设置后再放行");
+            release.countDown();
+            int[] aSeen = a.get(5, TimeUnit.SECONDS);
+            int[] bSeen = b.get(5, TimeUnit.SECONDS);
+            assertEquals(200 * 5, aSeen[0], "A 必须读到自己的「尽可能减少」放大惩罚");
+            assertEquals(1, aSeen[1], "A 必须读到自己的多天错开开关");
+            assertEquals(200, bSeen[0], "B 不能被 A 的开关污染");
+            assertEquals(0, bSeen[1], "B 不能被 A 的多天错开开关污染");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

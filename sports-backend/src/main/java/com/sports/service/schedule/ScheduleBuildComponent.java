@@ -121,6 +121,29 @@ public class ScheduleBuildComponent {
     /** 估算每个单元用时：径赛看组数、田赛看轮次（均按项目内并发折算） */
     public void estimateDurations(List<Unit> units,
                                   int heatMinutes, int fieldPerAthlete, int defaultDuration) {
+        // 一次批量预取全部项目的已审核报名，再在内存里按项目分组。
+        // 旧实现每个 (项目×年级) 单元各查一次 DB：同一项目查「年级数」次，
+        // 60 单元就是 120+ 次重复查询（SQLite 单写者下放大锁竞争）。
+        Map<Long, List<Registration>> regsByEvent = new HashMap<>();
+        Set<Long> eventIds = new HashSet<>();
+        for (Unit u : units) {
+            if (u.event != null && u.event.getId() != null) eventIds.add(u.event.getId());
+        }
+        if (!eventIds.isEmpty()) {
+            try {
+                for (Registration r : registrationRepository.findApprovedByEventIds(eventIds)) {
+                    if (r.getEvent() != null) {
+                        regsByEvent.computeIfAbsent(r.getEvent().getId(), k -> new ArrayList<>()).add(r);
+                    }
+                }
+            } catch (Exception ex) {
+                // 批量查询失败时回落到逐项目查询（保证编排不中断，语义与旧实现一致）
+                for (Long eid : eventIds) {
+                    regsByEvent.put(eid, registrationRepository.findApprovedByEventId(eid));
+                }
+            }
+        }
+
         for (Unit u : units) {
             Event e = u.event;
             boolean trackFlag = !Boolean.FALSE.equals(e.getTrack());
@@ -128,7 +151,12 @@ public class ScheduleBuildComponent {
                     || Boolean.TRUE.equals(e.getFunSports())
                     || Boolean.TRUE.equals(e.getOccupiesTrack());
             boolean isTrack = !fieldMethod;
-            List<Registration> regs = approvedRegs(e.getId(), u.grade);
+            List<Registration> regs = regsByEvent.getOrDefault(e.getId(), List.of());
+            if (u.grade != null && !u.grade.isBlank()) {
+                regs = regs.stream()
+                        .filter(r -> r.getAthlete() != null && Grades.same(u.grade, r.getAthlete().getGrade()))
+                        .collect(java.util.stream.Collectors.toList());
+            }
             int count = regs.size();
             int concurrency = ScheduleAnalysisMath.concurrencyOf(e);
 
