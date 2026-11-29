@@ -25,7 +25,7 @@
 set -u
 ROOT="/c/Users/QBZ95/Desktop/tools/codes/sports"
 ROOT_W="C:/Users/QBZ95/Desktop/tools/codes/sports"
-JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-2.9.2.jar}"
+JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-2.9.4.jar}"
 REAL_DB="$ROOT/sports-backend/sports_meet.db"
 REAL_DB_MD5_BEFORE=$(md5sum "$REAL_DB" | awk '{print $1}')
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Eclipse Adoptium/jdk-21.0.10.7-hotspot}"

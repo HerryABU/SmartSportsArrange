@@ -1,7 +1,7 @@
 {
   "name": "sports-frontend",
   "private": true,
-  "version": "2.9.2",
+  "version": "2.9.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
