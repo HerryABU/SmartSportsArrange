@@ -7,6 +7,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 人数统计表识别与「每组需要人数」列落点单测 */
 class HeadcountSheetTest {
@@ -38,5 +39,15 @@ class HeadcountSheetTest {
     void eventTemplateGroupColumnNowMeansNeededPerHeat() {
         assertEquals("maxPerHeat", ExcelColumnMapping.matchHeaderForType("eventsimple", "每组人数"));
         assertEquals("maxPerHeat", ExcelColumnMapping.matchHeaderForType("event", "每组次几人"));
+    }
+
+    @Test
+    void headcountTemplateCanBeGenerated() {
+        // 人数统计表既要能导入，也要能下载模板；否则用户没有可照填的口径。
+        ExcelService.TemplateSpec spec = ExcelService.buildTemplate("headcount");
+        assertEquals("人数统计表导入模板.xlsx", spec.fileName());
+        assertEquals(List.of("项目编码", "每组需要人数", "上报人数"), spec.rows().get(0));
+        assertTrue(spec.rows().size() > 1, "模板应带示例行");
+        assertTrue(ExcelService.templateNotes("headcount").size() >= 3, "模板应带填写说明");
     }
 }

@@ -139,7 +139,7 @@ public class ExcelService {
         String[][] sheets = {
                 {"grade", "年级表"}, {"class", "班级表"}, {"roster", "全名单表"},
                 {"venue", "场地表"}, {"eventsimple", "运动项目表"}, {"event", "项目表（表格2）"},
-                {"signup", "报名表"}, {"score", "成绩表"}};
+                {"headcount", "人数统计表"}, {"signup", "报名表"}, {"score", "成绩表"}};
         try (com.alibaba.excel.ExcelWriter writer = EasyExcel.write(out).build()) {
             int idx = 0;
             for (String[] pair : sheets) {
@@ -152,9 +152,10 @@ public class ExcelService {
                 writer.write(dataRows, EasyExcel.writerSheet(idx++, pair[1]).head(headCols).build());
             }
             List<List<String>> notes = new ArrayList<>();
-            notes.add(List.of("用法", "本工作簿含多张表：年级表/班级表/全名单表/运动项目表/项目表（表格2）/报名表/成绩表。"
+            notes.add(List.of("用法", "本工作簿含多张表：年级表/班级表/全名单表/运动项目表/项目表（表格2）/人数统计表/报名表/成绩表。"
                     + "系统按「Sheet 名 + 表头」自动识别每张表的类型。"));
-            notes.add(List.of("顺序", "Sheet 的先后不影响结果：导入按依赖顺序处理（年级→班级→名单→项目→报名→成绩）。"));
+            notes.add(List.of("顺序", "Sheet 的先后不影响结果：导入按依赖顺序处理（年级→班级→名单→项目→人数统计→报名→成绩）。"));
+            notes.add(List.of("人数统计表", "按项目编码插更「每组需要人数 / 上报人数」；项目须先在两张项目表中任一处导入。未填列保留原值，可重复导入修正。"));
             notes.add(List.of("不用的表", "用不到的表请整表删除；空表会被自动跳过，不影响其它表。"));
             notes.add(List.of("重跑", "同一份工作簿可重复导入：已存在的数据会计入「跳过」而不算失败；"
                     + "成绩表支持重复导入修正（同一(项目,运动员)成绩一致则幂等跳过，不一致则更新）。"));
@@ -273,6 +274,12 @@ public class ExcelService {
                 sheet.add(List.of("TY_F","跳远(女子)","否","0","3","1","A","1","FIELD_A","女子组","高一年级","否","0","田赛A区","90","10","1","否",""));
                 sheet.add(List.of("SWIM_M","50米蛙泳(男子)","是","8","4","4","","4","SWIM","男子组","高一年级","否","0","游泳馆","25","10","2","是",""));
             }
+            case "headcount" -> {
+                fileName = "人数统计表导入模板.xlsx";
+                sheet.add(List.of("项目编码","每组需要人数","上报人数"));
+                sheet.add(List.of("100M","8","36"));
+                sheet.add(List.of("4X100M","4","12"));
+            }
             default -> {
                 fileName = "导入模板.xlsx";
                 sheet.add(List.of("请指定模板类型"));
@@ -305,14 +312,14 @@ public class ExcelService {
             case "user" -> notes.add(List.of("角色", "取值：ADMIN/TEACHER/CLASS_TEACHER/STUDENT/REFEREE（REFEREE=裁判，可登录查看本人执裁安排）。"));
             case "event" -> {
                 notes.add(List.of("道次", "田赛填 0；径赛填实际道次数。"));
-                notes.add(List.of("每组次几人", "径赛=每组人数即道次，田赛=工位数，游泳=泳道数。"));
+                notes.add(List.of("每组次几人", "每组需要的运动员人数（决定几组几道：组数=ceil(上报人数/本值)）；留空时径赛按道次、田赛按 1 人回退。"));
                 notes.add(List.of("并行数", "项目内并发人数（1=串行，n=并行）；绑定场地后受该场地并行上限约束。"));
                 notes.add(List.of("捆绑字母", "同字母的田赛项目安排在同一时段并行。"));
                 notes.add(List.of("最大报名人数", "选填：全校可报名总人数上限；留空或 0=不限人数。"));
             }
             case "eventsimple" -> {
                 notes.add(List.of("项目代码", "唯一编码，如 100M；导入后作为项目主键。"));
-                notes.add(List.of("每组人数", "一个组/队的人数：个人项目填 1，4×100 填 4，拔河填 15。>1 自动标记为团体赛。"));
+                notes.add(List.of("每组人数", "每组需要的运动员人数：个人项目填 1，4×100 填 4，拔河填 15；决定组数/道数，>1 同时标记为团体赛。"));
                 notes.add(List.of("每批组数", "同一时刻可并行进行的批次数：1000米6道填6，立定跳远每批4人填4。"));
                 notes.add(List.of("项目类型", "取值：径赛 / 田赛 / 趣味运动会 / 球类；用于推断是否占道次与趣味并行。"));
                 notes.add(List.of("场地号", "场地编码（与全局场地配置 code 对应），如 TRACK / FIELD_A；绑定独立并发池。"));
@@ -347,6 +354,12 @@ public class ExcelService {
                 notes.add(List.of("年级", "年级名称，如 高一年级；写入系统「年级管理」，已存在则跳过。"));
                 notes.add(List.of("序号", "出场/统计顺序，可留空（留空按现有年级数顺延）。"));
                 notes.add(List.of("用途", "配合「班级表」「全名单表」拆分成多个 Sheet 时，先导年级再导班级。"));
+            }
+            case "headcount" -> {
+                notes.add(List.of("项目编码", "须与系统中已有项目编码一致（可先从运动项目表导入项目）。"));
+                notes.add(List.of("每组需要人数", "每组需要多少运动员；组数=ceil(上报人数/本值)，并据此决定道次。"));
+                notes.add(List.of("上报人数", "班主任从下到上累计的权威人数；覆盖系统按报名累加的统计值。"));
+                notes.add(List.of("插更规则", "按项目编码插更：已存在项目只更新填写的列，未填列保留原值；重复导入不会失败。"));
             }
             default -> notes.add(List.of("说明", "请在下载链接中指定模板类型。"));
         }
@@ -927,7 +940,11 @@ public class ExcelService {
         if (eventRepository.existsByCode(code)) throw new RuntimeException("项目编码已存在: " + code);
 
         String category = trimToNull(v.get("category"));
-        Integer teamMembers = parseIntSafe(v.get("teamMembers"), 0);
+        Integer need = parseIntSafe(v.get("maxPerHeat"), null);
+        // 「每组人数」列已映射到 maxPerHeat（每组需要人数，决定组数/道数）；团体判定仍需「每组几人」口径。
+        // 未显式给出 teamMembers（如手动指定「团体人数」列）时回退到 need，
+        // 避免照模板填 4×100 接力(4)/拔河(15) 时被误判为个人项目。
+        Integer teamMembers = parseIntSafe(v.get("teamMembers"), need != null ? need : 0);
         Integer concurrency = parseIntSafe(v.get("concurrency"), null);
         Integer perBatch = parseIntSafe(v.get("perBatchMinutes"), null);
         String venueCode = trimToNull(v.get("defaultVenueCode"));
@@ -937,7 +954,6 @@ public class ExcelService {
             gender = trimToNull(v.get("genderLimit"));
         }
         Integer maxParticipants = parseIntSafe(v.get("maxParticipants"), null);
-        Integer need = parseIntSafe(v.get("maxPerHeat"), null);
 
         // 7列精简模板不含「是否田径」列，由项目类型推断径赛/田赛/趣味/球类，复用现有字段
         boolean isTrack = "径赛".equals(category);

@@ -75,8 +75,10 @@ class ExcelImportDynamicCaseTest {
     private static final Map<String, String> SIGNUP_MAP = Map.of(
             "0", "grade", "1", "className", "2", "name", "3", "studentId",
             "4", "gender", "5", "eventCode", "6", "teamTag");
+    // 与 SheetTypeResolver.autoColumnMap("eventsimple", ...) 的真实口径一致：
+    // 「每组人数」落到 maxPerHeat（每组需要人数），处理器再回退出团体标记。
     private static final Map<String, String> EVENTSIMPLE_MAP = Map.of(
-            "0", "eventCode", "1", "eventName", "2", "teamMembers", "3", "concurrency",
+            "0", "eventCode", "1", "eventName", "2", "maxPerHeat", "3", "concurrency",
             "4", "category", "5", "defaultVenueCode", "6", "perBatchMinutes");
     private static final Map<String, String> SCORE_MAP = Map.of(
             "0", "eventCode", "1", "athleteNumber", "2", "athleteName", "3", "rawTime",

@@ -48,7 +48,8 @@ class ExcelSheetInspectorTest {
     private static final int TABLE2_SHEET = 5;
 
     /** 「填写说明」是最后一个 Sheet（0 起）。 */
-    private static final int NOTICE_SHEET = 8;
+    // 多表模板新增「人数统计表」后，「填写说明」页顺延到索引 9（模板由 writeMultiWorkbook 现场生成）
+    private static final int NOTICE_SHEET = 9;
 
     /** 现场生成夹具：直接调生产模板生成器，不再依赖任何磁盘上的手工文件。 */
     private static MockMultipartFile workbook() {

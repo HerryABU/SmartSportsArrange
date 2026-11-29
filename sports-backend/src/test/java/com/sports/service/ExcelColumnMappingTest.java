@@ -50,7 +50,7 @@ class ExcelColumnMappingTest {
         assertEquals("code", ExcelColumnMapping.matchHeaderForType("event", "代码"));
         assertEquals("track", ExcelColumnMapping.matchHeaderForType("event", "是否田径"));
         assertEquals("laneCount", ExcelColumnMapping.matchHeaderForType("event", "道次"));
-        assertEquals("groupSize", ExcelColumnMapping.matchHeaderForType("event", "每组次几人"));
+        assertEquals("maxPerHeat", ExcelColumnMapping.matchHeaderForType("event", "每组次几人")); // 语义反转：每组需要人数 → maxPerHeat
         assertEquals("bundleGroup", ExcelColumnMapping.matchHeaderForType("event", "捆绑字母"));
         assertEquals("concurrency", ExcelColumnMapping.matchHeaderForType("event", "并行数"));
         // 「场地」vs「场地编码」：前者是场地名称（田径场），后者是场地编码（TRACK），绝不能串
@@ -86,7 +86,7 @@ class ExcelColumnMappingTest {
         Map<String, String> mapped = com.sports.service.excel.SheetTypeResolver.autoColumnMap("eventsimple", headers);
         assertEquals("eventCode", mapped.get("0"));
         assertEquals("eventName", mapped.get("1"));
-        assertEquals("teamMembers", mapped.get("2"));
+        assertEquals("maxPerHeat", mapped.get("2")); // 精简表「每组人数」= 每组需要人数，落到 maxPerHeat
         assertEquals("concurrency", mapped.get("3"));
         assertEquals("category", mapped.get("4"));
         assertEquals("defaultVenueCode", mapped.get("5"));
