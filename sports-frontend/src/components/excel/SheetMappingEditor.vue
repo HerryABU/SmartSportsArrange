@@ -98,14 +98,14 @@ function clearAll () {
 .mapping-editor { font-size: 12px; }
 .me-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .me-hint { color: #9ca3af; }
-.me-hint b { color: #6b7280; }
+.me-hint b { color: var(--text-muted); }
 .me-ops { display: flex; gap: 6px; flex-shrink: 0; }
 .me-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
 .me-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px;
-  border: 1px solid #e5e7eb; border-radius: 6px; background: #fafafa; }
-.me-row--empty { background: #fff5f5; border-color: #fecaca; }
+  border: 1px solid var(--border-light); border-radius: 6px; background: var(--bg-subtle); }
+.me-row--empty { background: var(--tint-danger); border-color: var(--tag-red-border); }
 .me-head { flex: 0 0 100px; min-width: 0; }
-.me-head-text { display: block; font-size: 12px; font-weight: 600; color: #374151;
+.me-head-text { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-head-no { display: block; font-size: 11px; color: #9ca3af; }
 .me-field { flex: 1; min-width: 0; }

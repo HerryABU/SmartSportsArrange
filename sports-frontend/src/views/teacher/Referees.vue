@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#f0fdf4;color:#15803d">共 {{ refereeList.length }} 名裁判</span>
+        <span class="chip" style="background:var(--tint-success);color:var(--accent-green-text)">共 {{ refereeList.length }} 名裁判</span>
       </div>
     </div>
 
@@ -235,8 +235,8 @@ onMounted(fetchList)
 .pg-titles { display:flex; gap:14px; }
 .pg-ico { font-size:32px; line-height:1; }
 .pg-title { margin:0 0 6px; font-size:20px; font-weight:700; color:var(--text-primary); }
-.pg-desc { margin:0; font-size:13px; color:#909399; max-width:880px; line-height:1.7; }
+.pg-desc { margin:0; font-size:13px; color: var(--text-muted); max-width:880px; line-height:1.7; }
 .card-header { display:flex; justify-content:space-between; align-items:center; }
 .header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
-.rule-desc { font-size:12px; color:#909399; margin-top:4px; }
+.rule-desc { font-size:12px; color: var(--text-muted); margin-top:4px; }
 </style>

@@ -2151,7 +2151,7 @@ watch(coKeyword, () => { coPage.value = 1 })
 .plan-hint {
   margin-left: 6px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 .schedule-page { display: flex; flex-direction: column; gap: 12px; }
 .toolbar-card { border-radius: 12px; }
@@ -2163,22 +2163,22 @@ watch(coKeyword, () => { coPage.value = 1 })
 /* AI 模式：紫红色，与「规则/优化」的蓝绿区分开，一眼能看出走的是 ONNX 本地推理链路 */
 .mode-switch :deep(.el-radio-button.is-ai-mode .el-radio-button__inner) {
   background: linear-gradient(135deg, #7c3aed, #c026d3);
-  border-color: #7c3aed;
+  border-color: var(--accent-violet-text);
   color: #fff;
 }
 .mode-switch :deep(.el-radio-button.is-ai-mode.is-active .el-radio-button__inner) {
   background: #6d28d9;
-  border-color: #6d28d9;
+  border-color: var(--accent-violet-text);
   box-shadow: -1px 0 0 0 #6d28d9;
 }
 .empty-card { border-radius: 12px; }
 .day-card { border-radius: 12px; }
 .day-header { display: flex; align-items: center; gap: 10px; }
-.day-title { font-size: 16px; font-weight: 700; color: #303133; }
+.day-title { font-size: 16px; font-weight: 700; color: var(--text-primary); }
 .slot-block { margin-bottom: 16px; }
 .slot-title { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.slot-time { font-size: 12px; color: #909399; }
-.edit-event-name { font-weight: 600; color: #303133; }
+.slot-time { font-size: 12px; color: var(--text-muted); }
+.edit-event-name { font-weight: 600; color: var(--text-primary); }
 .team-mark {
   display: inline-block;
   width: 18px; height: 18px; line-height: 18px;
@@ -2186,11 +2186,11 @@ watch(coKeyword, () => { coPage.value = 1 })
   background: #f56c6c; color: #fff; font-size: 11px;
   margin-right: 4px;
 }
-.row-remark { font-size: 12px; color: #909399; }
+.row-remark { font-size: 12px; color: var(--text-muted); }
 .result-dnf { color: #f56c6c; font-weight: 600; }
-.results-empty { text-align: center; color: #909399; padding: 24px 0; font-size: 13px; }
+.results-empty { text-align: center; color: var(--text-muted); padding: 24px 0; font-size: 13px; }
 .day-config-block {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--border-light);
   border-radius: 8px;
   padding: 10px 12px;
   margin-bottom: 8px;
@@ -2198,15 +2198,15 @@ watch(coKeyword, () => { coPage.value = 1 })
 .grade-order-edit { display: flex; flex-direction: column; gap: 6px; }
 .grade-order-row {
   display: flex; align-items: center; gap: 10px;
-  background: #f8fafc; border: 1px solid #e4e7ed; border-radius: 8px; padding: 4px 10px;
+  background: var(--bg-subtle); border: 1px solid var(--border-light); border-radius: 8px; padding: 4px 10px;
 }
 .grade-order-row .go-idx {
   width: 22px; height: 22px; border-radius: 50%;
   background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff;
   font-size: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600;
 }
-.grade-order-row .go-name { flex: 1; font-size: 14px; color: #303133; }
-.day-config-title { font-weight: 600; margin-bottom: 8px; color: #303133; }
+.grade-order-row .go-name { flex: 1; font-size: 14px; color: var(--text-primary); }
+.day-config-title { font-weight: 600; margin-bottom: 8px; color: var(--text-primary); }
 .slot-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
 .day-extra-row {
   display: flex; gap: 8px; align-items: center; margin-top: 8px; padding-top: 8px;
@@ -2215,16 +2215,16 @@ watch(coKeyword, () => { coPage.value = 1 })
 .order-list {
   display: flex; flex-direction: column; gap: 6px;
   max-height: 260px; overflow-y: auto; padding: 6px; margin-bottom: 8px;
-  border: 1px solid #e4e7ed; border-radius: 8px; background: #fafbfc;
+  border: 1px solid var(--border-light); border-radius: 8px; background: var(--bg-subtle);
 }
 .order-row {
   display: flex; align-items: center; gap: 8px;
-  background: #fff; border: 1px solid #e4e7ed; border-radius: 8px; padding: 4px 10px;
+  background: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: 8px; padding: 4px 10px;
 }
-.order-row .order-name { font-size: 14px; color: #303133; font-weight: 500; }
+.order-row .order-name { font-size: 14px; color: var(--text-primary); font-weight: 500; }
 .order-row { cursor: default; }
 .order-row.dragging { opacity: 0.4; }
-.drag-handle { cursor: grab; color: #909399; user-select: none; font-size: 16px; line-height: 1; }
+.drag-handle { cursor: grab; color: var(--text-muted); user-select: none; font-size: 16px; line-height: 1; }
 .order-row.dragging .drag-handle { cursor: grabbing; }
 .group-row, .venue-row {
   display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;
@@ -2242,17 +2242,17 @@ watch(coKeyword, () => { coPage.value = 1 })
   border: 1px solid rgba(124, 58, 237, .16); border-radius: 10px;
 }
 .co-metric { min-width: 96px; text-align: center; }
-.co-metric-num { font-size: 24px; font-weight: 700; line-height: 1.15; color: #303133; }
-.co-metric.is-hot .co-metric-num { color: #7c3aed; }
-.co-metric-label { font-size: 12px; color: #909399; margin-top: 2px; }
+.co-metric-num { font-size: 24px; font-weight: 700; line-height: 1.15; color: var(--text-primary); }
+.co-metric.is-hot .co-metric-num { color: var(--accent-violet-text); }
+.co-metric-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 html.dark .co-metric-num { color: #e5e7eb; }
 html.dark .co-metric-label { color: #9ca3af; }
 .co-dist { margin-left: auto; min-width: 260px; flex: 1 1 260px; }
-.co-dist-title { font-size: 12px; color: #909399; margin-bottom: 4px; }
+.co-dist-title { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
 .co-dist-row { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
-.co-dist-label { font-size: 12px; color: #606266; width: 74px; flex-shrink: 0; }
+.co-dist-label { font-size: 12px; color: var(--text-secondary); width: 74px; flex-shrink: 0; }
 .co-dist-row :deep(.el-progress) { flex: 1; margin: 0; }
-.co-dist-num { font-size: 12px; color: #606266; width: 46px; text-align: right; }
+.co-dist-num { font-size: 12px; color: var(--text-secondary); width: 46px; text-align: right; }
 .co-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
 .co-tabs { margin-top: 2px; }
 

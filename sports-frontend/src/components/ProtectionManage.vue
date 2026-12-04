@@ -148,6 +148,6 @@ onMounted(() => { if (props.visible) { load(); loadTargets() } })
 </script>
 
 <style scoped>
-.prot-tip { font-size: 13px; color: #606266; background: #f4f7fb; border-radius: 8px; padding: 10px 12px; line-height: 1.7; margin-bottom: 12px; }
+.prot-tip { font-size: 13px; color: var(--text-secondary); background: var(--bg-subtle); border-radius: 8px; padding: 10px 12px; line-height: 1.7; margin-bottom: 12px; }
 .prot-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 </style>

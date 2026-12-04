@@ -240,32 +240,32 @@ function reloadPage() {
 .setup-card {
   width: 100%;
   max-width: 720px;
-  background: #fff;
+  background: var(--bg-elevated);
   border-radius: 20px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-light);
   box-shadow: 0 20px 50px rgba(30,41,59,0.12);
   padding: 36px 40px 40px;
 }
 .setup-header { text-align: center; margin-bottom: 24px; }
 .brand-mark { font-size: 40px; }
-.setup-title { font-size: 22px; font-weight: 700; color: #0f172a; margin: 10px 0 6px; }
-.setup-sub { font-size: 13px; color: #64748b; }
+.setup-title { font-size: 22px; font-weight: 700; color: var(--text-primary); margin: 10px 0 6px; }
+.setup-sub { font-size: 13px; color: var(--text-muted); }
 .setup-steps { margin-bottom: 28px; }
-.step-title { font-size: 16px; font-weight: 600; color: #303133; margin: 0 0 16px; }
+.step-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0 0 16px; }
 .db-cards { display: flex; gap: 14px; margin-bottom: 20px; }
 .db-card {
   flex: 1; padding: 18px 16px; border: 2px solid #e2e8f0; border-radius: 12px;
-  cursor: pointer; transition: all .2s; position: relative; background: #fafafa;
+  cursor: pointer; transition: all .2s; position: relative; background: var(--bg-subtle);
 }
 .db-card:hover { border-color: #93c5fd; }
-.db-card.on { border-color: #409eff; background: #ecf5ff; box-shadow: 0 2px 12px rgba(64,158,255,.15); }
+.db-card.on { border-color: #409eff; background: var(--tint-primary); box-shadow: 0 2px 12px rgba(64,158,255,.15); }
 .db-card .el-tag { position: absolute; top: 12px; right: 12px; }
-.db-card-name { font-size: 16px; font-weight: 700; color: #303133; margin-bottom: 6px; }
-.db-card-desc { font-size: 12px; color: #909399; line-height: 1.6; }
+.db-card-name { font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+.db-card-desc { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
 .db-form { margin-top: 8px; }
 .db-test-result { font-size: 13px; margin-left: 10px; }
 .db-test-result.ok { color: #16a34a; }
-.db-test-result.err { color: #dc2626; }
+.db-test-result.err { color: var(--accent-red-text); }
 .step-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
 @media (max-width: 640px) {
   .setup-card { padding: 24px 18px; }

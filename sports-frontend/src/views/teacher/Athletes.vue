@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#eff6ff;color:#2563eb">① 导入报名</span>
+        <span class="chip" style="background:var(--tint-primary);color:#2563eb">① 导入报名</span>
       </div>
     </div>
     <!-- 搜索/筛选区域 -->
@@ -69,7 +69,7 @@
             active-text="仅已报名"
             inactive-text="全名单"
             inline-prompt
-            style="--el-switch-on-color: #67c23a"
+            style="--el-switch-on-color: var(--switch-on-green)"
           />
           <span class="rule-desc" style="margin-left:8px">
             开=仅显示已报名（approved）运动员；关=显示全部导入人员

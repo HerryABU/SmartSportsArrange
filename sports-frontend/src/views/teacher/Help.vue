@@ -391,7 +391,7 @@ onBeforeUnmount(() => { if (observer) observer.disconnect() })
 .warn { background: var(--color-warning-bg); border-left: 3px solid var(--color-warning); padding: 8px 12px; border-radius: 8px; }
 .doc-table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 12.5px; }
 .doc-table th, .doc-table td { border: 1px solid var(--border-light); padding: 7px 10px; text-align: left; vertical-align: top; }
-.doc-table th { background: #f8fafc; color: var(--text-primary); font-weight: 600; }
+.doc-table th { background: var(--bg-subtle); color: var(--text-primary); font-weight: 600; }
 .doc-table td code { background: rgba(59,130,246,.1); color: var(--color-primary-dark); padding: 1px 5px; border-radius: 4px; }
 html.dark .doc-table th { background: #1e293b; }
 

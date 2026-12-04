@@ -323,7 +323,7 @@ onMounted(() => { loadProjects() })
 .custom-projects { padding: 4px; }
 .page-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:14px; }
 .pg-title { margin:0 0 4px; font-size:20px; }
-.pg-desc { margin:0; color:#909399; font-size:13px; max-width:760px; }
+.pg-desc { margin:0; color: var(--text-muted); font-size:13px; max-width:760px; }
 .block { margin-bottom:16px; }
 .block-title { font-weight:600; }
 </style>

@@ -123,8 +123,8 @@ onMounted(load)
 
 <style scoped>
 .pg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-.pg-title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 20px; font-weight: 700; color: #303133; }
-.pg-desc { margin: 0; font-size: 13px; color: #909399; max-width: 720px; line-height: 1.6; }
+.pg-title { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 20px; font-weight: 700; color: var(--text-primary); }
+.pg-desc { margin: 0; font-size: 13px; color: var(--text-muted); max-width: 720px; line-height: 1.6; }
 .pg-actions { display: flex; align-items: center; gap: 10px; }
 
 .stat-row { display: flex; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -133,11 +133,11 @@ onMounted(load)
   border: 1px solid #d0e4f7; border-radius: 12px; padding: 14px 18px;
 }
 .stat-num { font-size: 26px; font-weight: 700; color: #1d6fc4; }
-.stat-label { font-size: 12px; color: #909399; margin-top: 2px; }
+.stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
 .card { margin-bottom: 16px; }
-.card-title { font-weight: 600; color: #303133; }
-.assign-wrap { padding: 6px 16px 10px; background: #fafbfc; }
+.card-title { font-weight: 600; color: var(--text-primary); }
+.assign-wrap { padding: 6px 16px 10px; background: var(--bg-subtle); }
 .spec-tag { margin: 0 6px 6px 0; }
-.muted { color: #c0c4cc; }
+.muted { color: var(--text-muted); }
 </style>

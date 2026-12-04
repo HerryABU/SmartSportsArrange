@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#eff6ff;color:#2563eb">① 导入报名</span>
+        <span class="chip" style="background:var(--tint-primary);color:#2563eb">① 导入报名</span>
         <el-button type="success" :icon="Upload" @click="openImportDialog">导入报名表</el-button>
         <el-button plain @click="downloadSignupTemplate7">报名表模板(7列/含组号)</el-button>
         <el-upload
@@ -579,8 +579,8 @@ onMounted(() => {
 }
 
 .project-card {
-  background: #fff;
-  border: 1px solid #e4e7ed;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: 12px;
   padding: 14px;
   transition: all 0.25s;
@@ -598,7 +598,7 @@ onMounted(() => {
 
 .project-card.is-full {
   border-color: #67C23A;
-  background: #f0f9eb;
+  background: var(--tint-success);
 }
 
 .pc-header {
@@ -609,12 +609,12 @@ onMounted(() => {
 .pc-name {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .pc-grade {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .pc-footer {
@@ -633,7 +633,7 @@ onMounted(() => {
 .pc-pending {
   font-size: 11px;
   color: #E6A23C;
-  background: #fdf6ec;
+  background: var(--tint-warning);
   padding: 1px 6px;
   border-radius: 8px;
 }
@@ -644,7 +644,7 @@ onMounted(() => {
 
 .import-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   line-height: 1.5;
   margin-top: 4px;
   width: 100%;
@@ -657,7 +657,7 @@ onMounted(() => {
   border: 1px solid #e6a23c;
   border-radius: 6px;
   padding: 8px 12px;
-  background: #fdf6ec;
+  background: var(--tint-warning);
 }
 
 .import-errors-title {

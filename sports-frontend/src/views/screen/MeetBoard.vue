@@ -567,7 +567,7 @@ onBeforeUnmount(() => {
 .kpi-val { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi-slash { font-size: 16px; opacity: .55; }
 .kpi-label { font-size: 13px; color: #94a3b8; }
-.kpi-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+.kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 .grad-blue { background: linear-gradient(120deg, rgba(56, 189, 248, .18), rgba(15, 30, 56, .6)); }
 .grad-green { background: linear-gradient(120deg, rgba(52, 211, 153, .16), rgba(15, 30, 56, .6)); }
 .grad-violet { background: linear-gradient(120deg, rgba(139, 92, 246, .18), rgba(15, 30, 56, .6)); }
@@ -590,7 +590,7 @@ onBeforeUnmount(() => {
   padding-bottom: 10px; margin-bottom: 10px;
   border-bottom: 1px solid rgba(148, 163, 184, .12);
 }
-.panel-tag { font-size: 11px; color: #64748b; font-weight: 400; }
+.panel-tag { font-size: 11px; color: var(--text-muted); font-weight: 400; }
 
 .empty-tip { color: #526079; font-size: 13px; text-align: center; padding: 18px 0; }
 
@@ -604,7 +604,7 @@ onBeforeUnmount(() => {
 .today-item.running .today-dot { background: #34d399; box-shadow: 0 0 0 4px rgba(52, 211, 153, .2); animation: pulse 1.4s infinite; }
 .today-info { flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
 .today-name { font-size: 14px; font-weight: 600; }
-.today-meta { font-size: 11px; color: #64748b; }
+.today-meta { font-size: 11px; color: var(--text-muted); }
 .today-status { font-size: 11px; color: #94a3b8; border: 1px solid rgba(148,163,184,.2); border-radius: 999px; padding: 2px 8px; }
 .today-status.live { color: #34d399; border-color: rgba(52,211,153,.4); animation: pulse 1.4s infinite; }
 
@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
 .evt-track { flex: 1; height: 8px; border-radius: 999px; background: rgba(148,163,184,.14); overflow: hidden; }
 .evt-fill { height: 100%; border-radius: 999px; background: #64748b; transition: width .6s ease; }
 .evt-fill.done { background: linear-gradient(90deg, #34d399, #38bdf8); }
-.evt-state { width: 58px; text-align: right; color: #64748b; }
+.evt-state { width: 58px; text-align: right; color: var(--text-muted); }
 .evt-state.done { color: #34d399; }
 
 /* 团体 TOP */
@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
 .record-cls { color: #94a3b8; }
 .record-evt { flex: 1; text-align: right; color: #cbd5e1; }
 .record-score { font-weight: 800; color: #fbbf24; font-size: 14px; }
-.record-old { font-size: 10px; color: #64748b; }
+.record-old { font-size: 10px; color: var(--text-muted); }
 
 /* ===== 排行榜 ===== */
 .rank-toolbar {
@@ -697,9 +697,9 @@ onBeforeUnmount(() => {
   display: flex; align-items: center; gap: 8px; padding: 6px 8px;
   border-radius: 8px; background: rgba(148,163,184,.06); font-size: 12px;
 }
-.rk-no { width: 22px; color: #64748b; font-weight: 800; }
+.rk-no { width: 22px; color: var(--text-muted); font-weight: 800; }
 .rk-name { font-weight: 700; flex: 1; }
-.rk-grade { color: #64748b; }
+.rk-grade { color: var(--text-muted); }
 .rk-m { color: #7dd3fc; } .rk-f { color: #f9a8d4; }
 .rk-total { font-weight: 800; color: #fbbf24; }
 
@@ -723,7 +723,7 @@ onBeforeUnmount(() => {
 .ep-name { font-weight: 800; }
 .ep-cls { flex: 1; color: #94a3b8; font-size: 12px; }
 .ep-score { font-size: 20px; font-weight: 900; color: #7dd3fc; font-variant-numeric: tabular-nums; }
-.ep-more { font-size: 12px; color: #64748b; text-align: center; padding-top: 4px; }
+.ep-more { font-size: 12px; color: var(--text-muted); text-align: center; padding-top: 4px; }
 
 /* 动效 */
 @keyframes bdIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

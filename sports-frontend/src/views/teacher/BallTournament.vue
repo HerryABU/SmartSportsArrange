@@ -229,10 +229,10 @@ function exportCsv() {
 .mb { margin-bottom: 12px; }
 .card-header { display: flex; align-items: baseline; gap: 12px; }
 .title { font-weight: 600; }
-.sub { color: #909399; font-size: 12px; }
+.sub { color: var(--text-muted); font-size: 12px; }
 .teams { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .team-row { display: flex; gap: 8px; align-items: center; }
-.hint { color: #909399; font-size: 12px; margin-left: 8px; }
+.hint { color: var(--text-muted); font-size: 12px; margin-left: 8px; }
 .tag-item { margin-right: 6px; }
 .seed { font-family: monospace; font-size: 12px; word-break: break-all; }
 </style>

@@ -113,5 +113,5 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 .notif-title { font-size: 13px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: #f56c6c; flex-shrink: 0; }
 .notif-content { font-size: 12px; color: var(--text-secondary); margin-top: 3px; line-height: 1.5; }
-.notif-time { font-size: 11px; color: #c0c4cc; margin-top: 3px; }
+.notif-time { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
 </style>

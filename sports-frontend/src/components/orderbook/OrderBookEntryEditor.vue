@@ -281,12 +281,12 @@ function doUndo () {
   padding-bottom: 8px; border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .head-left { display: flex; align-items: baseline; gap: 8px; }
-.sec-name { font-weight: 600; color: #2b3a55; }
+.sec-name { font-weight: 600; color: var(--text-primary); }
 .head-actions { display: flex; gap: 8px; }
 
 .empty-tip {
-  padding: 26px 12px; text-align: center; color: #9aa5b5; font-size: 13px;
-  background: #fafbfd; border: 1px dashed #dfe4ec; border-radius: 8px;
+  padding: 26px 12px; text-align: center; color: var(--text-muted); font-size: 13px;
+  background: var(--bg-subtle); border: 1px dashed #dfe4ec; border-radius: 8px;
 }
 
 .entry-list { display: flex; flex-direction: column; gap: 6px; max-height: 380px; overflow-y: auto; }
@@ -294,10 +294,10 @@ function doUndo () {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
   align-items: center; gap: 10px;
   padding: 8px 10px; border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px; background: #fff;
+  border-radius: 8px; background: var(--bg-elevated);
 }
 .entry-row:hover { border-color: #c3d4f5; }
-.entry-row.offy { background: #fafafa; }
+.entry-row.offy { background: var(--bg-subtle); }
 .er-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .er-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry-row.offy .er-title { color: #a8a8a8; text-decoration: line-through; }

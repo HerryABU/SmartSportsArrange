@@ -88,5 +88,5 @@ onMounted(()=>fetchData())
 <style scoped>
 .ct-athletes{display:flex;flex-direction:column;gap:12px}
 .card-header{display:flex;justify-content:space-between;align-items:center}
-.header-hint{font-size:12px;color:#909399}
+.header-hint{font-size:12px;color: var(--text-muted)}
 </style>

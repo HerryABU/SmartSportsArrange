@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#fef2f2;color:#dc2626">成绩由体育老师录入后自动同步</span>
+        <span class="chip" style="background:var(--tint-danger);color:#dc2626">成绩由体育老师录入后自动同步</span>
       </div>
     </div>
 
@@ -124,20 +124,20 @@ onMounted(fetchData)
 .score-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
 .score-card {
   border-radius: 16px; padding: 16px 10px; text-align: center;
-  border: 1px solid #e2e8f0; background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border: 1px solid var(--border-light); background: linear-gradient(180deg, #ffffff, #f8fafc);
   transition: all .25s;
 }
 .score-card:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(15,23,42,.08); }
 .sc-num { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.sc-label { font-size: 12.5px; color: #64748b; margin-top: 4px; }
+.sc-label { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
 .score-card.main { background: linear-gradient(135deg, #6366f1, #3b82f6); border-color: transparent; }
 .score-card.main .sc-num, .score-card.main .sc-label { color: #fff; }
-.score-card.gold .sc-num { color: #b45309; } .score-card.gold { background: linear-gradient(160deg, #fffbeb, #fef3c7); }
-.score-card.silver .sc-num { color: #475569; } .score-card.silver { background: linear-gradient(160deg, #f8fafc, #e2e8f0); }
-.score-card.bronze .sc-num { color: #9a3412; } .score-card.bronze { background: linear-gradient(160deg, #fff7ed, #ffedd5); }
+.score-card.gold .sc-num { color: var(--accent-amber-text); } .score-card.gold { background: linear-gradient(160deg, #fffbeb, #fef3c7); }
+.score-card.silver .sc-num { color: var(--text-secondary); } .score-card.silver { background: linear-gradient(160deg, #f8fafc, #e2e8f0); }
+.score-card.bronze .sc-num { color: var(--accent-orange-text); } .score-card.bronze { background: linear-gradient(160deg, #fff7ed, #ffedd5); }
 .score-card.total .sc-num { color: #be123c; } .score-card.total { background: linear-gradient(160deg, #fff1f2, #ffe4e6); }
-.raw-score { font-weight: 700; font-size: 15px; color: #0f172a; }
-.pts { font-weight: 800; color: #2563eb; font-size: 15px; }
+.raw-score { font-weight: 700; font-size: 15px; color: var(--text-primary); }
+.pts { font-weight: 800; color: var(--accent-blue-text); font-size: 15px; }
 @media (max-width: 900px) { .score-cards { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 560px) { .score-cards { grid-template-columns: repeat(2, 1fr); } }
 </style>

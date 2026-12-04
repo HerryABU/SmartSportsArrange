@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#fef2f2;color:#dc2626">③ 统计排名</span>
+        <span class="chip" style="background:var(--tint-danger);color:#dc2626">③ 统计排名</span>
       </div>
     </div>
     <el-tabs v-model="activeTab" @tab-change="onTabChange">
@@ -191,7 +191,7 @@
             </el-table-column>
             <el-table-column label="提升" width="90" align="center">
               <template #default="{ row }">
-                <span v-if="row.score && row.oldRecord" :style="{ color: '#67C23A', fontWeight: 'bold' }">
+                <span v-if="row.score && row.oldRecord" :style="{ color: 'var(--accent-green-text)', fontWeight: 'bold' }">
                   {{ computeDelta(row.score, row.oldRecord) }}
                 </span>
                 <span v-else style="color:#c0c4cc">-</span>
@@ -607,10 +607,10 @@ onMounted(() => {
   overflow-y: auto;
 }
 
-.hint { font-size: 12px; color: #909399; }
+.hint { font-size: 12px; color: var(--text-muted); }
 
 .grade-summary { margin-top: 16px; }
-.grade-summary-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #303133; }
+.grade-summary-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text-primary); }
 
 @media(max-width:768px) {
   .filter-bar { flex-direction: column; }

@@ -103,7 +103,7 @@ onMounted(() => {
 }
 
 .event-card {
-  background: #fff;
+  background: var(--bg-elevated);
   border: 1px solid #e6e6e6;
   border-radius: 10px;
   padding: 12px;
@@ -113,7 +113,7 @@ onMounted(() => {
 }
 
 .event-card:active {
-  background: #f5f7fa;
+  background: var(--bg-subtle);
 }
 
 .event-header {
@@ -125,27 +125,27 @@ onMounted(() => {
 .event-name {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .event-meta {
   display: flex;
   gap: 10px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   margin-top: 6px;
 }
 
 .event-desc {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-secondary);
   margin-top: 6px;
   line-height: 1.5;
 }
 
 .event-detail {
   font-size: 13px;
-  color: #606266;
+  color: var(--text-secondary);
 }
 
 .event-detail p {

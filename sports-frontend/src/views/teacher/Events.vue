@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#eff6ff;color:#2563eb">① 导入报名</span>
+        <span class="chip" style="background:var(--tint-primary);color:#2563eb">① 导入报名</span>
         <el-button plain @click="downloadTemplate" :icon="Download">表格2模板</el-button>
         <el-button plain @click="downloadEventSimpleTemplate" :icon="Download">运动项目表模板</el-button>
         <el-button plain @click="handleExport" :icon="Download">导出Excel</el-button>
@@ -136,7 +136,7 @@
       row-key="id"
       ref="tableRef"
       style="width: 100%"
-      :header-cell-style="{ background: '#f5f7fa', color: '#303133' }"
+      :header-cell-style="{ background: 'var(--bg-subtle)', color: 'var(--text-primary)' }"
       @selection-change="onSelectionChange"
     >
       <el-table-column type="selection" width="46" align="center" />
@@ -1830,7 +1830,7 @@ onMounted(() => {
 <style scoped>
 .events-container {
   padding: 20px;
-  background: #fff;
+  background: var(--bg-elevated);
   border-radius: 8px;
   min-height: calc(100vh - 100px);
 }
@@ -1843,13 +1843,13 @@ onMounted(() => {
   margin: 0 0 6px 0;
   font-size: 20px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .page-desc {
   margin: 0;
   font-size: 13px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .toolbar {
@@ -1890,7 +1890,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--border-light);
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s;
@@ -1898,19 +1898,19 @@ onMounted(() => {
 
 .template-item:hover {
   border-color: #67c23a;
-  background: #f0f9eb;
+  background: var(--tint-success);
 }
 
 .template-item .template-name {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .template-item .template-info {
   flex: 1;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 @media(max-width:768px) {
   .events-container { padding: 8px; }
@@ -1921,12 +1921,12 @@ onMounted(() => {
 .form-tip {
   width: 100%;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   line-height: 1.4;
   margin-top: 2px;
 }
 
-.txt-muted { color: #c0c4cc; }
+.txt-muted { color: var(--text-muted); }
 
 /* ===== 批量操作条 ===== */
 .batch-bar {
@@ -1935,25 +1935,25 @@ onMounted(() => {
   background: linear-gradient(120deg, #eff6ff, #eef2ff);
   border: 1px solid #bfdbfe; border-radius: 12px;
 }
-.bb-ico { color: #2563eb; font-size: 16px; }
+.bb-ico { color: var(--accent-blue-text); font-size: 16px; }
 .bb-info { font-size: 13px; color: #1e3a8a; margin-right: 4px; }
 .bb-info b { font-size: 15px; }
 
 /* ===== 批量新增 ===== */
-.batch-common { background: #f8fafc; border-radius: 12px; padding: 12px 14px 2px; margin-bottom: 12px; }
+.batch-common { background: var(--bg-subtle); border-radius: 12px; padding: 12px 14px 2px; margin-bottom: 12px; }
 .bc-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   column-gap: 16px; row-gap: 2px;
 }
 .batch-names-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
-.batch-label2 { font-size: 13px; font-weight: 700; color: #0f172a; }
+.batch-label2 { font-size: 13px; font-weight: 700; color: var(--text-primary); }
 .batch-hint { font-size: 12px; color: #94a3b8; }
 .batch-hint code { background: #f1f5f9; padding: 0 4px; border-radius: 4px; }
 .batch-preview { margin-top: 10px; }
-.bp-title { font-size: 12.5px; color: #475569; }
+.bp-title { font-size: 12.5px; color: var(--text-secondary); }
 .bp-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-height: 150px; overflow-y: auto; }
 .bp-code { margin-left: 4px; font-size: 11px; color: #94a3b8; font-weight: 400; }
 
 /* ===== 批量修改 ===== */
-.be-names { font-size: 13px; color: #475569; line-height: 1.8; }
+.be-names { font-size: 13px; color: var(--text-secondary); line-height: 1.8; }
 </style>

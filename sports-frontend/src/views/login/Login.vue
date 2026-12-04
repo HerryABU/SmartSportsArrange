@@ -384,7 +384,7 @@ onMounted(() => {
 .panelTag {
   margin: 0 0 16px; text-align: center;
   font-size: 11px; font-weight: 700;
-  letter-spacing: 0.14em; color: #0f766e;
+  letter-spacing: 0.14em; color: var(--accent-green-text);
 }
 
 .mobileLogo {
@@ -392,7 +392,7 @@ onMounted(() => {
   align-items: center; justify-content: center;
   gap: 8px;
   font-size: 18px; font-weight: 700;
-  color: #0f172a; margin-bottom: 24px;
+  color: var(--text-primary); margin-bottom: 24px;
 }
 @media (max-width: 1024px) {
   .mobileLogo { display: flex; }
@@ -414,7 +414,7 @@ onMounted(() => {
 }
 
 .formSubtitle {
-  font-size: 14px; color: #64748b;
+  font-size: 14px; color: var(--text-muted);
   margin: 0; line-height: 1.6;
 }
 
@@ -436,24 +436,24 @@ onMounted(() => {
   border: 2px solid #e2e8f0;
   cursor: pointer;
   transition: all 0.2s;
-  background: #f8fafc;
+  background: var(--bg-subtle);
 }
-.roleItem:hover { border-color: #93c5fd; background: #eff6ff; }
+.roleItem:hover { border-color: #93c5fd; background: var(--tint-primary); }
 .roleItem.on {
   border-color: #3b82f6;
-  background: #eff6ff;
+  background: var(--tint-primary);
   box-shadow: 0 2px 12px rgba(59,130,246,0.18);
 }
 
 .ri { font-size: 22px; }
-.rl { font-size: 12px; font-weight: 600; color: #334155; }
+.rl { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 
 /* ========== Form ========== */
 .inputGroup { margin-bottom: 20px; }
 
 .fieldLabel {
   font-size: 13px; font-weight: 600;
-  color: #334155; margin-bottom: 6px;
+  color: var(--text-secondary); margin-bottom: 6px;
   letter-spacing: 0.3px; text-transform: uppercase;
 }
 
@@ -466,11 +466,11 @@ onMounted(() => {
   border-radius: 14px;
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
-.inputWrapper:hover { border-color: #14b8a6; background: #ffffff; }
+.inputWrapper:hover { border-color: #14b8a6; background: var(--bg-elevated); }
 .inputWrapper:focus-within {
   border-color: #0f766e;
   box-shadow: 0 0 0 4px rgba(20,184,166,0.15);
-  background: #ffffff;
+  background: var(--bg-elevated);
 }
 
 .inputWrapper .prefixIcon {
@@ -482,7 +482,7 @@ onMounted(() => {
   flex: 1; height: 100%;
   border: none; outline: none;
   background: transparent;
-  font-size: 14px; color: #111827;
+  font-size: 14px; color: var(--text-primary);
   padding: 0 12px;
   font-family: inherit;
 }
@@ -491,19 +491,19 @@ onMounted(() => {
 .eyeToggle {
   display: flex; align-items: center;
   padding-right: 14px;
-  color: #64748b; cursor: pointer;
+  color: var(--text-muted); cursor: pointer;
   font-size: 16px; transition: color 0.2s;
   background: none; border: none;
 }
-.eyeToggle:hover { color: #0f766e; }
+.eyeToggle:hover { color: var(--accent-green-text); }
 
 .fieldError {
-  font-size: 13px; color: #b91c1c; margin-top: 4px;
+  font-size: 13px; color: var(--accent-red-text); margin-top: 4px;
 }
 
 .errorBox {
   padding: 11px 14px; font-size: 13px;
-  color: #b91c1c; background: #fff1f2;
+  color: var(--accent-red-text); background: var(--tint-danger);
   border: 1px solid #fecdd3; border-radius: 12px;
   margin-bottom: 16px;
 }
@@ -526,7 +526,7 @@ onMounted(() => {
 
 .footerHint {
   text-align: center; font-size: 12px;
-  color: #64748b; margin: 20px 6px 0; line-height: 1.6;
+  color: var(--text-muted); margin: 20px 6px 0; line-height: 1.6;
 }
 
 @keyframes spin2 { to { rotate: 360deg; } }
@@ -538,4 +538,27 @@ onMounted(() => {
   animation: spin2 0.6s linear infinite;
   display: inline-block;
 }
+/* ========== 暗色 ==========
+   rightPanel 是浅色渐变、formWrapper / inputWrapper 是半透明白，
+   在深色主题下会形成大面积白块；这里整组替换为深色 equivalent。 */
+html.dark .rightPanel {
+  background:
+    radial-gradient(circle at 20% 0%, rgba(59, 130, 246, 0.18), transparent 35%),
+    radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.14), transparent 40%),
+    linear-gradient(160deg, #0f172a 0%, #16233b 52%, #0e2a33 100%);
+}
+html.dark .formWrapper {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.22);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55);
+}
+html.dark .inputWrapper {
+  background: rgba(38, 51, 74, 0.95);
+  border-color: #3c4b62;
+}
+html.dark .inputWrapper:hover { border-color: #14b8a6; background: #26334a; }
+html.dark .inputWrapper:focus-within { background: #26334a; }
+html.dark .inputWrapper input { color: var(--text-primary); }
+html.dark .inputWrapper input::placeholder { color: #93a3b8; }
+html.dark .prefixIcon { color: var(--text-muted); }
 </style>

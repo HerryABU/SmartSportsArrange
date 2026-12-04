@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#f0fdf4;color:#15803d">配置即保存，所见即所得</span>
+        <span class="chip" style="background:var(--tint-success);color:var(--accent-green-text)">配置即保存，所见即所得</span>
       </div>
     </div>
     <el-tabs v-model="activeTab" :tab-position="isMobile ? 'top' : 'left'">
@@ -1608,31 +1608,31 @@ onBeforeUnmount(() => {
 .settings-page :deep(.el-tabs__header) { margin-right:8px; }
 .card-header { display:flex; justify-content:space-between; align-items:center; }
 .header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
-.section-title { font-size:14px; font-weight:600; color:#303133; margin-bottom:12px; }
+.section-title { font-size:14px; font-weight:600; color: var(--text-primary); margin-bottom:12px; }
 .var-ref { display:flex; flex-wrap:wrap; gap:6px; }
 .var-tag { cursor:pointer; }
 .var-tag:hover { opacity:.8; }
 .mapping-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
-.arrow { color:#909399; }
-.rule-desc { font-size:12px; color:#909399; margin-left:8px; }
+.arrow { color: var(--text-muted); }
+.rule-desc { font-size:12px; color: var(--text-muted); margin-left:8px; }
 .target-cards { display:flex; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
-.target-card { flex:1; min-width:200px; padding:20px 16px; border:2px solid #e4e7ed; border-radius:12px; cursor:pointer; transition:all .2s; background:#fafafa; }
-.target-card:hover { border-color:#93c5fd; background:#f0f7ff; }
-.target-card.on { border-color:#409eff; background:#ecf5ff; box-shadow:0 2px 12px rgba(64,158,255,.18); }
-.target-name { font-size:16px; font-weight:700; color:#303133; margin-bottom:8px; }
-.target-desc { font-size:12px; color:#909399; line-height:1.6; }
+.target-card { flex:1; min-width:200px; padding:20px 16px; border:2px solid #e4e7ed; border-radius:12px; cursor:pointer; transition:all .2s; background: var(--bg-subtle); }
+.target-card:hover { border-color:#93c5fd; background:var(--tint-primary); }
+.target-card.on { border-color:#409eff; background:var(--tint-primary); box-shadow:0 2px 12px rgba(64,158,255,.18); }
+.target-name { font-size:16px; font-weight:700; color: var(--text-primary); margin-bottom:8px; }
+.target-desc { font-size:12px; color: var(--text-muted); line-height:1.6; }
 .migration-log { max-height:260px; overflow-y:auto; background:#0f172a; color:#a5f3fc; border-radius:8px; padding:12px 14px; font-family:Consolas,Monaco,monospace; font-size:12px; margin-top:12px; }
 /* 迁移执行中：进度表头 + 四项统计卡 */
 .mg-head { display:flex; align-items:baseline; gap:12px; margin-bottom:10px; }
-.mg-pct { font-size:26px; font-weight:600; color:#303133; line-height:1; }
+.mg-pct { font-size:26px; font-weight:600; color: var(--text-primary); line-height:1; }
 .mg-pct.is-done { color:#67c23a; }
 .mg-pct.is-fail { color:#f56c6c; }
-.mg-step { flex:1; color:#606266; font-size:13px; }
+.mg-step { flex:1; color: var(--text-secondary); font-size:13px; }
 .mg-stats { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0 0; }
-.mg-stat { flex:1 1 150px; min-width:150px; background:#f5f7fa; border:1px solid #ebeef5; border-radius:8px; padding:10px 12px; }
-.mg-k { display:block; color:#909399; font-size:12px; margin-bottom:6px; }
-.mg-v { display:block; color:#303133; font-size:17px; font-weight:600; line-height:1.2; }
-.mg-v i { display:block; font-style:normal; font-size:11px; font-weight:400; color:#909399; margin-top:4px; }
+.mg-stat { flex:1 1 150px; min-width:150px; background: var(--bg-subtle); border: 1px solid var(--border-light); border-radius:8px; padding:10px 12px; }
+.mg-k { display:block; color: var(--text-muted); font-size:12px; margin-bottom:6px; }
+.mg-v { display:block; color: var(--text-primary); font-size:17px; font-weight:600; line-height:1.2; }
+.mg-v i { display:block; font-style:normal; font-size:11px; font-weight:400; color: var(--text-muted); margin-top:4px; }
 .log-line { line-height:1.7; white-space:pre-wrap; word-break:break-all; }
 @media(max-width:768px) {
   .settings-page { height:auto; overflow:visible; }

@@ -113,10 +113,10 @@ const registrationList = ref([])
 const schedules = ref([])
 
 const statCards = ref([
-  { label: '运动员数', value: 0, icon: UserFilled, color: '#2563eb', bg: '#eff6ff' },
-  { label: '已报名(人次)', value: 0, icon: DocumentAdd, color: '#16a34a', bg: '#f0fdf4' },
-  { label: '已通过', value: 0, icon: Medal, color: '#d97706', bg: '#fffbeb' },
-  { label: '获奖(前三)', value: 0, icon: Trophy, color: '#dc2626', bg: '#fef2f2' }
+  { label: '运动员数', value: 0, icon: UserFilled, color: 'var(--accent-blue-text)', bg: 'var(--tint-primary)' },
+  { label: '已报名(人次)', value: 0, icon: DocumentAdd, color: 'var(--accent-green-text)', bg: 'var(--tint-success)' },
+  { label: '已通过', value: 0, icon: Medal, color: 'var(--accent-amber-text)', bg: 'var(--tint-warning)' },
+  { label: '获奖(前三)', value: 0, icon: Trophy, color: 'var(--accent-red-text)', bg: 'var(--tint-danger)' }
 ])
 
 // ============ 分步工作流（顺序 + 录入） ============

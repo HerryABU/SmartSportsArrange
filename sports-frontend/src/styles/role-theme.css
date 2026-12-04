@@ -123,7 +123,7 @@
   margin-bottom: 18px;
 }
 .role-stat {
-  background: #fff;
+  background: var(--bg-elevated);
   border: 1px solid var(--role-border);
   border-radius: 14px;
   padding: 16px 18px;
@@ -142,18 +142,19 @@
 .role-stat-label {
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 .role-stat-sub {
   margin-top: 6px;
   font-size: 11px;
-  color: #c0c4cc;
+  color: var(--text-muted);
+  opacity: .75;
 }
 
 /* 卡片 */
 .role-card {
-  background: #fff;
-  border: 1px solid #ebeef5;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
   border-radius: 14px;
   padding: 18px;
   margin-bottom: 16px;
@@ -164,7 +165,7 @@
   gap: 8px;
   margin-bottom: 14px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #f2f3f5;
+  border-bottom: 1px solid var(--border-light);
 }
 .role-card-head::before {
   content: '';
@@ -176,12 +177,12 @@
 .role-card-title {
   font-size: 15px;
   font-weight: 700;
-  color: #303133;
+  color: var(--text-primary);
 }
 .role-card-extra {
   margin-left: auto;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 /* 快捷入口网格 */
@@ -215,17 +216,17 @@
   align-items: center;
   justify-content: center;
   font-size: 19px;
-  background: #fff;
+  background: var(--bg-elevated);
   border: 1px solid var(--role-border);
 }
 .role-quick-title {
   font-size: 14px;
   font-weight: 700;
-  color: #303133;
+  color: var(--text-primary);
 }
 .role-quick-desc {
   font-size: 11.5px;
-  color: #909399;
+  color: var(--text-muted);
   margin-top: 2px;
   line-height: 1.5;
 }
@@ -250,7 +251,7 @@
   top: 42px;
   bottom: -2px;
   width: 2px;
-  background: #eef1f5;
+  background: var(--border-light);
 }
 .role-step-no {
   width: 32px;
@@ -262,9 +263,9 @@
   justify-content: center;
   font-weight: 800;
   font-size: 14px;
-  color: #64748b;
-  background: #f1f5f9;
-  border: 2px solid #e2e8f0;
+  color: var(--text-secondary);
+  background: var(--bg-hover);
+  border: 2px solid var(--border-light);
   position: relative;
   z-index: 1;
   transition: all 0.2s;
@@ -294,22 +295,22 @@
 .role-step-title {
   font-size: 14px;
   font-weight: 700;
-  color: #303133;
+  color: var(--text-primary);
 }
 .role-step.is-current .role-step-title { color: var(--role-ink); }
 .role-step-desc {
   margin-top: 3px;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   line-height: 1.6;
 }
 .role-step-tip {
   display: inline-block;
   margin-top: 6px;
   font-size: 11.5px;
-  color: #b88230;
-  background: #fffbeb;
-  border: 1px dashed #fde68a;
+  color: var(--tag-warning-ink);
+  background: var(--tint-warning);
+  border: 1px dashed var(--tag-warning-border);
   border-radius: 8px;
   padding: 5px 9px;
 }
@@ -320,10 +321,10 @@
   border-radius: 999px;
   white-space: nowrap;
 }
-.role-step-tag.tag-entry { color: #2563eb; background: #eff6ff; border: 1px solid #dbeafe; }
-.role-step-tag.tag-config { color: #6d28d9; background: #f5f3ff; border: 1px solid #ede9fe; }
-.role-step-tag.tag-arrange { color: #c2410c; background: #fff7ed; border: 1px solid #fed7aa; }
-.role-step-tag.tag-report { color: #047857; background: #ecfdf5; border: 1px solid #d1fae5; }
+.role-step-tag.tag-entry { color: var(--tag-blue-ink); background: var(--tint-primary); border: 1px solid var(--tag-blue-border); }
+.role-step-tag.tag-config { color: var(--tag-violet-ink); background: var(--tint-info); border: 1px solid var(--tag-violet-border); }
+.role-step-tag.tag-arrange { color: var(--tag-orange-ink); background: var(--tag-orange-bg); border: 1px solid var(--tag-orange-border); }
+.role-step-tag.tag-report { color: var(--tag-green-ink); background: var(--tint-success); border: 1px solid var(--tag-green-border); }
 .role-step-action {
   margin-left: auto;
   flex-shrink: 0;
@@ -346,10 +347,10 @@
   border-radius: 10px;
   transition: background 0.2s;
 }
-.role-list-item:hover { background: #f8fafc; }
+.role-list-item:hover { background: var(--bg-hover); }
 .role-list-main { flex: 1; min-width: 0; }
-.role-list-title { font-size: 13px; font-weight: 600; color: #303133; }
-.role-list-desc { font-size: 11.5px; color: #909399; margin-top: 2px; }
+.role-list-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.role-list-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
 
 /* 角色徽标（布局 / 页头复用） */
 .role-chip {
@@ -364,6 +365,39 @@
   background: var(--role-soft);
   border: 1px solid var(--role-border);
 }
+
+/* ---------- 标签语义色（明/暗两套，避免深色字压深色底） ----------
+   注意：明色只能定义在 :root。若同时定义在 .role-root 上，
+   元素自身的变量会覆盖从 html.dark 继承的暗色值，暗色模式将失效。 */
+:root {
+  --tag-blue-ink: #2563eb;   --tag-blue-border: #dbeafe;
+  --tag-violet-ink: #6d28d9; --tag-violet-border: #ede9fe;
+  --tag-orange-ink: #c2410c; --tag-orange-bg: #fff7ed; --tag-orange-border: #fed7aa;
+  --tag-green-ink: #047857;  --tag-green-border: #d1fae5;
+  --tag-warning-ink: #b88230; --tag-warning-border: #fde68a;
+}
+
+/* ---------- 暗色：角色强调色提亮 + 浅底改半透明 ---------- */
+html.dark .role-root { --role-soft: rgba(59,130,246,.16); --role-border: rgba(59,130,246,.34); --role-ink: #93c5fd; }
+html.dark .role-root.role-admin { --role-soft: rgba(239,68,68,.16); --role-border: rgba(239,68,68,.34); --role-ink: #fca5a5; }
+html.dark .role-root.role-teacher { --role-soft: rgba(59,130,246,.16); --role-border: rgba(59,130,246,.34); --role-ink: #93c5fd; }
+html.dark .role-root.role-class-teacher { --role-soft: rgba(16,185,129,.16); --role-border: rgba(16,185,129,.34); --role-ink: #6ee7b7; }
+html.dark .role-root.role-referee { --role-soft: rgba(245,158,11,.16); --role-border: rgba(245,158,11,.34); --role-ink: #fcd34d; }
+html.dark .role-root.role-student { --role-soft: rgba(139,92,246,.16); --role-border: rgba(139,92,246,.34); --role-ink: #c4b5fd; }
+
+html.dark {
+  --tag-blue-ink: #93c5fd;   --tag-blue-border: rgba(59,130,246,.38);
+  --tag-violet-ink: #c4b5fd; --tag-violet-border: rgba(139,92,246,.38);
+  --tag-orange-ink: #fdba74; --tag-orange-bg: rgba(249,115,22,.16); --tag-orange-border: rgba(249,115,22,.38);
+  --tag-green-ink: #6ee7b7;  --tag-green-border: rgba(16,185,129,.38);
+  --tag-warning-ink: #fcd34d; --tag-warning-border: rgba(245,158,11,.4);
+}
+
+/* 已完成步骤的序号点/强调数字在深色下保持可读 */
+html.dark .role-step.is-done .role-step-no { background: #059669; }
+html.dark .role-stat:hover { box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+html.dark .role-quick-item:hover { box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+html.dark .role-hero { box-shadow: 0 10px 28px rgba(0,0,0,.45); }
 
 @media (max-width: 768px) {
   .role-hero { padding: 18px; border-radius: 14px; }

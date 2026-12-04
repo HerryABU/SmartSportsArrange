@@ -39,11 +39,37 @@ onMounted(() => {
   /* === Text === */
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  /* 原页面大量写死 #909399；映射到 #94a3b8 在白底上更浅（3.12→2.57），
+     取略深值维持/提升白底可读性，同时不破坏层级。 */
+  --text-muted: #808b9c;
   --text-inverse: #ffffff;
+
+  /* === Secondary surfaces（暗色需区分层次，不能所有面同色） === */
+  --bg-subtle: #f8fafc;
+  --bg-hover: #f1f5f9;
+  --bg-elevated: #ffffff;
+
+  /* === Semantic tints（语义浅底，暗色下改为半透明叠加） === */
+  --tint-primary: #eff6ff;
+  --tint-success: #ecfdf5;
+  --tint-warning: #fffbeb;
+  --tint-danger: #fef2f2;
+  --tint-info: #eef2ff;
+
+  /* === Accent text（彩色文字，暗色下需提亮才可读） === */
+  --accent-blue-text: #2563eb;
+  --accent-violet-text: #6d28d9;
+  --accent-amber-text: #b45309;
+  --accent-orange-text: #c2410c;
+  --accent-red-text: #dc2626;
+  --accent-green-text: #047857;
+  --tag-red-border: #fecaca;
+  --tag-green-border: #86efac;
+  --switch-on-green: #67c23a;
 
   /* === Borders === */
   --border-light: #e2e8f0;
+  --border-strong: #cbd5e1;
   --border-focus: #3b82f6;
 
   /* === Shadows === */
@@ -71,16 +97,218 @@ html.dark {
   --bg-header: rgba(30,41,59,0.9);
   --bg-input: #334155;
 
+  /* 层次：页面 #0f172a < 卡片 #1e293b < 悬浮/输入 #334155 */
+  --bg-subtle: #26334a;
+  --bg-hover: #334155;
+  --bg-elevated: #1e293b;
+
   --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  /* 语义浅底在深色下用低透明度叠加，避免刺眼白块，同时保住色相 */
+  --tint-primary: rgba(59, 130, 246, 0.16);
+  --tint-success: rgba(16, 185, 129, 0.16);
+  --tint-warning: rgba(245, 158, 11, 0.16);
+  --tint-danger: rgba(239, 68, 68, 0.16);
+  --tint-info: rgba(99, 102, 241, 0.16);
+
+  --color-primary-dark: #93c5fd;
+  --color-primary-bg: rgba(59, 130, 246, 0.16);
+  --color-success-bg: rgba(16, 185, 129, 0.16);
+  --color-warning-bg: rgba(245, 158, 11, 0.16);
+  --color-danger-bg: rgba(239, 68, 68, 0.16);
+  --color-info-bg: rgba(99, 102, 241, 0.16);
+
+  --accent-blue-text: #93c5fd;
+  --accent-violet-text: #c4b5fd;
+  --accent-amber-text: #fcd34d;
+  --accent-orange-text: #fdba74;
+  --accent-red-text: #fca5a5;
+  --accent-green-text: #6ee7b7;
+  --tag-red-border: rgba(239, 68, 68, 0.38);
+  --tag-green-border: rgba(16, 185, 129, 0.38);
+  --switch-on-green: #357a1b;
 
   --border-light: #334155;
+  --border-strong: #475569;
   --border-focus: #60a5fa;
 
   --shadow-sm: 0 1px 3px rgba(0,0,0,0.2);
   --shadow-md: 0 4px 12px rgba(0,0,0,0.3);
   --shadow-lg: 0 12px 32px rgba(0,0,0,0.4);
+
+  /* === 对齐 Element Plus 暗色变量到 slate 色板 ===
+     默认 dark/css-vars 是纯灰黑（#141414 / #E5EAF3），与自定义 #0f172a/#1e293b
+     混用会出现卡片与页面色块割裂、部分文字偏灰。这里统一覆盖。 */
+  --el-bg-color: #1e293b;
+  --el-bg-color-page: #0f172a;
+  --el-bg-color-overlay: #1e293b;
+
+  --el-text-color-primary: #f1f5f9;
+  --el-text-color-regular: #cbd5e1;
+  --el-text-color-secondary: #b6c3d4;
+  --el-text-color-placeholder: #93a3b8;
+  --el-text-color-disabled: #64748b;
+
+  --el-border-color: #3c4b62;
+  --el-border-color-light: #334155;
+  --el-border-color-lighter: #2a374c;
+  --el-border-color-extra-light: #243146;
+  --el-border-color-dark: #475569;
+  --el-border-color-darker: #52627a;
+
+  --el-fill-color: #334155;
+  --el-fill-color-light: #293548;
+  --el-fill-color-lighter: #243044;
+  --el-fill-color-extra-light: #1f2a3d;
+  --el-fill-color-dark: #3c4b62;
+  --el-fill-color-darker: #475569;
+  --el-fill-color-blank: #1e293b;
+
+  --el-mask-color: rgba(6, 12, 24, 0.72);
+  --el-disabled-bg-color: #2a374c;
+  --el-disabled-text-color: #64748b;
+  --el-disabled-border-color: #334155;
+
+  /* 表格：EP 暗色默认是纯灰黑，这里改为与卡片同层的 slate */
+  --el-table-bg-color: #1e293b;
+  --el-table-tr-bg-color: #1e293b;
+  --el-table-header-bg-color: #26334a;
+  --el-table-row-hover-bg-color: #2f3d55;
+  --el-table-border-color: #334155;
+  --el-table-text-color: #e2e8f0;
+  --el-table-header-text-color: #f1f5f9;
+  --el-table-expanded-cell-bg-color: #1e293b;
+  --el-table-current-row-bg-color: rgba(59, 130, 246, 0.14);
+}
+
+/* 输入框/选择器在深色卡片上要有可辨识的填充（默认与卡片同色会看不边框） */
+html.dark .el-input__wrapper,
+html.dark .el-textarea__inner,
+html.dark .el-select__wrapper,
+html.dark .el-input-number,
+html.dark .el-date-editor.el-input__wrapper {
+  background-color: #26334a;
+}
+html.dark .el-input__inner,
+html.dark .el-textarea__inner { color: var(--text-primary); }
+
+/* 卡片、弹层、下拉统一到 slate，避免出现纯黑块 */
+html.dark .el-card,
+html.dark .el-dialog,
+html.dark .el-drawer,
+html.dark .el-message-box,
+html.dark .el-popover.el-popper,
+html.dark .el-dropdown__popper,
+html.dark .el-select__popper,
+html.dark .el-picker__popper {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+/* 实心主色块：EP 默认用品牌亮色配白字（#409eff/#f56c6c/#67c23a/#e6a23c），
+   在深色界面里既刺眼、白字对比度也只有 2.2~2.9。暗色下压深底，白字达 4.0~4.6。
+   仅改“作为背景”的变量，不动 --el-color-primary 本身，避免链接/文字一起变暗。 */
+html.dark .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  --el-button-bg-color: #2b74d6;
+  --el-button-border-color: #2b74d6;
+  --el-button-hover-bg-color: #3a83e3;
+  --el-button-hover-border-color: #3a83e3;
+  --el-button-active-bg-color: #2465bd;
+  --el-button-active-border-color: #2465bd;
+}
+html.dark .el-button--danger:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  --el-button-bg-color: #cc4444;
+  --el-button-border-color: #cc4444;
+  --el-button-hover-bg-color: #d95656;
+  --el-button-hover-border-color: #d95656;
+  --el-button-active-bg-color: #b23a3a;
+  --el-button-active-border-color: #b23a3a;
+}
+html.dark .el-button--success:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  --el-button-bg-color: #357a1b;
+  --el-button-border-color: #357a1b;
+  --el-button-hover-bg-color: #3f8b21;
+  --el-button-hover-border-color: #3f8b21;
+  --el-button-active-bg-color: #347618;
+  --el-button-active-border-color: #347618;
+}
+html.dark .el-button--warning:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  --el-button-bg-color: #9a6212;
+  --el-button-border-color: #9a6212;
+  --el-button-hover-bg-color: #a96c14;
+  --el-button-hover-border-color: #a96c14;
+  --el-button-active-bg-color: #85540f;
+  --el-button-active-border-color: #85540f;
+}
+html.dark .el-button--info:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  --el-button-bg-color: #55606f;
+  --el-button-border-color: #55606f;
+  --el-button-hover-bg-color: #64707f;
+  --el-button-hover-border-color: #64707f;
+  --el-button-active-bg-color: #4a5462;
+  --el-button-active-border-color: #4a5462;
+}
+
+/* 实心 tag 同步压深 */
+html.dark .el-tag--dark.el-tag--primary { --el-tag-bg-color: #2b74d6; --el-tag-border-color: #2b74d6; }
+html.dark .el-tag--dark.el-tag--danger { --el-tag-bg-color: #cc4444; --el-tag-border-color: #cc4444; }
+html.dark .el-tag--dark.el-tag--success { --el-tag-bg-color: #357a1b; --el-tag-border-color: #357a1b; }
+html.dark .el-tag--dark.el-tag--warning { --el-tag-bg-color: #9a6212; --el-tag-border-color: #9a6212; }
+html.dark .el-tag--dark.el-tag--info { --el-tag-bg-color: #55606f; --el-tag-border-color: #55606f; }
+
+/* 单选按钮选中态与分页当前页（都用 --el-color-primary 作背景） */
+html.dark .el-radio-button {
+  --el-radio-button-checked-bg-color: #2b74d6;
+  --el-radio-button-checked-border-color: #2b74d6;
+  --el-radio-button-checked-text-color: #ffffff;
+}
+html.dark .el-pager li.is-active {
+  background-color: #2b74d6 !important;
+  color: #ffffff !important;
+}
+
+/* 禁用态：EP 会把类型色与底混成很暗的深色，几乎不可读，统一降为中性灰 */
+html.dark .el-button.is-disabled,
+html.dark .el-button.is-disabled:hover,
+html.dark .el-button.is-disabled:focus {
+  color: var(--text-muted) !important;
+  border-color: var(--border-light) !important;
+  background-color: transparent !important;
+  opacity: .9;
+}
+
+
+/* 文字型按钮与链接：深色底上 #409eff 对比度不足，单独提亮 */
+html.dark .el-button.is-link.el-button--primary,
+html.dark .el-button.is-text.el-button--primary,
+html.dark .el-link.el-link--primary {
+  --el-button-text-color: #6cb0f5;
+  --el-link-text-color: #6cb0f5;
+  color: #6cb0f5;
+}
+html.dark .el-button.is-link.el-button--danger,
+html.dark .el-button.is-text.el-button--danger,
+html.dark .el-link.el-link--danger { color: #f28b8b; --el-button-text-color: #f28b8b; }
+html.dark .el-button.is-link.el-button--success,
+html.dark .el-button.is-text.el-button--success,
+html.dark .el-link.el-link--success { color: #74cf4e; --el-button-text-color: #74cf4e; }
+html.dark .el-button.is-link.el-button--warning,
+html.dark .el-button.is-text.el-button--warning,
+html.dark .el-link.el-link--warning { color: #e8b45a; --el-button-text-color: #e8b45a; }
+
+/* 开关激活态：EP 默认 #67c23a 配白字仅 2.24 */
+html.dark .el-switch { --el-switch-on-color: #357a1b; }
+
+/* 表格斑马纹与固定列在暗色下的底 */
+html.dark .el-table tr,
+html.dark .el-table__body tr > td.el-table__cell { background-color: #1e293b; }
+html.dark .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: #243044;
+}
+html.dark .el-table__body tr:hover > td.el-table__cell {
+  background-color: #2f3d55 !important;
 }
 
 html.dark body {
@@ -150,7 +378,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   overflow: hidden;
 }
 .el-table th.el-table__cell {
-  background: #f8fafc !important;
+  background: var(--bg-subtle) !important;
   font-weight: 600 !important;
   color: var(--text-primary) !important;
 }

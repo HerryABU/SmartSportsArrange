@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#eff6ff;color:#2563eb">共 {{ totalRows }} 条安排</span>
+        <span class="chip" style="background:var(--tint-primary);color:#2563eb">共 {{ totalRows }} 条安排</span>
       </div>
     </div>
 
@@ -120,26 +120,26 @@ onMounted(fetchData)
 .ov-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .ov-card {
   background: linear-gradient(160deg, rgba(59,130,246,.06), rgba(99,102,241,.04));
-  border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px;
+  border: 1px solid var(--border-light); border-radius: 14px; padding: 12px 14px;
   transition: all .25s;
 }
 .ov-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,23,42,.08); }
 .ov-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ov-name { font-weight: 700; color: #0f172a; }
-.ov-sub { font-size: 12px; color: #64748b; margin: 2px 0 8px; }
+.ov-name { font-weight: 700; color: var(--text-primary); }
+.ov-sub { font-size: 12px; color: var(--text-muted); margin: 2px 0 8px; }
 .ov-body { display: flex; flex-direction: column; gap: 4px; max-height: 96px; overflow-y: auto; }
 .ov-person {
   display: flex; justify-content: space-between; font-size: 12px;
-  background: #fff; border-radius: 8px; padding: 3px 8px;
+  background: var(--bg-elevated); border-radius: 8px; padding: 3px 8px;
 }
 .ov-athlete { font-weight: 600; }
-.ov-meta { color: #64748b; }
+.ov-meta { color: var(--text-muted); }
 .more-tip { font-size: 12px; color: #94a3b8; grid-column: 1 / -1; text-align: center; }
 .type-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .type-dot.track { background: #f43f5e; } .type-dot.field { background: #f59e0b; }
 .lane-badge {
   display: inline-flex; min-width: 26px; height: 22px; align-items: center; justify-content: center;
-  border-radius: 8px; background: #eff6ff; color: #2563eb; font-weight: 700; font-size: 12px;
+  border-radius: 8px; background: var(--tint-primary); color: var(--accent-blue-text); font-weight: 700; font-size: 12px;
 }
 @media (max-width: 900px) { .ov-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 640px) { .ov-grid { grid-template-columns: 1fr; } }

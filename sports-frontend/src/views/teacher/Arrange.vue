@@ -1122,7 +1122,7 @@ const saveRefereeAdjust = async () => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .right-panel {
@@ -1172,14 +1172,14 @@ const saveRefereeAdjust = async () => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 .toolbar-header .th-ico { font-size: 16px; }
 .toolbar-header .th-title { font-size: 14px; }
 .toolbar-header .th-tip {
   margin-left: auto;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   font-weight: 400;
 }
 @media (max-width: 760px) {
@@ -1276,15 +1276,15 @@ const saveRefereeAdjust = async () => {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: #606266;
+  color: var(--text-secondary);
   margin-bottom: 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .rule-desc {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   margin-left: 8px;
 }
 
@@ -1300,7 +1300,7 @@ const saveRefereeAdjust = async () => {
   gap: 8px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: #fef0f0;
+  background: var(--tint-danger);
   margin-bottom: 8px;
   font-size: 13px;
   line-height: 1.5;
@@ -1310,7 +1310,7 @@ const saveRefereeAdjust = async () => {
 }
 .verify-meta {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   margin-top: 4px;
 }
 
@@ -1355,13 +1355,13 @@ const saveRefereeAdjust = async () => {
 }
 .prelim-body { display: flex; flex-direction: column; gap: 12px; }
 .prelim-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.prelim-advance-label { font-size: 13px; color: #606266; margin-left: 4px; }
+.prelim-advance-label { font-size: 13px; color: var(--text-secondary); margin-left: 4px; }
 .prelim-times { display: flex; flex-direction: column; gap: 10px; }
-.prelim-heat-row { border: 1px solid #ebeef5; border-radius: 8px; padding: 6px 8px; }
-.prelim-heat-label { font-size: 13px; font-weight: 600; color: #303133; margin: 2px 0 6px; }
+.prelim-heat-row { border: 1px solid var(--border-light); border-radius: 8px; padding: 6px 8px; }
+.prelim-heat-label { font-size: 13px; font-weight: 600; color: var(--text-primary); margin: 2px 0 6px; }
 .prelim-qualifiers {
   border: 1px solid #67c23a;
-  background: #f0f9eb;
+  background: var(--tint-success);
   border-radius: 8px;
   padding: 10px 12px;
 }
@@ -1376,8 +1376,8 @@ const saveRefereeAdjust = async () => {
   gap: 8px;
   font-size: 13px;
   line-height: 1.6;
-  color: #606266;
-  background: #f0f7ff;
+  color: var(--text-secondary);
+  background: var(--tint-primary);
   border: 1px solid #d0e4f7;
   border-radius: 8px;
   padding: 10px 12px;

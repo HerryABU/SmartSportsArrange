@@ -187,7 +187,7 @@ function prettyTime(t) {
 
 .chip-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   font-weight: 500;
 }
 
@@ -205,7 +205,7 @@ function prettyTime(t) {
 }
 
 .heat-block {
-  background: #fff;
+  background: var(--bg-elevated);
   border-radius: 16px;
   border: 2px solid #e8ecf1;
   overflow: hidden;
@@ -262,7 +262,7 @@ function prettyTime(t) {
 }
 
 .lane-empty {
-  background: #fafbfc;
+  background: var(--bg-subtle);
   border: 1px dashed #dcdfe6;
 }
 
@@ -272,7 +272,7 @@ function prettyTime(t) {
 }
 
 .lane-cell:hover {
-  background: #ecf5ff;
+  background: var(--tint-primary);
 }
 
 .lane-number {
@@ -308,20 +308,20 @@ function prettyTime(t) {
 .athlete-name {
   font-weight: 600;
   font-size: 14px;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .athlete-number {
   font-size: 11px;
-  color: #909399;
-  background: #f0f2f5;
+  color: var(--text-muted);
+  background: var(--bg-page);
   padding: 1px 6px;
   border-radius: 8px;
 }
 
 .lane-class {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 /* 预留模拟空位（项目级编排） */
@@ -341,7 +341,7 @@ function prettyTime(t) {
 .lane-empty-text {
   flex: 1;
   text-align: center;
-  color: #c0c4cc;
+  color: var(--text-muted);
   font-size: 13px;
 }
 
@@ -357,8 +357,8 @@ function prettyTime(t) {
   height: 28px;
   border-radius: 8px;
   border: 1px solid #dcdfe6;
-  background: #fff;
-  color: #909399;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
@@ -373,7 +373,7 @@ function prettyTime(t) {
 
 .lane-lock.is-locked {
   border-color: #e6a23c;
-  background: #fdf6ec;
+  background: var(--tint-warning);
 }
 
 /* 裁判分配 footer */
@@ -388,7 +388,7 @@ function prettyTime(t) {
 }
 
 .heat-referees-empty {
-  background: #fafafa;
+  background: var(--bg-subtle);
   border-top: 1px dashed #e4e7ed;
 }
 
@@ -403,13 +403,13 @@ function prettyTime(t) {
 }
 
 .heat-referees-empty .ref-label {
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .ref-tag {
   font-size: 12px;
   color: #1d6fc4;
-  background: #fff;
+  background: var(--bg-elevated);
   border: 1px solid #b6dcff;
   border-radius: 10px;
   padding: 2px 10px;
@@ -418,6 +418,6 @@ function prettyTime(t) {
 
 .ref-none {
   font-size: 12px;
-  color: #c0c4cc;
+  color: var(--text-muted);
 }
 </style>

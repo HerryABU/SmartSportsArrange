@@ -189,7 +189,7 @@ function onCommand (cmd, row) {
   padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 13px;
 }
 .tree-row:hover { background: #f3f6fb; }
-.tree-row.active { background: #e7efff; box-shadow: inset 0 0 0 1px #b9cdff; }
+.tree-row.active { background: var(--tint-primary); box-shadow: inset 0 0 0 1px var(--tag-blue-border); }
 .row-title { flex: 1; min-width: 0; }
 .title-text {
   display: inline-block; max-width: 100%; overflow: hidden;

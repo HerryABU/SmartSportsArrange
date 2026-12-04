@@ -137,7 +137,7 @@ onMounted(() => {
 .stat-card-small {
   text-align: center;
   padding: 14px 8px;
-  background: #fff;
+  background: var(--bg-elevated);
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
@@ -150,7 +150,7 @@ onMounted(() => {
 
 .stat-txt {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   margin-top: 4px;
 }
 
@@ -169,12 +169,12 @@ onMounted(() => {
 .reg-event, .sched-event {
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .reg-meta, .sched-detail {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
@@ -186,7 +186,7 @@ onMounted(() => {
 
 .sched-location {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   text-align: right;
   margin-top: 2px;
 }

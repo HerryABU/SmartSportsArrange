@@ -119,14 +119,14 @@ function logout() {
 }
 .foot-btn:hover { background: rgba(255, 255, 255, .18) !important; color: #fff !important; }
 
-.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f5f7fa; }
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-subtle); }
 .header {
-  height: 56px; flex-shrink: 0; background: #fff; border-bottom: 1px solid #ebeef5;
+  height: 56px; flex-shrink: 0; background: var(--bg-elevated); border-bottom: 1px solid var(--border-light);
   display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
 }
-.page-title { font-size: 16px; font-weight: 700; color: #303133; }
+.page-title { font-size: 16px; font-weight: 700; color: var(--text-primary); }
 .header-right { display: flex; align-items: center; gap: 10px; }
-.who { font-size: 13px; color: #909399; }
+.who { font-size: 13px; color: var(--text-muted); }
 
 .content { flex: 1; overflow-y: auto; padding: 20px; }
 

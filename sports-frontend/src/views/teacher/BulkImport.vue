@@ -464,27 +464,27 @@ async function downloadMultiTemplate () {
 .bulk-import-page { display: flex; flex-direction: column; gap: 14px; }
 .pg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .pg-titles { display: flex; gap: 10px; align-items: flex-start; }
-.pg-ico { display: inline-flex; padding: 8px; border-radius: 10px; background: #ecfdf5; color: #059669; }
+.pg-ico { display: inline-flex; padding: 8px; border-radius: 10px; background: var(--tint-success); color: var(--accent-green-text); }
 .pg-title { margin: 0; font-size: 16px; }
-.pg-desc { margin: 4px 0 0; font-size: 12px; color: #6b7280; max-width: 900px; line-height: 1.7; }
+.pg-desc { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); max-width: 900px; line-height: 1.7; }
 .pg-actions { display: flex; align-items: center; }
 .card-head { display: flex; justify-content: space-between; align-items: center; }
 .empty-tip { color: #9ca3af; font-size: 13px; padding: 6px 2px; }
 .file-list { display: flex; flex-direction: column; gap: 4px; }
 .file-item { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 6px;
-  border: 1px solid #e5e7eb; border-radius: 8px; background: #fafafa; }
+  border: 1px solid var(--border-light); border-radius: 8px; background: var(--bg-subtle); }
 .fi-name { flex: 1; }
 .fi-size { color: #9ca3af; font-size: 12px; }
 .row-actions { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
 .file-block { margin-bottom: 14px; }
 .fb-head { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-  .chip-map { display: inline-block; font-size: 11.5px; background: #eef2ff; color: #4338ca;
+  .chip-map { display: inline-block; font-size: 11.5px; background: var(--tint-info); color: #4338ca;
   border-radius: 6px; padding: 1px 6px; margin: 1px 4px 1px 0; }
   .col-ops { margin-top: 4px; display: flex; gap: 2px; }
 .muted { color: #9ca3af; font-size: 12px; }
-.danger-text { color: #b91c1c; font-size: 12px; }
-.err-line { color: #b91c1c; font-size: 12px; }
-.warn-line { color: #b45309; font-size: 12px; }
+.danger-text { color: var(--accent-red-text); font-size: 12px; }
+.err-line { color: var(--accent-red-text); font-size: 12px; }
+.warn-line { color: var(--accent-amber-text); font-size: 12px; }
 .summary-chips { display: flex; gap: 6px; }
 .hint { font-size: 12px; color: #9ca3af; }
 </style>

@@ -68,7 +68,7 @@ onMounted(() => {
 }
 
 .result-card {
-  background: #fff;
+  background: var(--bg-elevated);
   border: 1px solid #e6e6e6;
   border-radius: 10px;
   padding: 12px;
@@ -89,7 +89,7 @@ onMounted(() => {
 .result-event {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .result-body {
@@ -102,17 +102,17 @@ onMounted(() => {
   display: flex;
   gap: 12px;
   font-size: 13px;
-  color: #606266;
+  color: var(--text-secondary);
 }
 
 .result-label {
   width: 40px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .result-value {
   font-weight: 600;
-  color: #303133;
+  color: var(--text-primary);
 }
 
 .result-score {

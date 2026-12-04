@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#eff6ff;color:#2563eb">① 导入报名</span>
+        <span class="chip" style="background:var(--tint-primary);color:#2563eb">① 导入报名</span>
       </div>
     </div>
     <!-- Search / Filter Bar -->
@@ -89,7 +89,7 @@
         border
         row-key="id"
         style="width: 100%"
-        :header-cell-style="{ background: '#f5f7fa', color: '#303133', fontWeight: 'bold' }"
+        :header-cell-style="{ background: 'var(--bg-subtle)', color: 'var(--text-primary)', fontWeight: 'bold' }"
         @expand-change="onExpand"
       >
         <el-table-column type="expand">

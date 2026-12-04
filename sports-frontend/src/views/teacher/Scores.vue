@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#fffbeb;color:#d97706">② 编排比赛</span>
+        <span class="chip" style="background:var(--tint-warning);color:var(--accent-amber-text)">② 编排比赛</span>
       </div>
     </div>
     <!-- Event & Heat Selector -->
@@ -441,7 +441,7 @@ onMounted(() => {
 
 .header-tip {
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
   font-weight: normal;
 }
 

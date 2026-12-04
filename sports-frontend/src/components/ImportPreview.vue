@@ -230,7 +230,7 @@ async function confirmImport() {
 .mapping-section h4,
 .preview-section h4 {
   font-size: 14px;
-  color: #303133;
+  color: var(--text-primary);
   margin-bottom: 12px;
   padding-left: 8px;
   border-left: 3px solid #409EFF;

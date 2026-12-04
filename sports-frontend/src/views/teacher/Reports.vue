@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:#f5f3ff;color:#7c3aed">③ 统计排名</span>
+        <span class="chip" style="background:var(--tint-info);color:#7c3aed">③ 统计排名</span>
       </div>
     </div>
     <el-tabs v-model="activeTab">
@@ -469,13 +469,13 @@ onMounted(() => { loadGradeOptions() })
 
 .report-header h2 {
   font-size: 22px;
-  color: #303133;
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
 .report-header p {
   font-size: 14px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .report-section {
@@ -503,7 +503,7 @@ onMounted(() => { loadGradeOptions() })
 
 .stat-label {
   font-size: 14px;
-  color: #909399;
+  color: var(--text-muted);
 }
 @media(max-width:768px) {
   .card-header { flex-direction: column; align-items: flex-start; gap: 8px; }
