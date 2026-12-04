@@ -20,7 +20,7 @@
 
     <!-- Mobile drawer：手机上侧栏隐藏，必须有入口，否则无法导航 -->
     <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="220px" class="mobile-sidebar-drawer"
-      :style="{ '--nav-bg': 'linear-gradient(180deg,#2b2113,#3b2a16,#4a3319)' }">
+      :style="{ '--nav-active': 'linear-gradient(135deg,#b45309,#92400e)' }">
       <template #header>
         <div class="logo"><span class="logo-icon">🧑‍⚖️</span><span class="logo-text">裁判工作台</span></div>
       </template>
@@ -90,23 +90,23 @@ function logout() {
 .sidebar {
   width: 220px; flex-shrink: 0;
   --nav-active: linear-gradient(135deg, #b45309, #92400e);
-  background: linear-gradient(180deg, #2b2113, #3b2a16, #4a3319);
+  background: var(--bg-sidebar);
   display: flex; flex-direction: column;
-  box-shadow: 2px 0 20px rgba(0, 0, 0, .2); z-index: 10;
+  box-shadow: var(--nav-shadow); border-right: 1px solid var(--nav-border); z-index: 10;
 }
-.sidebar-header { padding: 16px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.sidebar-header { padding: 16px; border-bottom: 1px solid var(--nav-border); }
 .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .logo-icon { font-size: 24px; }
-.logo-text { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: .5px; }
+.logo-text { color: var(--nav-text-strong); font-size: 16px; font-weight: 700; letter-spacing: .5px; }
 .role-badge { margin-left: 34px; }
 
 .sidebar-menu { border-right: none; background: transparent !important; flex: 1; padding-top: 4px; overflow-y: auto; }
 .sidebar-menu :deep(.el-menu-item) {
-  color: rgba(255, 255, 255, .6) !important;
+  color: var(--nav-text) !important;
   margin: 2px 8px; border-radius: 10px; height: 42px; line-height: 42px;
   font-size: 13px; transition: all .2s;
 }
-.sidebar-menu :deep(.el-menu-item:hover) { background: rgba(255, 255, 255, .08) !important; color: #fff !important; }
+.sidebar-menu :deep(.el-menu-item:hover) { background: var(--nav-hover-bg) !important; color: var(--nav-text-hover) !important; }
 .sidebar-menu :deep(.el-menu-item.is-active) {
   background: var(--nav-active, linear-gradient(135deg, #b45309, #92400e)) !important;
   color: #fff !important; box-shadow: 0 4px 12px rgba(245, 158, 11, .3);
@@ -115,9 +115,9 @@ function logout() {
 .sidebar-foot { padding: 12px 16px 16px; }
 .foot-btn {
   width: 100%; justify-content: flex-start;
-  color: rgba(255, 255, 255, .82) !important;
-  background: rgba(255, 255, 255, .08) !important;
-  border: 1px solid rgba(255, 255, 255, .14) !important; font-size: 13px;
+  color: var(--nav-text) !important;
+  background: var(--nav-foot-bg) !important;
+  border: 1px solid var(--nav-foot-border) !important; font-size: 13px;
 }
 .foot-btn:hover { background: rgba(255, 255, 255, .18) !important; color: #fff !important; }
 

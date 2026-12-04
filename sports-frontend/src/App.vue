@@ -32,7 +32,18 @@ onMounted(() => {
   /* === Surfaces === */
   --bg-page: #f0f2f5;
   --bg-card: #ffffff;
-  --bg-sidebar: linear-gradient(180deg, #1a1a2e, #16213e, #0f3460);
+  /* 侧栏 / 抽屉导航：浅色主题必须是浅底深字（此前写死深色渐变，导致"白色模式下侧栏是黑的"）。
+     暗色主题在 html.dark 里整组覆盖。角色差异只保留在选中项 --nav-active。 */
+  --bg-sidebar: linear-gradient(180deg, #ffffff, #fbfcfe 55%, #f4f7fb);
+  --nav-text: #475569;
+  --nav-text-hover: #0f172a;
+  --nav-text-strong: #0f172a;
+  --nav-group: #5b6779;
+  --nav-hover-bg: rgba(15, 23, 42, 0.055);
+  --nav-border: rgba(15, 23, 42, 0.08);
+  --nav-foot-bg: rgba(15, 23, 42, 0.045);
+  --nav-foot-border: rgba(15, 23, 42, 0.12);
+  --nav-shadow: 2px 0 16px rgba(15, 23, 42, 0.06);
   --bg-header: rgba(255,255,255,0.85);
   --bg-input: #f8fafc;
 
@@ -96,6 +107,18 @@ html.dark {
   --bg-card: #1e293b;
   --bg-header: rgba(30,41,59,0.9);
   --bg-input: #334155;
+
+  /* 侧栏 / 抽屉导航：暗色主题恢复深色导航底 + 浅色文字 */
+  --bg-sidebar: linear-gradient(180deg, #1a1a2e, #16213e, #0f3460);
+  --nav-text: rgba(255, 255, 255, 0.62);
+  --nav-text-hover: #ffffff;
+  --nav-text-strong: #ffffff;
+  --nav-group: rgba(255, 255, 255, 0.58);
+  --nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --nav-border: rgba(255, 255, 255, 0.06);
+  --nav-foot-bg: rgba(255, 255, 255, 0.08);
+  --nav-foot-border: rgba(255, 255, 255, 0.14);
+  --nav-shadow: 2px 0 20px rgba(0, 0, 0, 0.2);
 
   /* 层次：页面 #0f172a < 卡片 #1e293b < 悬浮/输入 #334155 */
   --bg-subtle: #26334a;
@@ -486,29 +509,30 @@ html.dark .el-table th.el-table__cell {
   .filter-row,
   .search-row { flex-wrap: wrap !important; gap: 8px; }
 
-  /* 移动端抽屉 = 侧栏的移动形态：背景固定深色导航渐变（--nav-bg 由各布局注入），
-     避免浅色主题下 element-plus 把抽屉底刷成白色，而菜单文字仍是白色 → 白底白字不可见。 */
+  /* 移动端抽屉 = 侧栏的移动形态：底色/文字全部走 --nav-* 变量，
+     浅色主题浅底深字、暗色主题深底浅字，避免"白底白字"或"浅色模式下侧栏发黑"。 */
   .el-drawer.mobile-sidebar-drawer {
-    background: var(--nav-bg, linear-gradient(180deg,#1a1a2e,#16213e,#0f3460)) !important;
+    background: var(--bg-sidebar) !important;
     --el-drawer-bg-color: transparent;
+    border-right: 1px solid var(--nav-border);
   }
   .el-drawer.mobile-sidebar-drawer .el-drawer__header {
-    margin-bottom: 0; padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.08); color: #fff;
+    margin-bottom: 0; padding: 14px 16px; border-bottom: 1px solid var(--nav-border); color: var(--nav-text-strong);
   }
   .el-drawer.mobile-sidebar-drawer .el-drawer__body { padding: 0; }
   .el-drawer.mobile-sidebar-drawer .el-menu { background: transparent; border-right: none; }
-  /* 抽屉是 teleport 到 body 的，scoped 样式命中依赖 data-v 属性；这里补全局兜底，保证白字可读 */
+  /* 抽屉是 teleport 到 body 的，scoped 样式命中不了；这里补全局兜底 */
   .el-drawer.mobile-sidebar-drawer .el-menu-item {
-    height: 46px; line-height: 46px; font-size: 14px; color: rgba(255,255,255,.72);
+    height: 46px; line-height: 46px; font-size: 14px; color: var(--nav-text);
   }
-  .el-drawer.mobile-sidebar-drawer .el-menu-item:hover { background: rgba(255,255,255,.10); color: #fff; }
+  .el-drawer.mobile-sidebar-drawer .el-menu-item:hover { background: var(--nav-hover-bg); color: var(--nav-text-hover); }
   .el-drawer.mobile-sidebar-drawer .el-menu-item.is-active {
     color: #fff; background: var(--nav-active, linear-gradient(135deg, #1d4ed8, #4338ca));
   }
   .el-drawer.mobile-sidebar-drawer .el-menu-item-group__title {
-    font-size: 12px; padding: 10px 16px 4px; color: rgba(255,255,255,.45);
+    font-size: 12px; padding: 10px 16px 4px; color: var(--nav-group);
   }
-  .el-drawer.mobile-sidebar-drawer .logo-text { color: #fff; }
+  .el-drawer.mobile-sidebar-drawer .logo-text { color: var(--nav-text-strong); }
 }
 
 /* === 现代化页面头（统一各业务页：渐变图标 + 标题 + 描述 + 操作区） === */
