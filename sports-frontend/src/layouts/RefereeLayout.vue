@@ -19,7 +19,8 @@
     </div>
 
     <!-- Mobile drawer：手机上侧栏隐藏，必须有入口，否则无法导航 -->
-    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="220px" class="mobile-sidebar-drawer">
+    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="220px" class="mobile-sidebar-drawer"
+      :style="{ '--nav-bg': 'linear-gradient(180deg,#2b2113,#3b2a16,#4a3319)' }">
       <template #header>
         <div class="logo"><span class="logo-icon">🧑‍⚖️</span><span class="logo-text">裁判工作台</span></div>
       </template>
@@ -88,6 +89,7 @@ function logout() {
 
 .sidebar {
   width: 220px; flex-shrink: 0;
+  --nav-active: linear-gradient(135deg, #b45309, #92400e);
   background: linear-gradient(180deg, #2b2113, #3b2a16, #4a3319);
   display: flex; flex-direction: column;
   box-shadow: 2px 0 20px rgba(0, 0, 0, .2); z-index: 10;
@@ -106,7 +108,7 @@ function logout() {
 }
 .sidebar-menu :deep(.el-menu-item:hover) { background: rgba(255, 255, 255, .08) !important; color: #fff !important; }
 .sidebar-menu :deep(.el-menu-item.is-active) {
-  background: linear-gradient(135deg, var(--role-accent), var(--role-accent-2)) !important;
+  background: var(--nav-active, linear-gradient(135deg, #b45309, #92400e)) !important;
   color: #fff !important; box-shadow: 0 4px 12px rgba(245, 158, 11, .3);
 }
 

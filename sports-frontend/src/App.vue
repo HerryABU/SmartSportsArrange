@@ -486,13 +486,29 @@ html.dark .el-table th.el-table__cell {
   .filter-row,
   .search-row { flex-wrap: wrap !important; gap: 8px; }
 
-  /* Drawer is teleported to body: enlarge menu rows for touch (scoped styles cannot reach it) */
+  /* 移动端抽屉 = 侧栏的移动形态：背景固定深色导航渐变（--nav-bg 由各布局注入），
+     避免浅色主题下 element-plus 把抽屉底刷成白色，而菜单文字仍是白色 → 白底白字不可见。 */
+  .el-drawer.mobile-sidebar-drawer {
+    background: var(--nav-bg, linear-gradient(180deg,#1a1a2e,#16213e,#0f3460)) !important;
+    --el-drawer-bg-color: transparent;
+  }
+  .el-drawer.mobile-sidebar-drawer .el-drawer__header {
+    margin-bottom: 0; padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.08); color: #fff;
+  }
+  .el-drawer.mobile-sidebar-drawer .el-drawer__body { padding: 0; }
+  .el-drawer.mobile-sidebar-drawer .el-menu { background: transparent; border-right: none; }
+  /* 抽屉是 teleport 到 body 的，scoped 样式命中依赖 data-v 属性；这里补全局兜底，保证白字可读 */
   .el-drawer.mobile-sidebar-drawer .el-menu-item {
-    height: 46px; line-height: 46px; font-size: 14px;
+    height: 46px; line-height: 46px; font-size: 14px; color: rgba(255,255,255,.72);
+  }
+  .el-drawer.mobile-sidebar-drawer .el-menu-item:hover { background: rgba(255,255,255,.10); color: #fff; }
+  .el-drawer.mobile-sidebar-drawer .el-menu-item.is-active {
+    color: #fff; background: var(--nav-active, linear-gradient(135deg, #1d4ed8, #4338ca));
   }
   .el-drawer.mobile-sidebar-drawer .el-menu-item-group__title {
-    font-size: 12px; padding: 10px 16px 4px;
+    font-size: 12px; padding: 10px 16px 4px; color: rgba(255,255,255,.45);
   }
+  .el-drawer.mobile-sidebar-drawer .logo-text { color: #fff; }
 }
 
 /* === 现代化页面头（统一各业务页：渐变图标 + 标题 + 描述 + 操作区） === */

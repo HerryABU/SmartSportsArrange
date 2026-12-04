@@ -17,7 +17,8 @@
       </el-menu>
     </div>
     <!-- Mobile drawer -->
-    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="220px" class="mobile-sidebar-drawer">
+    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="220px" class="mobile-sidebar-drawer"
+      :style="{ '--nav-bg': 'linear-gradient(180deg,#1b5e20,#2e7d32,#388e3c)' }">
       <template #header>
         <div class="logo"><span class="logo-icon">📚</span><span class="logo-text">班主任端</span></div>
       </template>
@@ -110,14 +111,14 @@ watch(() => route.path, (p) => { activeMenu.value = p }, { immediate: true })
 
 <style scoped>
 .ct-layout{display:flex;height:100vh;height:100dvh;overflow:hidden;background:var(--bg-page)}
-.sidebar{width:200px;flex-shrink:0;background:linear-gradient(180deg,#1b5e20,#2e7d32,#388e3c);display:flex;flex-direction:column;box-shadow:2px 0 20px rgba(0,0,0,.2);z-index:10}
+.sidebar{--nav-active:linear-gradient(135deg,#047857,#065f46);width:200px;flex-shrink:0;background:linear-gradient(180deg,#14532d,#166534,#15803d);display:flex;flex-direction:column;box-shadow:2px 0 20px rgba(0,0,0,.2);z-index:10}
 .sidebar-header{padding:16px;border-bottom:1px solid rgba(255,255,255,.08)}
 .logo{display:flex;align-items:center;gap:8px}
 .logo-icon{font-size:22px}.logo-text{color:#fff;font-size:15px;font-weight:700;letter-spacing:.5px}
 .sidebar-menu{border-right:none;background:transparent!important;flex:1;padding-top:4px}
-.sidebar-menu :deep(.el-menu-item){color:rgba(255,255,255,.65)!important;margin:2px 8px;border-radius:10px;height:42px;line-height:42px;font-size:13px;transition:all .2s}
+.sidebar-menu :deep(.el-menu-item){color:rgba(255,255,255,.85)!important;margin:2px 8px;border-radius:10px;height:42px;line-height:42px;font-size:13px;transition:all .2s}
 .sidebar-menu :deep(.el-menu-item:hover){background:rgba(255,255,255,.1)!important;color:#fff!important}
-.sidebar-menu :deep(.el-menu-item.is-active){background:linear-gradient(135deg,var(--role-accent),var(--role-accent-2))!important;color:#fff!important;box-shadow:0 4px 12px rgba(16,185,129,.3)}
+.sidebar-menu :deep(.el-menu-item.is-active){background:var(--nav-active,linear-gradient(135deg,#047857,#065f46))!important;color:#fff!important;box-shadow:0 4px 12px rgba(16,185,129,.3)}
 .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .header{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--bg-header);backdrop-filter:blur(12px);border-bottom:1px solid var(--border-light);flex-shrink:0}
 .header-right{display:flex;align-items:center;gap:8px}

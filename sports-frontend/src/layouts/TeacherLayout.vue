@@ -47,7 +47,7 @@
         <el-menu-item index="/referee/dashboard"><el-icon><Medal /></el-icon><span>裁判工作台</span></el-menu-item>
         <template v-if="isAdmin">
           <el-divider style="margin:8px 0;border-color:rgba(255,255,255,.1)" />
-          <div style="padding:4px 16px;font-size:11px;color:rgba(255,255,255,.35)">管理员专用</div>
+          <div style="padding:4px 16px;font-size:11px;color:rgba(255,255,255,.55)">管理员专用</div>
           <el-menu-item index="/teacher/referees"><el-icon><Medal /></el-icon><span>裁判管理</span></el-menu-item>
           <el-menu-item index="/teacher/settings?tab=users"><el-icon><Avatar /></el-icon><span>用户管理</span></el-menu-item>
           <el-menu-item index="/teacher/settings?tab=batch"><el-icon><MagicStick /></el-icon><span>批量创建</span></el-menu-item>
@@ -59,7 +59,8 @@
     </div>
 
     <!-- Mobile drawer -->
-    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="240px" class="mobile-sidebar-drawer">
+    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="240px" class="mobile-sidebar-drawer"
+      :style="{ '--nav-bg': 'linear-gradient(180deg,#1a1a2e,#16213e,#0f3460)' }">
       <template #header>
         <div class="logo"><span class="logo-icon">🏟️</span><span class="logo-text">运动会编排</span></div>
       </template>
@@ -228,16 +229,20 @@ watch(() => route.fullPath, (p) => { activeMenu.value = p }, { immediate: true }
 
 <style scoped>
 .teacher-layout { display:flex; height:100vh; height:100dvh; overflow:hidden; background:var(--bg-page); }
-.sidebar { width:220px; flex-shrink:0; background:linear-gradient(180deg,#1a1a2e,#16213e,#0f3460); display:flex; flex-direction:column; box-shadow:2px 0 20px rgba(0,0,0,.2); z-index:10; }
+.sidebar { --nav-active:linear-gradient(135deg,#1d4ed8,#4338ca); width:220px; flex-shrink:0; background:linear-gradient(180deg,#1a1a2e,#16213e,#0f3460); display:flex; flex-direction:column; box-shadow:2px 0 20px rgba(0,0,0,.2); z-index:10; }
 .sidebar-header { padding:16px; border-bottom:1px solid rgba(255,255,255,.06); }
 .logo { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
 .logo-icon { font-size:24px; } .logo-text { color:#fff; font-size:16px; font-weight:700; letter-spacing:.5px; }
 .role-badge { margin-left:34px; }
+/* 实心徽章默认色(danger #f56c6c / primary #409eff)配白字仅 2.9，压深保证可读 */
+.role-badge :deep(.el-tag--danger) { --el-tag-bg-color:#b91c1c; --el-tag-border-color:#b91c1c; }
+.role-badge :deep(.el-tag--primary) { --el-tag-bg-color:#1d4ed8; --el-tag-border-color:#1d4ed8; }
 .sidebar-menu { border-right:none; background:transparent!important; flex:1; padding-top:4px; overflow-y:auto; }
-.sidebar-menu :deep(.el-menu-item-group__title) { color:rgba(255,255,255,.3); font-size:11px; padding:12px 16px 4px; letter-spacing:.5px; }
+.sidebar-menu :deep(.el-menu-item-group__title) { color:rgba(255,255,255,.5); font-size:11px; padding:12px 16px 4px; letter-spacing:.5px; }
 .sidebar-menu :deep(.el-menu-item) { color:rgba(255,255,255,.6)!important; margin:2px 8px; border-radius:10px; height:42px; line-height:42px; font-size:13px; transition:all .2s; }
 .sidebar-menu :deep(.el-menu-item:hover) { background:rgba(255,255,255,.08)!important; color:#fff!important; }
-.sidebar-menu :deep(.el-menu-item.is-active) { background:linear-gradient(135deg,var(--role-accent),var(--role-accent-2))!important; color:#fff!important; box-shadow:0 4px 12px rgba(59,130,246,.3); }
+/* 选中项用压深后的强调色：亮色强调色(#3b82f6)配白字只有 3.7，压到 #1d4ed8 后可达 7+ */
+.sidebar-menu :deep(.el-menu-item.is-active) { background:var(--nav-active,linear-gradient(135deg,#1d4ed8,#4338ca))!important; color:#fff!important; box-shadow:0 4px 12px rgba(59,130,246,.3); }
 .sidebar-foot { padding: 12px 16px 16px; }
 .foot-btn { width:100%; justify-content:flex-start; color:rgba(255,255,255,.82)!important; background:rgba(255,255,255,.08)!important; border:1px solid rgba(255,255,255,.14)!important; font-size:13px; }
 .foot-btn:hover { background:rgba(255,255,255,.18)!important; color:#fff!important; }
