@@ -53,6 +53,8 @@ onMounted(() => {
   /* 原页面大量写死 #909399；映射到 #94a3b8 在白底上更浅（3.12→2.57），
      取略深值维持/提升白底可读性，同时不破坏层级。 */
   --text-muted: #808b9c;
+  /* 页脚版本号等小字在浅底上需再深一档，用专属变量 */
+  --footer-text: #5b6779;
   --text-inverse: #ffffff;
 
   /* === Secondary surfaces（暗色需区分层次，不能所有面同色） === */
@@ -128,6 +130,7 @@ html.dark {
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
+  --footer-text: #94a3b8;
 
   /* 语义浅底在深色下用低透明度叠加，避免刺眼白块，同时保住色相 */
   --tint-primary: rgba(59, 130, 246, 0.16);

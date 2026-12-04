@@ -53,6 +53,7 @@
           </transition>
         </router-view>
       </div>
+      <AppFooter />
     </div>
   </div>
 </template>
@@ -63,6 +64,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { HomeFilled, Medal, Reading, Expand } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
+import AppFooter from '@/components/AppFooter.vue'
 
 const route = useRoute()
 const router = useRouter()

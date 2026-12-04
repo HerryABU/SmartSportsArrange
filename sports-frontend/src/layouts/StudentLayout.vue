@@ -14,6 +14,7 @@
         <component :is="Component" />
       </transition>
     </router-view></div>
+    <AppFooter />
     <div class="bottom-tabs">
       <div v-for="tab in tabs" :key="tab.path" class="tab-item" :class="{active:activeTab===tab.path}" @click="go(tab.path)">
         <div class="tab-icon-wrap"><el-icon :size="20"><component :is="tab.icon" /></el-icon></div>
@@ -29,6 +30,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessageBox } from 'element-plus'
 import { HomeFilled, Calendar, Trophy, List, User } from '@element-plus/icons-vue'
+import AppFooter from '@/components/AppFooter.vue'
 
 const route = useRoute(); const router = useRouter()
 const authStore = useAuthStore()

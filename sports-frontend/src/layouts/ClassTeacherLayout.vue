@@ -59,6 +59,7 @@
           <component :is="Component" />
         </transition>
       </router-view></div>
+      <AppFooter />
     </div>
 
     <el-dialog v-model="showPwd" title="修改密码" width="360px" :close-on-click-modal="false">
@@ -80,6 +81,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Expand } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import NotificationBell from '@/components/NotificationBell.vue'
+import AppFooter from '@/components/AppFooter.vue'
 
 const route = useRoute(); const router = useRouter(); const authStore = useAuthStore()
 const activeMenu = ref('/class-teacher/dashboard'); const title = computed(()=>route.meta?.title||'')

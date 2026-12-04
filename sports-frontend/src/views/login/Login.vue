@@ -103,6 +103,7 @@
           <span @click="showHelp=true" style="cursor:pointer">使用帮助</span> |
           admin / admin123
         </p>
+        <p class="versionLine">SmartSportsArrange v{{ appVersion }}</p>
       </div>
     </div>
 
@@ -125,6 +126,10 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import pkg from '../../../package.json'
+
+/** 版本号来源与 AppFooter 一致：package.json（构建时内联） */
+const appVersion = pkg.version
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -527,6 +532,12 @@ onMounted(() => {
 .footerHint {
   text-align: center; font-size: 12px;
   color: var(--text-muted); margin: 20px 6px 0; line-height: 1.6;
+}
+
+.versionLine {
+  text-align: center; font-size: 11px; letter-spacing: .3px;
+  color: var(--footer-text); margin: 10px 0 0;
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes spin2 { to { rotate: 360deg; } }
