@@ -509,7 +509,7 @@
           <div class="form-tip">与全局场地编码一致时，该项目固定使用对应场地（独立并发池），可与其他场地并行（如游泳指定独立场馆即与主径赛同排）</div>
         </el-form-item>
         <el-form-item label="最大用时/间隔">
-          <div style="display:flex;gap:8px;width:100%">
+          <div style="display:flex;gap:8px;width:100%;flex-wrap:wrap">
             <el-input-number v-model="formData.maxDurationMinutes" :min="1" :max="600" placeholder="最大用时(分)" style="flex:1" />
             <el-input-number v-model="formData.intervalMinutes" :min="0" :max="120" placeholder="间隔(分)" style="flex:1" />
           </div>

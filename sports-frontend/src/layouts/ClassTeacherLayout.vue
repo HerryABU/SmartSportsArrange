@@ -109,7 +109,7 @@ watch(() => route.path, (p) => { activeMenu.value = p }, { immediate: true })
 </script>
 
 <style scoped>
-.ct-layout{display:flex;height:100vh;overflow:hidden;background:var(--bg-page)}
+.ct-layout{display:flex;height:100vh;height:100dvh;overflow:hidden;background:var(--bg-page)}
 .sidebar{width:200px;flex-shrink:0;background:linear-gradient(180deg,#1b5e20,#2e7d32,#388e3c);display:flex;flex-direction:column;box-shadow:2px 0 20px rgba(0,0,0,.2);z-index:10}
 .sidebar-header{padding:16px;border-bottom:1px solid rgba(255,255,255,.08)}
 .logo{display:flex;align-items:center;gap:8px}
@@ -132,11 +132,15 @@ watch(() => route.path, (p) => { activeMenu.value = p }, { immediate: true })
 
 /* Mobile responsive */
 .mobile-menu-btn{display:none}
-.header-left{display:flex;align-items:center;gap:8px}
+.header-left{display:flex;align-items:center;gap:8px;min-width:0}
 @media(max-width:768px){
   .sidebar{display:none!important}
   .mobile-menu-btn{display:inline-flex!important}
-  .header{padding:0 12px!important}
+  .header{padding:0 10px!important;gap:6px}
+  .header-left{flex:1 1 auto;overflow:hidden}
+  .header-left :deep(.el-breadcrumb){min-width:0;overflow:hidden}
+  .header-left :deep(.el-breadcrumb__item:last-child){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .header-right{flex:0 0 auto;gap:4px}
   .uname{display:none}
   .content{padding:12px!important}
 }

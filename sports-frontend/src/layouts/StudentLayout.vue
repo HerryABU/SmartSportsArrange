@@ -55,7 +55,7 @@ watch(() => route.path, (p) => { activeTab.value = p }, { immediate: true })
 </script>
 
 <style scoped>
-.student-layout{display:flex;flex-direction:column;height:100vh;overflow:hidden;background:var(--bg-page)}
+.student-layout{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background:var(--bg-page)}
 .topbar{height:50px;background:linear-gradient(135deg,#6366f1,#8b5cf6,#a855f7);display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0;box-shadow:0 2px 12px rgba(99,102,241,.3)}
 .topbar-title{color:#fff;font-size:17px;font-weight:700;letter-spacing:.5px}
 .student-chip{margin-left:8px;background:rgba(255,255,255,.92);border:none}
@@ -71,4 +71,11 @@ watch(() => route.path, (p) => { activeTab.value = p }, { immediate: true })
 .page-fade-enter-active{animation:fadeIn .25s ease}
 .page-fade-leave-active{animation:fadeIn .15s ease reverse}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media (max-width: 480px) {
+  .topbar { padding: 0 10px; }
+  .topbar-title { font-size: 15px; }
+  .student-chip { margin-left: 4px; }
+  .topbar-right { gap: 8px; }
+  .user-name { display: none; }
+}
 </style>

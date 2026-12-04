@@ -304,7 +304,7 @@
     <el-dialog v-model="paradeVisible" title="入场式得分（手动录入 / Excel 导入）" width="760px" :close-on-click-modal="false">
       <el-alert type="info" show-icon :closable="false"
         title="为每个班级录入入场式（开幕式方阵）得分；合分排行中可切换「含/去除入场式」两种口径。" style="margin-bottom:12px" />
-      <div style="display:flex;gap:8px;margin-bottom:12px">
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
         <el-button type="primary" plain @click="loadParadeClasses">载入全部班级</el-button>
         <input type="file" accept=".xlsx,.xls,.csv" style="display:none" ref="paradeFile"
           @change="onParadeFile" />

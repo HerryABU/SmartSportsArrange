@@ -195,34 +195,76 @@ html.dark .el-table th.el-table__cell {
   /* Force el-row columns full width on mobile */
   .el-row .el-col { flex: 0 0 100% !important; max-width: 100% !important; }
 
-  /* Horizontal scroll for tables */
-  .el-table { width: 100%; overflow-x: auto; }
+  /* Tables: horizontal scroll stays inside the table; tighten density */
+  .el-table { width: 100% !important; max-width: 100%; font-size: 12px; }
+  .el-table .cell { padding: 0 6px; line-height: 1.5; word-break: break-word; }
+  .el-table th.el-table__cell,
+  .el-table td.el-table__cell { padding: 6px 0; }
+  .el-table .el-scrollbar__wrap { overflow-x: auto; }
 
   /* Stack inline forms */
-  .el-form--inline .el-form-item { display: block; width: 100%; margin-right: 0; }
+  .el-form--inline .el-form-item { display: block; width: 100%; margin-right: 0; margin-bottom: 10px; }
   .el-form--inline .el-form-item__content { width: 100%; }
   .el-form--inline .el-select,
   .el-form--inline .el-input { width: 100% !important; }
+  /* Long labels wrap instead of squeezing the control */
+  .el-form-item__label { white-space: normal !important; line-height: 1.35; }
 
-  /* Dialog full-width on mobile */
-  .el-dialog { width: 92vw !important; margin: 8vh auto !important; }
+  /* Dialog: edge-to-edge + internal scroll (default 50% is unusable on phones) */
+  .el-dialog {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 12px auto !important;
+  }
+  .el-dialog .el-dialog__body {
+    max-height: calc(100vh - 170px);
+    max-height: calc(100dvh - 170px);
+    overflow-y: auto;
+    padding: 14px !important;
+  }
+  .el-dialog .el-dialog__header { padding: 14px 14px 8px !important; }
+  .el-dialog .el-dialog__footer { padding: 8px 14px 14px !important; }
+
+  /* Prompt / drawer widths follow the viewport */
+  .el-message-box { width: calc(100vw - 40px) !important; max-width: 420px; }
+  .el-drawer { width: 86vw !important; }
+  .el-drawer.mobile-sidebar-drawer { width: 240px !important; }
 
   /* Card padding reduction */
   .el-card { border-radius: 10px !important; }
   .el-card__header { padding: 12px 14px !important; }
-  .el-card__body { padding: 12px 14px !important; }
+  .el-card__body { padding: 14px !important; }
 
   /* Pagination compact */
-  .el-pagination { flex-wrap: wrap; justify-content: center; }
-  .el-pagination .el-pagination__jump { display: none; }
+  .el-pagination { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .el-pagination .el-pagination__jump,
+  .el-pagination .el-pagination__sizes { display: none; }
 
   /* Tabs scrollable */
   .el-tabs__nav-wrap::after { display: none !important; }
-}
 
-@media (max-width: 480px) {
-  .el-dialog { width: 96vw !important; margin: 4vh auto !important; }
-  .el-dialog__body { padding: 12px !important; }
+  /* Touch targets: keep tappable height */
+  .el-button { min-height: 34px; }
+  .el-button--small { min-height: 30px; }
+
+  /* Header action rows: allow wrapping instead of overflowing */
+  .el-card__header .el-space,
+  .el-card__header .el-space__item { flex-wrap: wrap; }
+  /* Card/toolbar headers: title + actions wrap instead of squeezing */
+  .card-header,
+  .toolbar,
+  .header-actions,
+  .pg-actions,
+  .filter-row,
+  .search-row { flex-wrap: wrap !important; gap: 8px; }
+
+  /* Drawer is teleported to body: enlarge menu rows for touch (scoped styles cannot reach it) */
+  .el-drawer.mobile-sidebar-drawer .el-menu-item {
+    height: 46px; line-height: 46px; font-size: 14px;
+  }
+  .el-drawer.mobile-sidebar-drawer .el-menu-item-group__title {
+    font-size: 12px; padding: 10px 16px 4px;
+  }
 }
 
 /* === 现代化页面头（统一各业务页：渐变图标 + 标题 + 描述 + 操作区） === */

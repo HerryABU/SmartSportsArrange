@@ -18,9 +18,28 @@
       </div>
     </div>
 
+    <!-- Mobile drawer：手机上侧栏隐藏，必须有入口，否则无法导航 -->
+    <el-drawer v-model="drawerVisible" direction="ltr" :show-close="false" size="220px" class="mobile-sidebar-drawer">
+      <template #header>
+        <div class="logo"><span class="logo-icon">🧑‍⚖️</span><span class="logo-text">裁判工作台</span></div>
+      </template>
+      <el-menu :default-active="activeMenu" router class="sidebar-menu" @select="drawerVisible = false">
+        <el-menu-item index="/referee/dashboard"><el-icon><HomeFilled /></el-icon><span>我的执裁安排</span></el-menu-item>
+        <el-menu-item v-if="!isReferee" index="/referee/board"><el-icon><Medal /></el-icon><span>全体裁判安排</span></el-menu-item>
+        <el-menu-item index="/teacher/help"><el-icon><Reading /></el-icon><span>说明书</span></el-menu-item>
+      </el-menu>
+      <div class="sidebar-foot">
+        <el-button v-if="!isReferee" class="foot-btn" @click="backToConsole">← 返回主控端</el-button>
+        <el-button v-else class="foot-btn" @click="logout">退出登录</el-button>
+      </div>
+    </el-drawer>
+
     <div class="main">
       <div class="header">
-        <span class="page-title">{{ route.meta?.title || '裁判工作台' }}</span>
+        <div class="header-left">
+          <el-button class="mobile-menu-btn" :icon="Expand" size="small" text @click="drawerVisible = true" />
+          <span class="page-title">{{ route.meta?.title || '裁判工作台' }}</span>
+        </div>
         <div class="header-right">
           <NotificationBell />
           <span class="who">{{ authStore.user?.realName || authStore.user?.username || '' }}</span>
@@ -38,15 +57,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { HomeFilled, Medal, Reading } from '@element-plus/icons-vue'
+import { HomeFilled, Medal, Reading, Expand } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const drawerVisible = ref(false)
 
 const activeMenu = computed(() => route.path)
 const isReferee = computed(() => !!authStore.isReferee)
@@ -64,7 +84,7 @@ function logout() {
 </script>
 
 <style scoped>
-.referee-layout { display: flex; height: 100vh; overflow: hidden; }
+.referee-layout { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 
 .sidebar {
   width: 220px; flex-shrink: 0;
@@ -114,8 +134,17 @@ function logout() {
 .page-fade-enter-from { opacity: 0; transform: translateY(6px); }
 .page-fade-leave-to { opacity: 0; transform: translateY(-6px); }
 
+.mobile-menu-btn { display: none; }
+.header-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
 @media (max-width: 768px) {
   .sidebar { display: none; }
+  .mobile-menu-btn { display: inline-flex; }
   .content { padding: 12px; }
+  .header { padding: 0 10px; gap: 6px; }
+  .header-left { flex: 1 1 auto; overflow: hidden; }
+  .page-title { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-right { flex: 0 0 auto; gap: 6px; }
+  .who { display: none; }
 }
 </style>

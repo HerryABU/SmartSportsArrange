@@ -227,7 +227,7 @@ watch(() => route.fullPath, (p) => { activeMenu.value = p }, { immediate: true }
 </script>
 
 <style scoped>
-.teacher-layout { display:flex; height:100vh; overflow:hidden; background:var(--bg-page); }
+.teacher-layout { display:flex; height:100vh; height:100dvh; overflow:hidden; background:var(--bg-page); }
 .sidebar { width:220px; flex-shrink:0; background:linear-gradient(180deg,#1a1a2e,#16213e,#0f3460); display:flex; flex-direction:column; box-shadow:2px 0 20px rgba(0,0,0,.2); z-index:10; }
 .sidebar-header { padding:16px; border-bottom:1px solid rgba(255,255,255,.06); }
 .logo { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
@@ -261,12 +261,21 @@ watch(() => route.fullPath, (p) => { activeMenu.value = p }, { immediate: true }
 
 /* Mobile responsive */
 .mobile-menu-btn { display: none; }
-.header-left { display:flex; align-items:center; gap:8px; }
+.header-left { display:flex; align-items:center; gap:8px; min-width:0; }
 @media (max-width: 768px) {
   .sidebar { display: none !important; }
   .mobile-menu-btn { display: inline-flex !important; }
-  .header { padding: 0 12px !important; }
+  .header { padding: 0 10px !important; gap: 6px; }
+  .header-left { flex: 1 1 auto; overflow: hidden; }
+  .header-left :deep(.el-breadcrumb) { min-width: 0; overflow: hidden; }
+  .header-left :deep(.el-breadcrumb__item:last-child) {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .header-right { flex: 0 0 auto; gap: 4px; }
   .uname { display: none; }
+  /* 当前届在手机上缩为图标，给头像/通知让出空间 */
+  .meet-pill :deep(span) { display: none; }
+  .meet-pill { padding: 0 7px; }
   .content { padding: 12px !important; }
 }
 </style>
