@@ -109,14 +109,16 @@ public class ClassService {
         if (classInfo.getGradeOrder() == null || classInfo.getGradeOrder() == 0) {
             classInfo.setGradeOrder(Grades.order(grade));
         }
-        if (name != null && (classInfoRepository.existsByName(name) || fuzzyClassExists(name)))
+        Long meetId = meetScopeService.currentMeetId();
+        // 3.0 复合唯一键含 meet_id：查重必须限定本届，否则顺延复制后跨届同名班级会误报重复。
+        if (name != null && (existsByNameInMeet(meetId, name) || fuzzyClassExistsInMeet(meetId, name)))
             throw new IllegalArgumentException("班级名称已存在: " + name);
-        if (classInfo.getCode() != null && classInfoRepository.existsByCode(classInfo.getCode()))
+        if (classInfo.getCode() != null && existsByCodeInMeet(meetId, classInfo.getCode()))
             throw new IllegalArgumentException("班级编码已存在: " + classInfo.getCode());
 
-        // 软删行仍占用 name/code 唯一索引（@SQLRestriction 让 existsBy* 看不见它们），
+        // 软删行仍占用 (meet_id, name/code) 唯一索引（@SQLRestriction 让 existsBy* 看不见它们），
         // 直接 insert 会撞唯一约束报 500（issue #1）。命中则恢复该行并覆写字段。
-        ClassInfo revivable = findRevivable(name, classInfo.getCode());
+        ClassInfo revivable = findRevivableInMeet(meetId, name, classInfo.getCode());
         if (revivable != null) {
             int restored = classInfoRepository.restore(revivable.getId());
             if (restored > 0) {
@@ -133,16 +135,29 @@ public class ClassService {
         return classInfoRepository.save(classInfo);
     }
 
-    /** 在软删行中找可复用的同名/同编码/同 classKey 班级。 */
-    private ClassInfo findRevivable(String name, String code) {
+    /** 在<b>本届</b>软删行中找可复用的同名/同编码/同 classKey 班级。 */
+    private ClassInfo findRevivableInMeet(Long meetId, String name, String code) {
         String key = name == null ? null : Grades.classKey(name);
-        for (ClassInfo c : classInfoRepository.findAllIncludingDeleted()) {
+        List<ClassInfo> rows = meetId == null
+                ? classInfoRepository.findAllIncludingDeleted()
+                : classInfoRepository.findAllIncludingDeletedByMeetId(meetId);
+        for (ClassInfo c : rows) {
             if (c.getDeletedAt() == null) continue;
             if (name != null && name.equals(c.getName())) return c;
             if (code != null && code.equals(c.getCode())) return c;
             if (key != null && !key.startsWith("RAW:") && key.equals(Grades.classKey(c.getName()))) return c;
         }
         return null;
+    }
+
+    private boolean existsByNameInMeet(Long meetId, String name) {
+        return meetId == null ? classInfoRepository.existsByName(name)
+                : classInfoRepository.existsByMeetIdAndName(meetId, name);
+    }
+
+    private boolean existsByCodeInMeet(Long meetId, String code) {
+        return meetId == null ? classInfoRepository.existsByCode(code)
+                : classInfoRepository.existsByMeetIdAndCode(meetId, code);
     }
 
     /** 只覆写重建时显式给出的字段，保留原 createdAt 与未提供的编码/班主任。 */
@@ -160,12 +175,12 @@ public class ClassService {
         if (src.getRemark() != null) target.setRemark(src.getRemark());
     }
 
-    /** 模糊查重：「高三年级1班」与「高三1班」视为同一班级；标准命名才参与，非标准（实验班）退化为精确比对 */
-    private boolean fuzzyClassExists(String name) {
+    /** 模糊查重（本届）：「高三年级1班」与「高三1班」视为同一班级。 */
+    private boolean fuzzyClassExistsInMeet(Long meetId, String name) {
         String key = Grades.classKey(name);
         if (key == null || key.startsWith("RAW:")) return false;
-        return classInfoRepository.findAll().stream()
-                .anyMatch(c -> key.equals(Grades.classKey(c.getName())));
+        List<ClassInfo> rows = meetId == null ? classInfoRepository.findAll() : classInfoRepository.findByMeetId(meetId);
+        return rows.stream().anyMatch(c -> key.equals(Grades.classKey(c.getName())));
     }
 
     public ClassInfo update(Long id, ClassInfo updated) {
@@ -173,12 +188,13 @@ public class ClassService {
         if (updated.getName() != null && !updated.getName().equals(existing.getName())) {
             String name = Grades.normClassName(updated.getName());
             if (name == null || name.isBlank()) name = updated.getName().trim();
-            if (classInfoRepository.existsByName(name) || fuzzyClassExists(name))
+            Long meetId = meetScopeService.currentMeetId();
+            if (existsByNameInMeet(meetId, name) || fuzzyClassExistsInMeet(meetId, name))
                 throw new IllegalArgumentException("班级名称已存在: " + name);
             existing.setName(name);
         }
         if (updated.getCode() != null && !updated.getCode().equals(existing.getCode())) {
-            if (classInfoRepository.existsByCode(updated.getCode()))
+            if (existsByCodeInMeet(meetScopeService.currentMeetId(), updated.getCode()))
                 throw new IllegalArgumentException("班级编码已存在: " + updated.getCode());
             existing.setCode(updated.getCode());
         }
@@ -320,7 +336,7 @@ public class ClassService {
                 String code = "G" + gradeNum + "-" + String.format("%02d", i);
                 String teacherUsername = "ct_" + grade + i;
 
-                if (classInfoRepository.existsByName(name) || fuzzyClassExists(name)) {
+                if (existsByNameInMeet(meetScopeService.currentMeetId(), name) || fuzzyClassExistsInMeet(meetScopeService.currentMeetId(), name)) {
                     skipped.add(name);
                     continue;
                 }

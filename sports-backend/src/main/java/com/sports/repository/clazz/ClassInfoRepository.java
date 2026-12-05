@@ -42,4 +42,13 @@ public interface ClassInfoRepository extends JpaRepository<ClassInfo, Long>, Jpa
 
     /** 届隔离：按届过滤 */
     List<ClassInfo> findByMeetId(Long meetId);
+
+    /** 届隔离：本届查重（复合唯一键含 meet_id，跨届同名合法） */
+    boolean existsByMeetIdAndName(Long meetId, String name);
+
+    boolean existsByMeetIdAndCode(Long meetId, String code);
+
+    /** 届隔离：本届含软删行（绕过 @SQLRestriction），用于重建时复用软删行 */
+    @Query(value = "SELECT * FROM class_info WHERE meet_id = :meetId", nativeQuery = true)
+    List<ClassInfo> findAllIncludingDeletedByMeetId(@Param("meetId") Long meetId);
 }

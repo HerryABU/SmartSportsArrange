@@ -138,6 +138,24 @@ BACK=$(api "/api/athletes?page=1&size=1" | python3 -c "import sys,json;print(jso
 echo "  切回第1届运动员=$BACK"
 [ "${BACK:-0}" -gt 0 ] && pass "E1 旧届数据未删除" || fail "E1 旧届数据丢失"
 
+echo "===== F issue#1：本届软删班级后重建 ====="
+# 在旧届(第1届)取一个班级 id，软删后用同名同编码重建，应复用原 id 且不再 500
+CLS_ID=$(api "/api/classes?page=1&size=1" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',{}).get('records',[]);print(r[0]['id'] if r else '')" 2>/dev/null)
+CLS_NAME=$(api "/api/classes?page=1&size=1" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',{}).get('records',[]);print(r[0]['name'] if r else '')" 2>/dev/null)
+CLS_CODE=$(api "/api/classes?page=1&size=1" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',{}).get('records',[]);print(r[0].get('code','') if r else '')" 2>/dev/null)
+if [ -n "$CLS_ID" ]; then
+  curl -s --noproxy '*' -X DELETE -H "$AUTH" "http://127.0.0.1:$PORT/api/classes/$CLS_ID" >/dev/null
+  sleep 1
+  RECREATE=$(curl -s --noproxy '*' -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+    "http://127.0.0.1:$PORT/api/classes" -d "{\"name\":\"$CLS_NAME\",\"code\":\"$CLS_CODE\",\"grade\":\"高一\"}")
+  RCODE=$(printf '%s' "$RECREATE" | python3 -c "import sys,json;print(json.load(sys.stdin).get('code',0))" 2>/dev/null)
+  RID=$(printf '%s' "$RECREATE" | python3 -c "import sys,json;print(json.load(sys.stdin).get('data',{}).get('id',''))" 2>/dev/null)
+  echo "  重建响应 code=$RCODE id=$RID（原 $CLS_ID）"
+  [ "$RCODE" = "200" ] && [ "$RID" = "$CLS_ID" ] && pass "F1 软删班级重建成功且复用原 id" || fail "F1 重建失败: ${RECREATE:0:150}"
+else
+  fail "F0 取不到班级样本"
+fi
+
 kill $PID 2>/dev/null; wait $PID 2>/dev/null
 MD5_AFTER=$(md5sum "$REAL_DB" | awk '{print $1}')
 [ "$MD5_BEFORE" = "$MD5_AFTER" ] && pass "真库未改动" || fail "真库被改动！"
