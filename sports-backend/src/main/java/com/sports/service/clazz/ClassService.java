@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import com.sports.entity.user.User;
 import com.sports.repository.user.UserRepository;
 import com.sports.service.excel.ExcelService;
+import com.sports.service.meet.MeetScopeService;
 import com.sports.common.util.Grades;
 
 @Slf4j
@@ -39,11 +40,14 @@ public class ClassService {
     private final ExcelService excelService;
     private final com.sports.repository.user.UserRepository userRepository;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private final MeetScopeService meetScopeService;
 
     @Transactional(readOnly = true)
     public Page<ClassInfo> list(Pageable pageable, String grade) {
         Specification<ClassInfo> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            Long meetId = meetScopeService.currentMeetId();
+            if (meetId != null) predicates.add(cb.equal(root.get("meetId"), meetId));
             if (grade != null && !grade.isBlank())
                 // 模糊年级：筛「高一」也命中库里存的「高一年级」「10年级」
                 predicates.add(root.get("grade").in(Grades.equivalents(grade)));
@@ -60,6 +64,8 @@ public class ClassService {
     public Page<Map<String, Object>> listDetail(Pageable pageable, String grade, String keyword) {
         Specification<ClassInfo> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            Long meetId = meetScopeService.currentMeetId();
+            if (meetId != null) predicates.add(cb.equal(root.get("meetId"), meetId));
             if (grade != null && !grade.isBlank())
                 predicates.add(root.get("grade").in(Grades.equivalents(grade)));
             if (keyword != null && !keyword.isBlank()) {

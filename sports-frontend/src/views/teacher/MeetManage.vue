@@ -67,6 +67,10 @@
         <el-form-item label="设为当前届">
           <el-switch v-model="form.active" />
         </el-form-item>
+        <el-form-item v-if="!editing" label="顺延数据">
+          <el-switch v-model="form.copyFromActive" />
+          <span class="rule-hint">开启=复制当前届的运动员/班级/报名/成绩/编排等全部业务数据到新届；关闭=新届为空（数据仍留在旧届，可切回查看）</span>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialog=false">取消</el-button>
@@ -94,7 +98,7 @@ const formRef = ref()
 const editingId = ref(null)
 const form = reactive({
   edition: 1, season: '秋季', year: new Date().getFullYear(), location: '',
-  startDate: '', endDate: '', remark: '', active: false
+  startDate: '', endDate: '', remark: '', active: false, copyFromActive: false
 })
 const rules = {
   edition: [{ required: true, message: '请填写届次', trigger: 'blur' }],
@@ -116,7 +120,7 @@ function resetForm() {
   Object.assign(form, {
     edition: (list.value.reduce((m, x) => Math.max(m, x.edition || 0), 0) + 1),
     season: '秋季', year: new Date().getFullYear(), location: '',
-    startDate: '', endDate: '', remark: '', active: false
+    startDate: '', endDate: '', remark: '', active: false, copyFromActive: false
   })
 }
 function openCreate() { editing.value = false; editingId.value = null; resetForm(); dialog.value = true }
@@ -153,4 +157,5 @@ onMounted(load)
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .page-head h2 { margin: 0 0 4px; font-size: 20px; color: var(--text-primary); }
 .sub { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.rule-hint { margin-left: 8px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 </style>

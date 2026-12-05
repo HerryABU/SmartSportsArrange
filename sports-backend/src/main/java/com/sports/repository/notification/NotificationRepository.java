@@ -16,4 +16,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countByRecipientUserIdAndIsReadFalse(Long userId);
 
     long countByRecipientRoleAndIsReadFalse(String role);
+
+
+    /** 届隔离：按届过滤 */
+    List<Notification> findByMeetId(Long meetId);
 }

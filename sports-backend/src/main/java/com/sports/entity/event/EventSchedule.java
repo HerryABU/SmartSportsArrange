@@ -1,6 +1,8 @@
 package com.sports.entity.event;
 
 import jakarta.persistence.*;
+import jakarta.persistence.EntityListeners;
+import com.sports.config.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,6 +17,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(MeetEntityListener.class)
 @Entity
 @Table(name = "event_schedule", indexes = {
         @Index(name = "idx_event_schedule_event", columnList = "event_id"),
@@ -25,6 +28,10 @@ public class EventSchedule {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** 所属届（届隔离：每张业务表都带届字段） */
+    @Column(name = "meet_id")
+    private Long meetId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "event_id")

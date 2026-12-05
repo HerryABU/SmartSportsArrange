@@ -43,6 +43,7 @@ import com.sports.common.util.GenderUtil;
 import com.sports.controller.arrange.ArrangementController;
 import com.sports.service.athlete.NumberRuleService;
 import com.sports.service.audit.AuditService;
+import com.sports.service.meet.MeetScopeService;
 
 @Slf4j
 @Service
@@ -50,6 +51,7 @@ import com.sports.service.audit.AuditService;
 @Transactional
 public class RegistrationService {
 
+    private final MeetScopeService meetScopeService;
     private final RegistrationRepository registrationRepository;
     private final AthleteRepository athleteRepository;
     private final EventRepository eventRepository;
@@ -65,6 +67,8 @@ public class RegistrationService {
         UserScope scope = currentUserScope();
         Specification<Registration> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            Long meetId = meetScopeService.currentMeetId();
+            if (meetId != null) predicates.add(cb.equal(root.get("meet").get("id"), meetId));
             if (eventId != null)
                 predicates.add(cb.equal(root.get("event").get("id"), eventId));
             if (classId != null && (!scope.restricted || scope.classIds.contains(classId)))

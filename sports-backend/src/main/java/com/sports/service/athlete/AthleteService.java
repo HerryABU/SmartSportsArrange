@@ -9,6 +9,7 @@ import com.sports.repository.result.ResultRepository;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.arrange.ArrangementRepository;
 import com.sports.service.meet.MeetService;
+import com.sports.service.meet.MeetScopeService;
 import com.sports.common.util.GradeMeetUtil;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletResponse;
@@ -50,6 +51,7 @@ public class AthleteService {
     private final RegistrationRepository registrationRepository;
     private final ArrangementRepository arrangementRepository;
     private final MeetService meetService;
+    private final MeetScopeService meetScopeService;
 
     /** 分页查询（className 支持按班级名称模糊筛选，便于「直接输入班级名」的检索）
      * @param registeredOnly 仅返回已报名（approved）运动员——管理员/体育老师名单与全名单分离 */
@@ -81,6 +83,9 @@ public class AthleteService {
                                              String className, Boolean registeredOnly) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            // 届隔离：运动员名单只显示当前届（顺延复制后新届各有一份）
+            Long meetId = meetScopeService.currentMeetId();
+            if (meetId != null) predicates.add(cb.equal(root.get("meetId"), meetId));
             if (grade != null && !grade.isBlank())
                 // 模糊年级：筛选「高一」时同时命中库里存的「高一年级」「10年级」等写法
                 predicates.add(root.get("grade").in(Grades.equivalents(grade)));
@@ -108,7 +113,9 @@ public class AthleteService {
             // 仅显示已报名（approved）运动员：用去重后的已报名 id 集合做 IN 过滤，
             // 使管理员/体育老师名单与「全名单」分离——名单里只出现真正报了项目的运动员。
             if (Boolean.TRUE.equals(registeredOnly)) {
-                List<Long> registeredIds = registrationRepository.findDistinctApprovedAthleteIds();
+                List<Long> registeredIds = meetId == null
+                        ? registrationRepository.findDistinctApprovedAthleteIds()
+                        : registrationRepository.findDistinctApprovedAthleteIdsByMeetId(meetId);
                 if (registeredIds.isEmpty()) {
                     // 没有任何已报名记录时，结果为空（避免 IN () 语法问题）
                     predicates.add(cb.disjunction());

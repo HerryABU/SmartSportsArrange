@@ -38,4 +38,8 @@ public interface ClassInfoRepository extends JpaRepository<ClassInfo, Long>, Jpa
     @Modifying
     @Query(value = "UPDATE class_info SET deleted_at = NULL WHERE id = :id", nativeQuery = true)
     int restore(@Param("id") Long id);
+
+
+    /** 届隔离：按届过滤 */
+    List<ClassInfo> findByMeetId(Long meetId);
 }

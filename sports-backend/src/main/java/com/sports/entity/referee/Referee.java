@@ -1,6 +1,8 @@
 package com.sports.entity.referee;
 
 import jakarta.persistence.*;
+import jakarta.persistence.EntityListeners;
+import com.sports.config.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,6 +23,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(MeetEntityListener.class)
 @Entity
 @Table(name = "referee", indexes = {
         @Index(name = "idx_referee_name", columnList = "name"),
@@ -33,6 +36,10 @@ public class Referee {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** 所属届（届隔离：每张业务表都带届字段） */
+    @Column(name = "meet_id")
+    private Long meetId;
 
     /** 裁判姓名 */
     @Column(length = 50, nullable = false)

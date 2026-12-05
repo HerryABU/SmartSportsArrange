@@ -1,6 +1,8 @@
 package com.sports.entity.notification;
 
 import jakarta.persistence.*;
+import jakarta.persistence.EntityListeners;
+import com.sports.config.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(MeetEntityListener.class)
 @Entity
 @Table(name = "notification", indexes = {
         @Index(name = "idx_notif_user", columnList = "recipient_user_id"),
@@ -30,6 +33,10 @@ public class Notification {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** 所属届（届隔离：每张业务表都带届字段） */
+    @Column(name = "meet_id")
+    private Long meetId;
 
     /** 收件人用户 id（可为空 = 按角色广播） */
     @Column(name = "recipient_user_id")

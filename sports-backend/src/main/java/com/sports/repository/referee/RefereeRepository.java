@@ -25,4 +25,8 @@ public interface RefereeRepository extends JpaRepository<Referee, Long>, JpaSpec
 
     /** 按关联的登录账号查裁判（用于裁判端「我的执裁安排」） */
     Optional<Referee> findFirstByUserId(Long userId);
+
+
+    /** 届隔离：按届过滤 */
+    List<Referee> findByMeetId(Long meetId);
 }

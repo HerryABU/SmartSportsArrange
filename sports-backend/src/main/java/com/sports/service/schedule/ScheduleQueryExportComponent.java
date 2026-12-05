@@ -31,6 +31,7 @@ import com.sports.schedule.core.math.ScheduleAnalysisMath;
 import com.sports.schedule.core.math.SchedulePlacementMath;
 import com.sports.service.arrange.ArrangementService;
 import com.sports.service.audit.AuditService;
+import com.sports.service.meet.MeetScopeService;
 
 /**
  * 赛程查询 / 手动保存 / 清空 / 导出 / 结果组装组件（从 {@code ScheduleService} 抽出）：
@@ -42,6 +43,7 @@ import com.sports.service.audit.AuditService;
 @Slf4j
 public class ScheduleQueryExportComponent {
 
+    private final MeetScopeService meetScopeService;
     private final EventScheduleRepository scheduleRepository;
     private final EventRepository eventRepository;
     private final ArrangementRepository arrangementRepository;
@@ -56,7 +58,8 @@ public class ScheduleQueryExportComponent {
                                         EventRefereeRepository eventRefereeRepository,
                                         ArrangementReservationRepository arrangementReservationRepository,
                                         ScheduleCollaborationService collaborationService,
-                                        AuditService auditService) {
+                                        AuditService auditService, MeetScopeService meetScopeService) {
+        this.meetScopeService = meetScopeService;
         this.scheduleRepository = scheduleRepository;
         this.eventRepository = eventRepository;
         this.arrangementRepository = arrangementRepository;
@@ -191,7 +194,10 @@ public class ScheduleQueryExportComponent {
     }
 
     public void export(HttpServletResponse response) {
-        List<EventSchedule> schedules = scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc();
+        Long meetId = meetScopeService.currentMeetId();
+        List<EventSchedule> schedules = meetId == null
+                ? scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc()
+                : scheduleRepository.findByMeetIdOrderByDayAscSortOrderAscStartTimeAsc(meetId);
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("utf-8");
         // B09/U09：赛程表补「轮次」列——此前仅有项目名称，预赛与决赛混在一起无法区分，
@@ -248,7 +254,10 @@ public class ScheduleQueryExportComponent {
     }
 
     public Map<String, Object> buildResult() {
-        List<EventSchedule> schedules = scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc();
+        Long meetId = meetScopeService.currentMeetId();
+        List<EventSchedule> schedules = meetId == null
+                ? scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc()
+                : scheduleRepository.findByMeetIdOrderByDayAscSortOrderAscStartTimeAsc(meetId);
 
         // B09/U09：把「该项目的预赛是否已排出」一并算出来，供轮次标签判定
         // （round 为 null 的旧行：项目有预赛 → 决赛，无预赛 → 直接决赛）

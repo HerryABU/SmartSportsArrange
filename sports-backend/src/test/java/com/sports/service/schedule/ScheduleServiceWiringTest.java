@@ -80,7 +80,8 @@ class ScheduleServiceWiringTest {
                 mock(RuleBasedScheduler.class),
                 mock(AuditService.class),
                 mock(AdminTimeProtectionService.class),
-                mock(HeatStaggerService.class));
+                mock(HeatStaggerService.class),
+                mock(com.sports.service.meet.MeetScopeService.class));
     }
 
     /** 模拟 Spring 的 @Value 字段注入（值取自 application.yml 的实际配置）。 */

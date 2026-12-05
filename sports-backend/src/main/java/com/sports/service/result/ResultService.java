@@ -29,6 +29,7 @@ import com.sports.common.util.ExportNaming;
 import com.sports.dto.request.ResultInput;
 import com.sports.service.excel.ExcelService;
 import com.sports.service.system.SystemService;
+import com.sports.service.meet.MeetScopeService;
 
 @Slf4j
 @Service
@@ -36,6 +37,7 @@ import com.sports.service.system.SystemService;
 @Transactional
 public class ResultService {
 
+    private final MeetScopeService meetScopeService;
     private final ResultRepository resultRepository;
     private final ArrangementRepository arrangementRepository;
     private final AthleteRepository athleteRepository;
@@ -375,10 +377,13 @@ public class ResultService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list(Long eventId, Integer heat) {
         List<Result> base;
+        Long meetId = meetScopeService.currentMeetId();
         if (eventId != null && heat != null) {
             base = resultRepository.findByEventIdAndHeat(eventId, heat);
         } else if (eventId != null) {
             base = resultRepository.findByEventId(eventId);
+        } else if (meetId != null) {
+            base = resultRepository.findByMeetId(meetId);
         } else {
             base = resultRepository.findAll();
         }

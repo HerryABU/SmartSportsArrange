@@ -36,4 +36,8 @@ public interface AthleteRepository extends JpaRepository<Athlete, Long>, JpaSpec
 
     @Query("SELECT a.number FROM Athlete a WHERE a.classInfo.id = :classId AND a.number IS NOT NULL ORDER BY a.number DESC")
     List<String> findNumbersByClassId(@Param("classId") Long classId);
+
+
+    /** 届隔离：按届过滤 */
+    List<Athlete> findByMeetId(Long meetId);
 }

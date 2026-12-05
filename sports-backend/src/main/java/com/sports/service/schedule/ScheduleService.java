@@ -117,7 +117,8 @@ public class ScheduleService {
                             RuleBasedScheduler ruleBasedScheduler,
                             AuditService auditService,
                             AdminTimeProtectionService protectionService,
-                            HeatStaggerService heatStaggerService) {
+                            HeatStaggerService heatStaggerService,
+                            com.sports.service.meet.MeetScopeService meetScopeService) {
         this.scheduleRepository = scheduleRepository;
         this.eventRepository = eventRepository;
         this.registrationRepository = registrationRepository;
@@ -159,7 +160,7 @@ public class ScheduleService {
         this.placementRunner = new MultiStartPlacementRunner(scheduleRepository, arrangementService,
                 conflictService, buildComponent, placementComponent);
         this.queryExportComponent = new ScheduleQueryExportComponent(scheduleRepository, eventRepository, arrangementRepository,
-                eventRefereeRepository, arrangementReservationRepository, collaborationService, auditService);
+                eventRefereeRepository, arrangementReservationRepository, collaborationService, auditService, meetScopeService);
     }
 
     /**

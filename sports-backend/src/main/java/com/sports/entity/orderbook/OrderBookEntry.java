@@ -2,6 +2,8 @@ package com.sports.entity.orderbook;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
+import jakarta.persistence.EntityListeners;
+import com.sports.config.MeetEntityListener;
 import lombok.*;
 import org.hibernate.annotations.SQLRestriction;
 
@@ -27,6 +29,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(MeetEntityListener.class)
 @Entity
 @Table(name = "order_book_entry",
         indexes = {
@@ -61,6 +64,10 @@ public class OrderBookEntry {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** 所属届（届隔离：每张业务表都带届字段） */
+    @Column(name = "meet_id")
+    private Long meetId;
 
     /** 所属目录 */
     @ManyToOne(fetch = FetchType.LAZY)

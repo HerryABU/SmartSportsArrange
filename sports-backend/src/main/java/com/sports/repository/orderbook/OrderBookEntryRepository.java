@@ -46,4 +46,8 @@ public interface OrderBookEntryRepository extends JpaRepository<OrderBookEntry, 
     @Modifying
     @Query(value = "UPDATE order_book_entry SET deleted_at = NULL WHERE id = :id", nativeQuery = true)
     int restore(@Param("id") Long id);
+
+
+    /** 届隔离：按届过滤 */
+    List<OrderBookEntry> findByMeetId(Long meetId);
 }

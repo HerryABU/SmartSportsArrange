@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.sports.service.meet.MeetScopeService;
 
 /**
  * 裁判花名册服务：CRUD + Excel 批量导入/模板下载。
@@ -35,6 +36,7 @@ public class RefereeService {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    private final MeetScopeService meetScopeService;
     private final RefereeRepository refereeRepository;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -136,7 +138,11 @@ public class RefereeService {
     /** 列出所有未删除裁判 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list() {
-        return refereeRepository.findAll().stream().map(this::toMap).collect(Collectors.toList());
+        Long meetId = meetScopeService.currentMeetId();
+        List<com.sports.entity.referee.Referee> rows = meetId == null
+                ? refereeRepository.findAll()
+                : refereeRepository.findByMeetId(meetId);
+        return rows.stream().map(this::toMap).collect(Collectors.toList());
     }
 
     /** 根据 ID 获取裁判详情 */

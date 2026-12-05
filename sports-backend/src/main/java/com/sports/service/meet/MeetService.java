@@ -25,6 +25,7 @@ import java.util.Optional;
 public class MeetService {
 
     private final SportsMeetRepository meetRepository;
+    private final MeetDataCloneService meetDataCloneService;
 
     /** 默认届季节（自由文本，用户可改） */
     private static final String DEFAULT_SEASON = "秋季";
@@ -83,16 +84,23 @@ public class MeetService {
         return saved;
     }
 
-    /** 新建届 */
+    /** 新建届（body.copyFromActive=true 时顺延复制当前届的业务数据） */
     @Transactional
     public SportsMeet create(Map<String, Object> body) {
+        boolean copy = Boolean.TRUE.equals(body.get("copyFromActive"));
+        SportsMeet source = copy ? meetRepository.findByActiveTrue().orElse(null) : null;
         SportsMeet m = toEntity(body, null);
         if (Boolean.TRUE.equals(m.getActive())) {
             clearActiveExcept(null);
         } else if (meetRepository.countByActiveTrue() == 0) {
             m.setActive(true);   // 首个届自动成为当前届
         }
-        return meetRepository.save(m);
+        SportsMeet saved = meetRepository.save(m);
+        if (copy && source != null && !source.getId().equals(saved.getId())) {
+            meetDataCloneService.clone(source.getId(), saved.getId());
+            log.info("[meet] 新建届 {} 已从 {} 顺延复制业务数据", saved.getName(), source.getName());
+        }
+        return saved;
     }
 
     /** 编辑届 */

@@ -29,4 +29,8 @@ public interface EventRefereeRepository extends JpaRepository<EventReferee, Long
 
     /** 手工调整：定位某组次分配行 */
     List<EventReferee> findByEventIdAndGradeAndGenderAndRoundAndHeat(Long eventId, String grade, String gender, String round, Integer heat);
+
+
+    /** 届隔离：按届过滤 */
+    List<EventReferee> findByMeetId(Long meetId);
 }

@@ -27,4 +27,9 @@ public interface EventScheduleRepository extends JpaRepository<EventSchedule, Lo
 
     /** 某 事件×年级 的全部赛程条目（含预赛/决赛轮次），用于二次编排定位预赛条目与决赛顺延起点 */
     List<EventSchedule> findByEventIdAndGrade(Long eventId, String grade);
+
+
+    /** 届隔离：按届过滤 */
+    List<EventSchedule> findByMeetId(Long meetId);
+    List<EventSchedule> findByMeetIdOrderByDayAscSortOrderAscStartTimeAsc(Long meetId);
 }

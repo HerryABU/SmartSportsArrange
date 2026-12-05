@@ -16,4 +16,8 @@ public interface AdminTimeProtectionRepository extends JpaRepository<AdminTimePr
     List<AdminTimeProtection> findByTargetType(String targetType);
 
     List<AdminTimeProtection> findByTargetTypeAndTargetId(String targetType, Long targetId);
+
+
+    /** 届隔离：按届过滤 */
+    List<AdminTimeProtection> findByMeetId(Long meetId);
 }

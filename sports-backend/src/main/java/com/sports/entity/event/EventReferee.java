@@ -1,6 +1,8 @@
 package com.sports.entity.event;
 
 import jakarta.persistence.*;
+import jakarta.persistence.EntityListeners;
+import com.sports.config.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -27,6 +29,7 @@ import com.sports.entity.arrange.Arrangement;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(MeetEntityListener.class)
 @Entity
 @Table(name = "event_referee", indexes = {
         @Index(name = "idx_er_event", columnList = "event_id"),
@@ -38,6 +41,10 @@ public class EventReferee {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** 所属届（届隔离：每张业务表都带届字段） */
+    @Column(name = "meet_id")
+    private Long meetId;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "event_id", nullable = false)

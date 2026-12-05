@@ -22,4 +22,8 @@ public interface ArrangementReservationRepository extends JpaRepository<Arrangem
     @Modifying
     @Query("DELETE FROM ArrangementReservation r WHERE r.event.id = :eventId")
     void deleteByEventId(@Param("eventId") Long eventId);
+
+
+    /** 届隔离：按届过滤 */
+    List<ArrangementReservation> findByMeetId(Long meetId);
 }

@@ -1,6 +1,8 @@
 package com.sports.entity.protection;
 
 import jakarta.persistence.*;
+import jakarta.persistence.EntityListeners;
+import com.sports.config.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -27,6 +29,7 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(MeetEntityListener.class)
 @Entity
 @Table(name = "admin_time_protection", indexes = {
         @Index(name = "idx_atp_type", columnList = "target_type"),
@@ -46,6 +49,10 @@ public class AdminTimeProtection {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** 所属届（届隔离：每张业务表都带届字段） */
+    @Column(name = "meet_id")
+    private Long meetId;
 
     /** 保护对象类型：GLOBAL / TEACHER / REFEREE */
     @Column(name = "target_type", length = 20, nullable = false)
