@@ -10,7 +10,7 @@
 set -u
 ROOT="/c/Users/QBZ95/Desktop/tools/codes/sports"
 ROOT_W="C:/Users/QBZ95/Desktop/tools/codes/sports"
-JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-3.0.1.jar}"
+JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-3.0.2.jar}"
 REAL_DB="/c/Users/QBZ95/Desktop/tools/tests/sports/sports_meet.db"
 MD5_BEFORE=$(md5sum "$REAL_DB" | awk '{print $1}')
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Java/jdk-21.0.10}"
@@ -26,6 +26,8 @@ fail(){ echo "  FAIL $1"; RC=1; }
 if [ ! -f "$JAR" ]; then echo "FAIL: jar 不存在 $JAR"; exit 9; fi
 rm -rf "$RUN" 2>/dev/null; mkdir -p "$RUN/data/logs"
 cp -p "$REAL_DB" "$RUN/sports_meet.db"
+# 源库升级后启用 WAL：未 checkpoint 的事务在 -wal 里，只复制主库会丢数据（副本不一致）
+cp -p "$REAL_DB-wal" "$RUN/sports_meet.db-wal" 2>/dev/null || true
 for f in app-config.json installed.flag setup-config.json; do
   cp -p "$ROOT/sports-backend/data/$f" "$RUN/data/" 2>/dev/null || true
 done
@@ -155,6 +157,53 @@ if [ -n "$CLS_ID" ]; then
 else
   fail "F0 取不到班级样本"
 fi
+
+echo "===== G issue#2：软删项目后重建同 code ====="
+EVT_ID=$(api "/api/events" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',[]);print(r[0]['id'] if r else '')" 2>/dev/null)
+EVT_CODE=$(api "/api/events" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',[]);print(r[0].get('code','') if r else '')" 2>/dev/null)
+EVT_NAME=$(api "/api/events" | python3 -c "import sys,json;r=json.load(sys.stdin).get('data',[]);print(r[0].get('name','') if r else '')" 2>/dev/null)
+if [ -n "$EVT_ID" ] && [ -n "$EVT_CODE" ]; then
+  curl -s --noproxy '*' -X DELETE -H "$AUTH" "http://127.0.0.1:$PORT/api/events/$EVT_ID" >/dev/null
+  sleep 1
+  RECREATE=$(curl -s --noproxy '*' -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+    "http://127.0.0.1:$PORT/api/events" -d "{\"name\":\"$EVT_NAME\",\"code\":\"$EVT_CODE\"}")
+  RCODE=$(printf '%s' "$RECREATE" | python3 -c "import sys,json;print(json.load(sys.stdin).get('code',0))" 2>/dev/null)
+  RID=$(printf '%s' "$RECREATE" | python3 -c "import sys,json;print(json.load(sys.stdin).get('data',{}).get('id',''))" 2>/dev/null)
+  echo "  项目重建响应 code=$RCODE id=$RID（原 $EVT_ID）"
+  [ "$RCODE" = "200" ] && [ "$RID" = "$EVT_ID" ] && pass "G1 软删项目重建成功且复用原 id" || fail "G1 重建失败: ${RECREATE:0:150}"
+else
+  fail "G0 取不到项目样本"
+fi
+
+echo "===== H SQLite WAL + busy_timeout + 并发写 ====="
+python3 - <<'PY'
+b=open("sports_meet.db","rb").read(32)
+print('  DB header write_version=%d read_version=%d' % (b[18],b[19]))
+PY
+CPIDS=""
+for i in $(seq 1 20); do
+  curl -s --noproxy '*' -H "$AUTH" -H 'Content-Type: application/json' -X POST \
+    "http://127.0.0.1:$PORT/api/events" -d "{\"name\":\"BUSY$i\",\"code\":\"BUSY$i\"}" > "$RUN/conc_$i.json" &
+  CPIDS="$CPIDS $!"
+done
+for i in $(seq 1 20); do
+  curl -s --noproxy '*' -H "$AUTH" "http://127.0.0.1:$PORT/api/events" > "$RUN/read_$i.json" &
+  CPIDS="$CPIDS $!"
+done
+for p in $CPIDS; do wait $p; done
+BAD=$(grep -l 'SQLITE_BUSY\|database is locked' "$RUN"/conc_*.json "$RUN"/read_*.json 2>/dev/null | wc -l)
+OKCNT=$(python3 -c "
+import glob,json
+n=0
+for p in glob.glob('conc_*.json'):
+    try:
+        if json.load(open(p)).get('code')==200: n+=1
+    except Exception: pass
+print(n)
+")
+echo "  并发 20 写 + 20 读：成功 $OKCNT，BUSY 错误 $BAD"
+[ "$BAD" = "0" ] && pass "H1 并发读写无 SQLITE_BUSY" || fail "H1 出现 SQLITE_BUSY $BAD 次"
+[ "$OKCNT" -ge 18 ] && pass "H2 并发写基本成功" || fail "H2 并发写成功数过低 $OKCNT"
 
 kill $PID 2>/dev/null; wait $PID 2>/dev/null
 MD5_AFTER=$(md5sum "$REAL_DB" | awk '{print $1}')

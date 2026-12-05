@@ -29,6 +29,7 @@ import com.sports.repository.result.ResultRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -924,7 +925,24 @@ public class ExcelService {
                 .scoringType(v.get("scoringType") != null ? v.get("scoringType") : "global")
                 .record(trimToNull(v.get("record")))
                 .isEnabled(true).build();
-        eventRepository.save(event);
+        if (reviveIfDeleted(code, event) == null) eventRepository.save(event);
+    }
+
+    /**
+     * 软删项目仍占 code 唯一索引（@SQLRestriction 让 existsByCode 看不见），导入命中时复用原 id 复活，
+     * 避免「删掉项目再导入」报 UNIQUE constraint failed: event.code。
+     */
+    private Event reviveIfDeleted(String code, Event fresh) {
+        if (code == null || code.isBlank()) return null;
+        List<Event> deleted = eventRepository.findDeletedByCode(code);
+        if (deleted.isEmpty()) return null;
+        Event old = deleted.get(0);
+        if (eventRepository.restore(old.getId()) <= 0) return null;
+        Event target = eventRepository.findById(old.getId())
+                .orElseThrow(() -> new IllegalStateException("项目恢复失败: " + old.getId()));
+        BeanUtils.copyProperties(fresh, target, "id", "createdAt", "deletedAt");
+        target.setUpdatedAt(LocalDateTime.now());
+        return eventRepository.save(target);
     }
 
     /**
@@ -988,7 +1006,8 @@ public class ExcelService {
                 b.occupiesTrack(occ);
             }
         }
-        eventRepository.save(b.build());
+        Event event = b.build();
+        if (reviveIfDeleted(code, event) == null) eventRepository.save(event);
     }
 
     /**

@@ -10,6 +10,7 @@ import com.sports.service.excel.ExcelService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -129,11 +130,35 @@ public class EventService {
         if (event.getSortOrder() == null) event.setSortOrder(0);
         if (event.getScoringType() == null) event.setScoringType("global");
         applyEventDefaults(event);
+        // 软删行仍占 code 唯一索引（@SQLRestriction 让 existsByCode 看不见），命中则复用原 id 复活。
+        Event revived = reviveIfDeleted(event);
+        if (revived != null) {
+            log.info("[event] 复用软删项目 {}（id={}）重建，避免 code 唯一约束冲突", revived.getName(), revived.getId());
+            return revived;
+        }
         event.setCreatedAt(LocalDateTime.now());
         event.setUpdatedAt(LocalDateTime.now());
         Event saved = eventRepository.save(event);
         log.info("创建项目成功: {}", saved.getName());
         return saved;
+    }
+
+    /**
+     * 若同名 code 存在软删行，则复用其原 id 复活并覆写字段，避免撞 code 唯一索引。
+     * @return 复活后的项目；没有软删行时返回 null
+     */
+    private Event reviveIfDeleted(Event fresh) {
+        String code = fresh.getCode();
+        if (code == null || code.isBlank()) return null;
+        List<Event> deleted = eventRepository.findDeletedByCode(code);
+        if (deleted.isEmpty()) return null;
+        Event old = deleted.get(0);
+        if (eventRepository.restore(old.getId()) <= 0) return null;
+        Event target = eventRepository.findById(old.getId())
+                .orElseThrow(() -> new IllegalStateException("项目恢复失败: " + old.getId()));
+        BeanUtils.copyProperties(fresh, target, "id", "createdAt", "deletedAt");
+        target.setUpdatedAt(LocalDateTime.now());
+        return eventRepository.save(target);
     }
 
     /** 更新项目 */
@@ -431,7 +456,7 @@ public class EventService {
                         Event exist = eventRepository.findByCode(event.getCode()).orElseThrow();
                         mergeInto(exist, event);
                         eventRepository.save(exist);
-                    } else {
+                    } else if (reviveIfDeleted(event) == null) {
                         eventRepository.save(event);
                     }
                     success++;

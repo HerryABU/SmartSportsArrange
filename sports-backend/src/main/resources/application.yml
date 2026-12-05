@@ -23,10 +23,18 @@ spring:
   # SQLite 不支持该语法 → 本库不会自动生成物理 FK（H2 / MySQL 会自动生成）。
   # 该参数只作用于 SQLite URL，H2 / MySQL 各有独立 URL，不受影响。
   datasource:
-    url: jdbc:sqlite:./sports_meet.db?foreign_keys=ON
+    # busy_timeout=15000：写锁冲突时等待 15 秒再报 SQLITE_BUSY（Excel 批量导入 + 前端轮询并发时不再直接 500）。
+    # journal_mode=WAL：读写并发，读不阻塞写、写不阻塞读（rollback journal 下大导入事务会被轮询请求卡死）。
+    url: jdbc:sqlite:./sports_meet.db?foreign_keys=ON&busy_timeout=15000&journal_mode=WAL
     driver-class-name: org.sqlite.JDBC
     username:
     password:
+    hikari:
+      # SQLite 单写者：池大小必须是 1。多连接下 WAL 的 DEFERRED 事务升级为写会撞
+      # SQLITE_BUSY_SNAPSHOT（busy_timeout 对它无效，只能重试整个事务）；单连接从根上消除竞争。
+      # 大导入会占住连接，故把其他请求的排队等待放宽到 120 秒，避免轮询快速超时报 500。
+      maximum-pool-size: 1
+      connection-timeout: 120000
 
   # ======================== JPA / Hibernate ===========================
   jpa:
