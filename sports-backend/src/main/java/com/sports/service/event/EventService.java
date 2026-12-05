@@ -415,6 +415,11 @@ public class EventService {
                 .sortOrder(presetId.intValue())
                 .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now())
                 .build();
+        Event revived = reviveIfDeleted(event);
+        if (revived != null) {
+            log.info("[event] 从预设复用软删项目（code={} id={}）", code, revived.getId());
+            return revived;
+        }
         Event saved = eventRepository.save(event);
         log.info("从预设创建项目成功: {}", saved.getName());
         return saved;
@@ -915,8 +920,13 @@ public class EventService {
                     applyEventDefaults(evt);
                     evt.setCreatedAt(LocalDateTime.now());
                     evt.setUpdatedAt(LocalDateTime.now());
-                    eventRepository.save(evt);
-                    created++;
+                    Event revived = reviveIfDeleted(evt);
+                    if (revived != null) {
+                        updated++;
+                    } else {
+                        eventRepository.save(evt);
+                        created++;
+                    }
                 }
             } catch (Exception e) {
                 Map<String, Object> err = new LinkedHashMap<>();
