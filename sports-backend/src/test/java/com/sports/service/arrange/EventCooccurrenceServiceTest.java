@@ -1,5 +1,6 @@
 package com.sports.service.arrange;
 
+import com.sports.service.meet.MeetService;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.registration.Registration;
@@ -38,6 +39,7 @@ class EventCooccurrenceServiceTest {
     @Mock private RegistrationRepository registrationRepository;
     @Mock private EventRepository eventRepository;
     @Mock private AthleteRepository athleteRepository;
+    @Mock private MeetService meetService;
 
     @InjectMocks private EventCooccurrenceService service;
 

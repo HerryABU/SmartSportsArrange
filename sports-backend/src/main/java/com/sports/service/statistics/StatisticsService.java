@@ -44,9 +44,32 @@ public class StatisticsService {
      * 获取报名统计
      */
     public Map<String, Object> getRegistrationStats() {
-        List<Registration> allRegs = registrationRepository.findAll();
-        List<Event> events = eventRepository.findAll();
-        List<ClassInfo> classes = classInfoRepository.findAll();
+        // 统计口径 = 当前届的报名。班级/运动员/项目是全校主数据，不按届物理清空；
+        // 新届尚未导入报名时，工作台五项概览全部为 0，绝不把上一届数字带过来。
+        SportsMeet active = meetService.getActive().orElse(null);
+        Long meetId = active == null ? null : active.getId();
+        List<Registration> allRegs = meetId == null
+                ? registrationRepository.findAll()
+                : registrationRepository.findByMeetId(meetId);
+
+        // 只把「本届有人报名」的主数据计入总数（项目/运动员/班级）。
+        Set<Long> regEventIds = allRegs.stream()
+                .filter(r -> r.getEvent() != null && r.getEvent().getId() != null)
+                .map(r -> r.getEvent().getId()).collect(Collectors.toSet());
+        Set<Long> regAthleteIds = allRegs.stream()
+                .filter(r -> r.getAthlete() != null && r.getAthlete().getId() != null)
+                .map(r -> r.getAthlete().getId()).collect(Collectors.toSet());
+        Set<Long> regClassIds = allRegs.stream()
+                .filter(r -> r.getAthlete() != null && r.getAthlete().getClassInfo() != null)
+                .map(r -> r.getAthlete().getClassInfo().getId()).collect(Collectors.toSet());
+        List<Event> events = eventRepository.findAll().stream()
+                .filter(e -> regEventIds.contains(e.getId())).collect(Collectors.toList());
+        List<ClassInfo> classes = classInfoRepository.findAll().stream()
+                .filter(c -> regClassIds.contains(c.getId())).collect(Collectors.toList());
+        // 一次分组替代按项目逐条 count/find（N+1），同时天然保持本届口径。
+        Map<Long, List<Registration>> regsByEvent = allRegs.stream()
+                .filter(r -> r.getEvent() != null && r.getEvent().getId() != null)
+                .collect(Collectors.groupingBy(r -> r.getEvent().getId()));
 
         // 按项目统计。
         // 同名项目可能分布在多个年级组（如三个年级各有「100米」），若按 name 做 key 直接
@@ -65,8 +88,8 @@ public class StatisticsService {
                 c.put("capacity", 0L);
                 return c;
             });
-            long approved = registrationRepository.countApprovedByEventId(event.getId());
-            List<Registration> eventRegs = registrationRepository.findByEventId(event.getId());
+            List<Registration> eventRegs = regsByEvent.getOrDefault(event.getId(), List.of());
+            long approved = eventRegs.stream().filter(r -> "approved".equals(r.getStatus())).count();
             long pending = eventRegs.stream().filter(r -> "pending".equals(r.getStatus())).count();
             long rejected = eventRegs.stream().filter(r -> "rejected".equals(r.getStatus())).count();
             long cancelled = eventRegs.stream().filter(r -> "cancelled".equals(r.getStatus())).count();
@@ -110,7 +133,7 @@ public class StatisticsService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("totalRegistrations", allRegs.size());
         result.put("totalClasses", classes.size());
-        result.put("totalAthletes", athleteRepository.count());
+        result.put("totalAthletes", (long) regAthleteIds.size());
         result.put("totalEvents", events.size());
         result.put("total", allRegs.size());
         result.put("byStatus", Map.of(

@@ -3,9 +3,11 @@ package com.sports.service.arrange;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.registration.Registration;
+import com.sports.entity.meet.SportsMeet;
 import com.sports.repository.athlete.AthleteRepository;
 import com.sports.repository.event.EventRepository;
 import com.sports.repository.registration.RegistrationRepository;
+import com.sports.service.meet.MeetService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,7 @@ public class EventCooccurrenceService {
     private final RegistrationRepository registrationRepository;
     private final EventRepository eventRepository;
     private final AthleteRepository athleteRepository;
+    private final MeetService meetService;
 
     /** 兼项项数分布的分桶标签（自低到高），5 项及以上归入最后一档 */
     private static final String[] DIST_BUCKETS = {"2 项", "3 项", "4 项", "5 项及以上"};
@@ -72,7 +75,13 @@ public class EventCooccurrenceService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> analyze(int limit) {
-        List<Registration> regs = registrationRepository.findByStatus("approved");
+        // 与工作台其他统计保持同一届口径：只看当前届的 approved 报名；
+        // 无届的历史库退回全量 approved，兼容旧调用。
+        SportsMeet active = meetService.getActive().orElse(null);
+        List<Registration> regs = active == null
+                ? registrationRepository.findByStatus("approved")
+                : registrationRepository.findByMeetId(active.getId()).stream()
+                        .filter(r -> "approved".equals(r.getStatus())).collect(Collectors.toList());
         Map<Long, Event> events = eventRepository.findAll().stream()
                 .collect(Collectors.toMap(Event::getId, e -> e, (a, b) -> a));
 

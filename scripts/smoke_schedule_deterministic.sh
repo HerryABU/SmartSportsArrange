@@ -25,7 +25,7 @@
 set -u
 ROOT="/c/Users/QBZ95/Desktop/tools/codes/sports"
 ROOT_W="C:/Users/QBZ95/Desktop/tools/codes/sports"
-JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-2.9.8.jar}"
+JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-2.9.9.jar}"
 REAL_DB="$ROOT/sports-backend/sports_meet.db"
 REAL_DB_MD5_BEFORE=$(md5sum "$REAL_DB" | awk '{print $1}')
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Eclipse Adoptium/jdk-21.0.10.7-hotspot}"
@@ -337,6 +337,47 @@ curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/conflicts" \
   -H "Authorization: Bearer $TOKEN" -o conflicts_G.json
 echo "[G] conflicts bytes=$(wc -c < conflicts_G.json 2>/dev/null)"
 
+# ===== I/J：新届统计必须归零 + 班级软删后同名重建（issue #1） =====
+# 旧届（seed 报名由 MeetBackfillInitializer 回填 meet_id）统计应先有数据
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/registration" \
+  -H "Authorization: Bearer $TOKEN" -o stats_before.json
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/meets/active" \
+  -H "Authorization: Bearer $TOKEN" -o meet_active_before.json
+# 新建一个当前届：新届没有任何报名，五项统计必须全部为 0
+curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/meets" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"edition":99,"season":"春季","year":2030,"active":true}' -o meet_new.json
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/registration" \
+  -H "Authorization: Bearer $TOKEN" -o stats_after.json
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/multi-event?limit=1" \
+  -H "Authorization: Bearer $TOKEN" -o multi_after.json
+# 取一个已有班级：删掉（软删）后用同名同编码重建，验证不再撞唯一索引 500
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/classes?page=1&size=200" \
+  -H "Authorization: Bearer $TOKEN" -o classes_before.json
+python3 - <<'PY'
+import json
+d = json.load(open('classes_before.json', encoding='utf-8'))
+data = d.get('data', d)
+rows = data.get('list', data.get('content', [])) if isinstance(data, dict) else data
+if rows:
+    c = rows[0]
+    payload = {k: c.get(k) for k in ('name', 'code', 'grade') if c.get(k) is not None}
+    json.dump(payload, open('class_revive_payload.json', 'w', encoding='utf-8'), ensure_ascii=False)
+    open('class_revive_id.txt', 'w').write(str(c['id']))
+else:
+    open('class_revive_id.txt', 'w').write('')
+PY
+CID=$(cat class_revive_id.txt 2>/dev/null || echo '')
+if [ -n "$CID" ]; then
+  curl -s --noproxy '*' -X DELETE "http://127.0.0.1:$PORT/api/classes/$CID" \
+    -H "Authorization: Bearer $TOKEN" -o class_delete.json
+  curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/classes" \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    --data-binary @class_revive_payload.json -o class_recreate.json
+else
+  echo '{}' > class_delete.json; echo '{}' > class_recreate.json
+fi
+
 # ===== 统一断言（固定数据与固定字段，不使用模糊文本） =====
 python3 - <<'PY'
 import json, sqlite3, sys, os
@@ -518,6 +559,34 @@ else: ok("LOG-A", "编排日志：径赛 1 位并发")
 if not hit_b: fail("LOG-B", "日志未出现『径赛 2 位并发』")
 else: ok("LOG-B", "编排日志：径赛 2 位并发")
 
+# ---- I：新届统计口径（不得把上一届数字带过来） ----
+def jload(name):
+    x = json.load(open(name, encoding='utf-8'))
+    return x.get('data', x)
+sb, sa = jload('stats_before.json'), jload('stats_after.json')
+ma = jload('multi_after.json')
+mb = jload('meet_active_before.json')
+mn = jload('meet_new.json')
+print(f"[I-before] active={mb.get('id') if isinstance(mb, dict) else mb} regs={sb.get('totalRegistrations')}")
+print(f"[I-after]  active={mn.get('id') if isinstance(mn, dict) else mn} regs={sa.get('totalRegistrations')}")
+same = isinstance(mb, dict) and isinstance(mn, dict) and mb.get('id') == mn.get('id')
+if same: fail('I0', '新建的届没有成为当前届，后续断言无效')
+else: ok('I0', '新届已成为当前届')
+if sb.get('totalRegistrations', 0) < 1: fail('I1', '旧届统计基线为 0，无法证明统计确实按届切换')
+else: ok('I1', f"旧届有报名基线 {sb.get('totalRegistrations')}")
+zero_keys = ('totalRegistrations', 'totalClasses', 'totalAthletes', 'totalEvents')
+bad = {k: sa.get(k) for k in zero_keys if sa.get(k, 0) != 0}
+if bad: fail('I2', f'新届统计未归零: {bad} / {sa}')
+else: ok('I2', '新届四项统计全部为 0（班级/运动员/项目按本届报名口径）')
+if ma.get('multiEventAthletes', 0) != 0: fail('I3', f"新届兼项运动员未归零: {ma.get('multiEventAthletes')}")
+else: ok('I3', '新届兼项运动员为 0')
+
+# ---- J：软删后同名同编码重建（issue #1） ----
+cr = jload('class_recreate.json')
+cdel = jload('class_delete.json')
+if not isinstance(cr, dict) or not cr.get('id'):
+    fail('J1', f'软删后重建班级失败（唯一索引冲突仍存在）: {cr}')
+else: ok('J1', f"软删后同名重建成功，复用 id={cr.get('id')} name={cr.get('name')}")
 print("SMOKE_RESULT_RC =", rc)
 sys.exit(rc)
 PY

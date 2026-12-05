@@ -107,9 +107,51 @@ public class ClassService {
             throw new IllegalArgumentException("班级名称已存在: " + name);
         if (classInfo.getCode() != null && classInfoRepository.existsByCode(classInfo.getCode()))
             throw new IllegalArgumentException("班级编码已存在: " + classInfo.getCode());
+
+        // 软删行仍占用 name/code 唯一索引（@SQLRestriction 让 existsBy* 看不见它们），
+        // 直接 insert 会撞唯一约束报 500（issue #1）。命中则恢复该行并覆写字段。
+        ClassInfo revivable = findRevivable(name, classInfo.getCode());
+        if (revivable != null) {
+            int restored = classInfoRepository.restore(revivable.getId());
+            if (restored > 0) {
+                ClassInfo target = classInfoRepository.findById(revivable.getId())
+                        .orElseThrow(() -> new IllegalStateException("班级恢复失败: " + revivable.getId()));
+                copyCreateFields(classInfo, target);
+                target.setUpdatedAt(LocalDateTime.now());
+                log.info("[class] 复用软删班级 {}（id={}）重建，避免唯一索引冲突", target.getName(), target.getId());
+                return classInfoRepository.save(target);
+            }
+        }
         classInfo.setCreatedAt(LocalDateTime.now());
         classInfo.setUpdatedAt(LocalDateTime.now());
         return classInfoRepository.save(classInfo);
+    }
+
+    /** 在软删行中找可复用的同名/同编码/同 classKey 班级。 */
+    private ClassInfo findRevivable(String name, String code) {
+        String key = name == null ? null : Grades.classKey(name);
+        for (ClassInfo c : classInfoRepository.findAllIncludingDeleted()) {
+            if (c.getDeletedAt() == null) continue;
+            if (name != null && name.equals(c.getName())) return c;
+            if (code != null && code.equals(c.getCode())) return c;
+            if (key != null && !key.startsWith("RAW:") && key.equals(Grades.classKey(c.getName()))) return c;
+        }
+        return null;
+    }
+
+    /** 只覆写重建时显式给出的字段，保留原 createdAt 与未提供的编码/班主任。 */
+    private void copyCreateFields(ClassInfo src, ClassInfo target) {
+        target.setName(src.getName());
+        target.setGrade(src.getGrade());
+        if (src.getGradeOrder() != null) target.setGradeOrder(src.getGradeOrder());
+        if (src.getClassOrder() != null) target.setClassOrder(src.getClassOrder());
+        if (src.getCode() != null) target.setCode(src.getCode());
+        if (src.getTeacherName() != null) target.setTeacherName(src.getTeacherName());
+        if (src.getTeacherUser() != null) target.setTeacherUser(src.getTeacherUser());
+        if (src.getPhone() != null) target.setPhone(src.getPhone());
+        if (src.getStudentCount() != null) target.setStudentCount(src.getStudentCount());
+        if (src.getIsParticipating() != null) target.setIsParticipating(src.getIsParticipating());
+        if (src.getRemark() != null) target.setRemark(src.getRemark());
     }
 
     /** 模糊查重：「高三年级1班」与「高三1班」视为同一班级；标准命名才参与，非标准（实验班）退化为精确比对 */
@@ -301,8 +343,12 @@ public class ClassService {
                         .isParticipating(true).build();
                 ci.setCreatedAt(LocalDateTime.now());
                 ci.setUpdatedAt(LocalDateTime.now());
-                classInfoRepository.save(ci);
-                createdClasses++;
+                try {
+                    create(ci);
+                    createdClasses++;
+                } catch (IllegalArgumentException dup) {
+                    skipped.add(name);
+                }
             }
         }
 
