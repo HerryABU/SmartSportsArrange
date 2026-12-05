@@ -8,8 +8,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Repository
 public interface ArrangementRepository extends JpaRepository<Arrangement, Long>, JpaSpecificationExecutor<Arrangement> {
@@ -128,6 +130,10 @@ public interface ArrangementRepository extends JpaRepository<Arrangement, Long>,
 
     @Query("SELECT COUNT(DISTINCT a.event.id) FROM Arrangement a")
     long findDistinctEventCount();
+
+    /** 当前届报名涉及的项目中，已有编排的项目 id（待办统计按届口径） */
+    @Query("SELECT DISTINCT a.event.id FROM Arrangement a WHERE a.event.id IN :eventIds")
+    Set<Long> findDistinctEventIds(@Param("eventIds") Collection<Long> eventIds);
 
     @Query("SELECT a FROM Arrangement a WHERE a.event.id = :eventId AND a.athlete.classInfo.id = :classId")
     List<Arrangement> findByEventIdAndClassId(@Param("eventId") Long eventId, @Param("classId") Long classId);

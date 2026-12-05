@@ -63,7 +63,7 @@
             </el-form-item>
 
             <el-form-item>
-              <el-button type="primary" @click="saveBasic">保存设置</el-button>
+              <el-button type="primary" data-guide="settings-basic" @click="saveBasic">保存设置</el-button>
               <el-button type="warning" plain @click="saveAppConfig">保存端口配置</el-button>
             </el-form-item>
           </el-form>
@@ -388,7 +388,7 @@
               <div class="header-actions">
                 <el-button type="primary" size="small" @click="openAddUser">新增用户</el-button>
                 <el-upload :action="userImportUrl" :headers="uploadHeaders" :show-file-list="false" accept=".xlsx,.xls" :on-success="onUserImportSuccess" style="display:inline-block;margin-left:6px">
-                  <el-button type="success" size="small"><el-icon><Upload /></el-icon> 导入Excel</el-button>
+                  <el-button type="success" size="small" data-guide="users-import"><el-icon><Upload /></el-icon> 导入Excel</el-button>
                 </el-upload>
                 <el-button size="small" @click="downloadUserTemplate" style="margin-left:4px" plain><el-icon><DocumentCopy /></el-icon> 下载模板</el-button>
               </div>

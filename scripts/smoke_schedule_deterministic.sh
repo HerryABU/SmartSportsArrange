@@ -25,7 +25,7 @@
 set -u
 ROOT="/c/Users/QBZ95/Desktop/tools/codes/sports"
 ROOT_W="C:/Users/QBZ95/Desktop/tools/codes/sports"
-JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-2.9.9.jar}"
+JAR="${SMOKE_JAR:-$ROOT_W/sports-backend/target/sports-2.9.10.jar}"
 REAL_DB="$ROOT/sports-backend/sports_meet.db"
 REAL_DB_MD5_BEFORE=$(md5sum "$REAL_DB" | awk '{print $1}')
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Eclipse Adoptium/jdk-21.0.10.7-hotspot}"
@@ -341,6 +341,8 @@ echo "[G] conflicts bytes=$(wc -c < conflicts_G.json 2>/dev/null)"
 # 旧届（seed 报名由 MeetBackfillInitializer 回填 meet_id）统计应先有数据
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/registration" \
   -H "Authorization: Bearer $TOKEN" -o stats_before.json
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/todo" \
+  -H "Authorization: Bearer $TOKEN" -o todo_before.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/meets/active" \
   -H "Authorization: Bearer $TOKEN" -o meet_active_before.json
 # 新建一个当前届：新届没有任何报名，五项统计必须全部为 0
@@ -349,6 +351,8 @@ curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/meets" \
   -d '{"edition":99,"season":"春季","year":2030,"active":true}' -o meet_new.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/registration" \
   -H "Authorization: Bearer $TOKEN" -o stats_after.json
+curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/todo" \
+  -H "Authorization: Bearer $TOKEN" -o todo_after.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/multi-event?limit=1" \
   -H "Authorization: Bearer $TOKEN" -o multi_after.json
 # 取一个已有班级：删掉（软删）后用同名同编码重建，验证不再撞唯一索引 500
@@ -580,6 +584,18 @@ if bad: fail('I2', f'新届统计未归零: {bad} / {sa}')
 else: ok('I2', '新届四项统计全部为 0（班级/运动员/项目按本届报名口径）')
 if ma.get('multiEventAthletes', 0) != 0: fail('I3', f"新届兼项运动员未归零: {ma.get('multiEventAthletes')}")
 else: ok('I3', '新届兼项运动员为 0')
+
+# ---- K：待办同样按当前届，新届不得继承旧届的未编排项目 ----
+tb, ta = jload('todo_before.json'), jload('todo_after.json')
+todo_keys = ('pendingRegistrations', 'unarrangedEvents', 'pendingScores')
+tbase = sum(tb.get(k, 0) or 0 for k in todo_keys)
+tbad = {k: ta.get(k) for k in todo_keys if ta.get(k, 0) != 0}
+print(f"[K-before] todo={ {k: tb.get(k) for k in todo_keys} }")
+print(f"[K-after]  todo={ {k: ta.get(k) for k in todo_keys} }")
+if tbase < 1: fail('K0', '旧届待办基线为 0，无法证明待办确实按届切换')
+else: ok('K0', f'旧届有待办基线 {tbase}')
+if tbad: fail('K1', f'新届待办未归零: {tbad}')
+else: ok('K1', '新届三项待办全部为 0（工作台建议回到第 1 步）')
 
 # ---- J：软删后同名同编码重建（issue #1） ----
 cr = jload('class_recreate.json')

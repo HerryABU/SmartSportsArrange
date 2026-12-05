@@ -107,7 +107,7 @@
           </el-button>
         </div>
         <div class="toolbar-right">
-          <el-button @click="handleImport">
+          <el-button data-guide="athletes-import" @click="handleImport">
             <el-icon><Upload /></el-icon>
             导入
           </el-button>

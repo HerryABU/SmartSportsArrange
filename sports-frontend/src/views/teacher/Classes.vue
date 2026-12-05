@@ -68,7 +68,7 @@
             :on-error="handleImportError"
             style="display: inline-block; margin-left: 10px"
           >
-            <el-button type="success" :icon="Upload">导入Excel</el-button>
+            <el-button type="success" :icon="Upload" data-guide="classes-import">导入Excel</el-button>
           </el-upload>
           <el-button type="warning" :icon="Download" @click="handleExport" style="margin-left: 10px">
             导出Excel

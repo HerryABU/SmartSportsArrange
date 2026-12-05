@@ -22,7 +22,7 @@
     <!-- 操作栏 -->
      <div class="toolbar">
       <div class="toolbar-left">
-        <el-button type="primary" @click="openTemplateDialog">
+        <el-button type="primary" data-guide="events-template" @click="openTemplateDialog">
           <el-icon><DocumentCopy /></el-icon>
           预设模板
         </el-button>

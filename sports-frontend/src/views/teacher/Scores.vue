@@ -32,7 +32,7 @@
         </el-col>
         <el-col :xs="24" :sm="24" :md="14">
           <div class="selector-actions">
-            <el-button type="primary" :disabled="!selectedEventId || !selectedHeat" @click="fetchScores">
+            <el-button type="primary" data-guide="scores-load" :disabled="!selectedEventId || !selectedHeat" @click="fetchScores">
               <el-icon><Search /></el-icon>
               加载成绩表
             </el-button>

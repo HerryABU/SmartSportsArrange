@@ -92,7 +92,7 @@
                 </el-button>
               </el-tooltip>
               <el-button-group>
-                <el-button type="primary" @click="showArrangeDialog" :icon="MagicStick">
+                <el-button type="primary" data-guide="arrange-auto" @click="showArrangeDialog" :icon="MagicStick">
                   执行编排
                 </el-button>
                 <el-button @click="previewArrange" :icon="View">

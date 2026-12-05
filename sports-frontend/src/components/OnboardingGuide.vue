@@ -52,15 +52,18 @@
         <div class="spacer" />
         <el-checkbox v-model="dontShow" label="不再自动弹出" />
         <el-button @click="visible = false">稍后再说</el-button>
+        <el-button type="primary" plain @click="startTour">🚀 手把手实操</el-button>
         <el-button type="primary" @click="finish">完成引导</el-button>
       </div>
     </template>
   </el-dialog>
+  <GuideTour v-model="tourVisible" :steps="tourSteps" @finish="onTourFinish" />
 </template>
 
 <script setup>
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import GuideTour from './GuideTour.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false }
@@ -70,6 +73,7 @@ const emit = defineEmits(['update:modelValue'])
 const router = useRouter()
 const visible = ref(props.modelValue)
 const dontShow = ref(false)
+const tourVisible = ref(false)
 
 watch(() => props.modelValue, (v) => { visible.value = v })
 watch(visible, (v) => { if (v !== props.modelValue) emit('update:modelValue', v) })
@@ -86,6 +90,31 @@ const steps = [
   { title: '道次编排（自检 / 抽签 / 两阶段）', desc: '自动分组分道，内置「对抗式自检」——校验不通过会自动换种子重排；可按项目开启随机抽签（组内道次随机）；预赛成绩录入后可一键「重排全部决赛」；支持预留模拟空位与时间。', to: '/teacher/arrange' },
   { title: '录入成绩 → 排名 → 报表', desc: '录入成绩自动计算名次积分，生成合分排行、秩序册（Excel/Word）与数据大屏。', to: '/teacher/scores' }
 ]
+
+// 与上面的列表一一对应：每一步跳到真实页面并用蒙版定位到对应按钮
+const tourSteps = [
+  { title: '① 配置运动会基础信息', desc: '先在这里填写届次名称、日期与场地，点击「保存设置」。场地和时段是后面编排的前提。', to: '/teacher/settings', target: '[data-guide="settings-basic"]' },
+  { title: '② 创建 / 导入班级', desc: '点这里的「导入Excel」批量建班；也可以先「下载模板」按模板填好再导入。', to: '/teacher/classes', target: '[data-guide="classes-import"]' },
+  { title: '③ 导入班主任 / 体育老师账号', desc: '在「用户管理」里点「导入Excel」批量建账号；角色选班主任或体育老师，班主任账号需与班级绑定。', to: '/teacher/settings?tab=users', target: '[data-guide="users-import"]' },
+  { title: '④ 导入运动员（学生）名单', desc: '点「导入」上传学生花名册，系统会自动建档并分配号码布（支持列映射预览）。', to: '/teacher/athletes', target: '[data-guide="athletes-import"]' },
+  { title: '⑤ 添加比赛项目', desc: '从「预设模板」开始最快：按表格2 模板填好项目字典（含道次、并数、裁判数量），再导入即可。', to: '/teacher/events', target: '[data-guide="events-template"]' },
+  { title: '⑥ 裁判名单与工作安排', desc: '裁判是编排的人力资源。点「导入Excel」批量导入，专长支持 [a,b，c] 语法。', to: '/teacher/referees', target: '[data-guide="referees-import"]' },
+  { title: '⑦ 导入报名表并审核', desc: '点「导入报名表」上传班主任报来的数据，然后在列表里批量审核通过——未审核的报名不会进入编排。', to: '/teacher/registrations', target: '[data-guide="registrations-import"]' },
+  { title: '⑧ 编排赛程', desc: '设置好天数与时段后，点这个按钮一键排赛程；有冲突会给出提示并可手工微调。', to: '/teacher/schedule', target: '[data-guide="schedule-auto"]' },
+  { title: '⑨ 道次编排', desc: '点「执行编排」自动分组分道；内置对抗式自检，支持抽签与预留空道。', to: '/teacher/arrange', target: '[data-guide="arrange-auto"]' },
+  { title: '⑩ 录入成绩 → 排名 → 报表', desc: '选项目和组次后点「加载成绩表」，录入完成批量保存即自动计算名次与积分。', to: '/teacher/scores', target: '[data-guide="scores-load"]' }
+]
+
+function startTour () {
+  visible.value = false
+  tourVisible.value = true
+}
+
+function onTourFinish () {
+  if (dontShow.value) {
+    try { localStorage.setItem('sp_guide_done', '1') } catch (e) {}
+  }
+}
 
 function go(to) {
   visible.value = false

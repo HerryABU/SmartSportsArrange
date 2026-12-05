@@ -54,7 +54,7 @@
         </template>
       </el-menu>
       <div class="sidebar-foot">
-        <el-button class="foot-btn" :icon="Guide" @click="guideVisible = true">🧭 新手引导</el-button>
+        <el-button class="foot-btn" :icon="Guide" @click="drawerVisible = false; guideVisible = true">🧭 新手引导</el-button>
       </div>
     </div>
 
@@ -109,7 +109,7 @@
         </template>
       </el-menu>
       <div class="sidebar-foot">
-        <el-button class="foot-btn" :icon="Guide" @click="guideVisible = true">🧭 新手引导</el-button>
+        <el-button class="foot-btn" :icon="Guide" @click="drawerVisible = false; guideVisible = true">🧭 新手引导</el-button>
       </div>
     </el-drawer>
 

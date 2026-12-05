@@ -31,7 +31,7 @@
           </el-tooltip>
           <el-button :icon="Setting" @click="openMeetConfig">运动会日程配置</el-button>
           <el-button :icon="Calendar" @click="showProtection = true">规避时间</el-button>
-          <el-button type="primary" :icon="MagicStick" @click="doAutoSchedule">
+          <el-button type="primary" :icon="MagicStick" data-guide="schedule-auto" @click="doAutoSchedule">
             {{ arrangeMode === 'rule' ? '按规则编排' : (arrangeMode === 'ai' ? 'AI 智能编排' : '一键编排赛程') }}
           </el-button>
           <el-button type="success" :icon="Download" @click="exportSheet" :disabled="!items.length">导出赛程表</el-button>

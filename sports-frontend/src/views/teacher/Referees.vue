@@ -22,7 +22,7 @@
             <el-button type="primary" size="small" @click="openAdd"><el-icon><Plus /></el-icon> 新增裁判</el-button>
             <el-upload :action="importUrl" :headers="uploadHeaders" :show-file-list="false" accept=".xlsx,.xls"
               :on-success="onImportSuccess" :on-error="onImportError" style="display:inline-block;margin-left:6px">
-              <el-button type="success" size="small"><el-icon><Upload /></el-icon> 导入Excel</el-button>
+              <el-button type="success" size="small" data-guide="referees-import"><el-icon><Upload /></el-icon> 导入Excel</el-button>
             </el-upload>
             <el-button size="small" plain @click="downloadTemplate" style="margin-left:4px"><el-icon><DocumentCopy /></el-icon> 下载模板</el-button>
             <el-button size="small" type="warning" plain @click="openAllAccounts" :loading="accountWorking" style="margin-left:4px">

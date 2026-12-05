@@ -40,17 +40,20 @@ public class StatisticsService {
     private final EventScheduleRepository scheduleRepository;
     private final MeetService meetService;
 
+    /** 当前届的报名；无 active 届时沿用全量（历史兼容）。统计口径单一来源，避免各接口各自过滤。 */
+    private List<Registration> currentMeetRegistrations() {
+        SportsMeet active = meetService.getActive().orElse(null);
+        Long meetId = active == null ? null : active.getId();
+        return meetId == null ? registrationRepository.findAll() : registrationRepository.findByMeetId(meetId);
+    }
+
     /**
      * 获取报名统计
      */
     public Map<String, Object> getRegistrationStats() {
         // 统计口径 = 当前届的报名。班级/运动员/项目是全校主数据，不按届物理清空；
         // 新届尚未导入报名时，工作台五项概览全部为 0，绝不把上一届数字带过来。
-        SportsMeet active = meetService.getActive().orElse(null);
-        Long meetId = active == null ? null : active.getId();
-        List<Registration> allRegs = meetId == null
-                ? registrationRepository.findAll()
-                : registrationRepository.findByMeetId(meetId);
+        List<Registration> allRegs = currentMeetRegistrations();
 
         // 只把「本届有人报名」的主数据计入总数（项目/运动员/班级）。
         Set<Long> regEventIds = allRegs.stream()
@@ -434,11 +437,29 @@ public class StatisticsService {
      * 获取待办事项统计（Dashboard用）
      */
     public Map<String, Object> getTodoStats() {
-        long pendingRegistrations = registrationRepository.countPending();
-        long totalEvents = eventRepository.findByIsEnabledTrue().size();
-        long arrangedEvents = arrangementRepository.findDistinctEventCount();
-        long unarrangedEvents = totalEvents - arrangedEvents;
-        long pendingScores = Math.max(0, arrangedEvents - resultRepository.countDistinctEventWithResults());
+        // 待办必须按当前届：新届没有报名时三项待办全部为 0，
+        // 否则工作台会把上一届的「未编排项目」算进新届，建议步骤跳到第 9 步。
+        List<Registration> regs = currentMeetRegistrations();
+        Set<Long> eventIds = regs.stream()
+                .filter(r -> r.getEvent() != null && r.getEvent().getId() != null)
+                .map(r -> r.getEvent().getId()).collect(Collectors.toSet());
+        long pendingRegistrations = regs.stream().filter(r -> "pending".equals(r.getStatus())).count();
+        long totalEvents = eventIds.isEmpty() ? 0 : eventRepository.findAll().stream()
+                .filter(e -> eventIds.contains(e.getId()) && !Boolean.FALSE.equals(e.getIsEnabled()))
+                .count();
+        Set<Long> arrangedEventIds = eventIds.isEmpty()
+                ? Set.of() : arrangementRepository.findDistinctEventIds(eventIds);
+        long arrangedEvents = arrangedEventIds.size();
+        long unarrangedEvents = Math.max(0, totalEvents - arrangedEvents);
+        Set<Long> scoredEventIds = new HashSet<>();
+        SportsMeet active = meetService.getActive().orElse(null);
+        if (active != null && active.getId() != null) {
+            resultRepository.findByMeetId(active.getId()).stream()
+                    .filter(r -> "valid".equals(r.getStatus()) && r.getEvent() != null)
+                    .forEach(r -> scoredEventIds.add(r.getEvent().getId()));
+        }
+        long pendingScores = Math.max(0, arrangedEvents
+                - arrangedEventIds.stream().filter(scoredEventIds::contains).count());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("pendingRegistrations", pendingRegistrations);
@@ -475,7 +496,8 @@ public class StatisticsService {
 
         // 分母：该年级「至少有一个报名记录」的去重运动员（未报名者不计入报名进度）
         Map<String, Set<Long>> registeredAthleteByGrade = new HashMap<>();
-        for (Registration reg : registrationRepository.findAll()) {
+        List<Registration> meetRegs = currentMeetRegistrations();
+        for (Registration reg : meetRegs) {
             Athlete a = reg.getAthlete();
             if (a == null || a.getDeletedAt() != null) continue;
             String grade = a.getGrade();
@@ -485,7 +507,8 @@ public class StatisticsService {
 
         // 分子：该年级已有审核通过报名的去重运动员数
         Map<String, Set<Long>> approvedAthleteByGrade = new HashMap<>();
-        for (Registration reg : registrationRepository.findByStatus("approved")) {
+        for (Registration reg : meetRegs) {
+            if (!"approved".equals(reg.getStatus())) continue;
             Athlete a = reg.getAthlete();
             if (a == null || a.getDeletedAt() != null) continue;
             String grade = a.getGrade();
@@ -509,7 +532,11 @@ public class StatisticsService {
      * 获取今日赛程（Dashboard用）
      */
     public List<Map<String, Object>> getTodaySchedule() {
-        List<Event> events = eventRepository.findByIsEnabledTrueOrderBySortOrderAsc();
+        Set<Long> meetEventIds = currentMeetRegistrations().stream()
+                .filter(r -> r.getEvent() != null && r.getEvent().getId() != null)
+                .map(r -> r.getEvent().getId()).collect(Collectors.toSet());
+        List<Event> events = eventRepository.findByIsEnabledTrueOrderBySortOrderAsc().stream()
+                .filter(e -> meetEventIds.contains(e.getId())).collect(Collectors.toList());
         List<Map<String, Object>> schedule = new ArrayList<>();
         int id = 1;
 

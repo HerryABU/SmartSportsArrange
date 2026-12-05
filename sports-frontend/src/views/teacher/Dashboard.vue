@@ -67,7 +67,7 @@
         :closable="false"
         show-icon
         style="margin-top:6px"
-        :title="`当前建议先完成第 ${currentStepNo} 步（该步骤还有待办未处理）`"
+        :title="hasTodoStep ? `当前建议先完成第 ${currentStepNo} 步（该步骤还有待办未处理）` : '当前届暂无待办，建议从第 1 步开始逐项确认'"
       />
     </div>
 
@@ -321,11 +321,12 @@ function todoTypeOf(step) {
   if (step.kind === 'entry') return 'warning'
   return 'danger'
 }
-/** 建议当前步骤 = 第一个「有待办」的步骤 */
+/** 建议当前步骤 = 第一个「有待办」的步骤；全部清零时回到第 1 步（新届从头开始） */
 const currentStepNo = computed(() => {
   const hit = workflowSteps.value.find(s => todoOf(s) > 0)
-  return hit ? hit.no : 0
+  return hit ? hit.no : 1
 })
+const hasTodoStep = computed(() => workflowSteps.value.some(s => todoOf(s) > 0))
 
 function scheduleStatusType(code) {
   const map = { preparing: 'info', in_progress: 'success', finished: 'warning', cancelled: 'danger' }

@@ -11,7 +11,7 @@
       </div>
       <div class="pg-actions">
         <span class="chip" style="background:var(--tint-primary);color:#2563eb">① 导入报名</span>
-        <el-button type="success" :icon="Upload" @click="openImportDialog">导入报名表</el-button>
+        <el-button type="success" :icon="Upload" data-guide="registrations-import" @click="openImportDialog">导入报名表</el-button>
         <el-button plain @click="downloadSignupTemplate7">报名表模板(7列/含组号)</el-button>
         <el-upload
           :action="excelImportUrl"
