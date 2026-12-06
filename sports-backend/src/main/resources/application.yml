@@ -30,11 +30,14 @@ spring:
     username:
     password:
     hikari:
-      # SQLite 单写者：池大小必须是 1。多连接下 WAL 的 DEFERRED 事务升级为写会撞
-      # SQLITE_BUSY_SNAPSHOT（busy_timeout 对它无效，只能重试整个事务）；单连接从根上消除竞争。
-      # 大导入会占住连接，故把其他请求的排队等待放宽到 120 秒，避免轮询快速超时报 500。
-      maximum-pool-size: 1
-      connection-timeout: 120000
+      # 池大小 1 是灾难：并发 50+ 请求时一个慢事务占住唯一连接，其余全部排队直到超时（全站 500）。
+      # 恢复多连接 + WAL 读写并发；WAL 下写冲突靠 busy_timeout 等待，极少数
+      # SQLITE_BUSY_SNAPSHOT 由写路径事务重试兜底。H2/MySQL profile 用同样池参数。
+      maximum-pool-size: 8
+      # 30 秒快速失败，避免一个卡住的请求拖死整个 Tomcat 线程池。
+      connection-timeout: 30000
+      # 借出 30 秒未归还即打印泄漏栈，便于定位真正长时间占用连接的代码路径。
+      leak-detection-threshold: 30000
 
   # ======================== JPA / Hibernate ===========================
   jpa:
