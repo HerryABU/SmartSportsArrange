@@ -88,9 +88,11 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Reading, Top, Guide, Search, Printer } from '@element-plus/icons-vue'
 import OnboardingGuide from '@/components/OnboardingGuide.vue'
 import pkg from '../../../package.json'
+import { fetchAppVersion } from '@/utils/appVersion'
 
-/** 版本号与 package.json / pom.xml 保持一致（构建时随前端一起嵌入 jar） */
-const appVersion = pkg.version
+/** 版本号与 AppFooter 同源：先内联版本，随后由后端运行版本覆盖 */
+const appVersion = ref(pkg.version)
+fetchAppVersion().then(v => { appVersion.value = v })
 
 const guideVisible = ref(false)
 const activeId = ref('start')

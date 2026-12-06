@@ -9,14 +9,17 @@
 </template>
 
 <script setup>
+import { ref, onMounted } from 'vue'
 import pkg from '../../package.json'
+import { fetchAppVersion } from '@/utils/appVersion'
 
 /**
- * 全局页脚：版本号唯一来源 = sports-frontend/package.json。
- * 与 pom.xml / README / start 脚本同版本号，构建时随前端一起打进 jar，
- * 因此部署后看页面底部即可确认实际运行的是哪个版本（无需登录、无需翻设置页）。
+ * 全局页脚：显示部署后**实际运行**的版本（后端 jar 清单版本）。
+ * 先渲染构建时内联的 package.json，挂载后立刻用 /api/system/health 的真实版本覆盖，
+ * 避免只升后端 pom 未重建前端时页脚停留在旧版本（3.0.3 踩过）。
  */
-const version = pkg.version
+const version = ref(pkg.version)
+onMounted(async () => { version.value = await fetchAppVersion() })
 </script>
 
 <style scoped>

@@ -127,9 +127,11 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import pkg from '../../../package.json'
+import { fetchAppVersion } from '@/utils/appVersion'
 
-/** 版本号来源与 AppFooter 一致：package.json（构建时内联） */
-const appVersion = pkg.version
+/** 版本号与 AppFooter 同源：先内联版本，随后由后端运行版本覆盖 */
+const appVersion = ref(pkg.version)
+fetchAppVersion().then(v => { appVersion.value = v })
 
 const router = useRouter()
 const authStore = useAuthStore()

@@ -68,7 +68,7 @@
     <el-dialog v-model="showAbout" title="关于系统" width="360px">
       <el-descriptions :column="1" border size="small">
         <el-descriptions-item label="系统名称">运动会智能编排系统</el-descriptions-item>
-        <el-descriptions-item label="版本">v1.0.0</el-descriptions-item>
+        <el-descriptions-item label="版本">v{{ appVersion }}</el-descriptions-item>
         <el-descriptions-item label="技术栈">Spring Boot + Vue 3</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
@@ -78,12 +78,16 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import pkg from '../../../package.json'
+import { fetchAppVersion } from '@/utils/appVersion'
 import request from '@/utils/request'
 
 const authStore = useAuthStore()
 const user = ref(authStore.user)
 const stats = ref({})
 const showAbout = ref(false)
+const appVersion = ref(pkg.version)
+fetchAppVersion().then(v => { appVersion.value = v })
 
 onMounted(async () => {
   try {

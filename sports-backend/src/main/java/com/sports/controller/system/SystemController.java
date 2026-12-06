@@ -189,6 +189,7 @@ public class SystemController {
         return ApiResponse.success(Map.of(
                 "status", "UP",
                 "service", "Sports Meet System",
+                "version", com.sports.common.util.ExportNaming.appVersion(),
                 "timestamp", String.valueOf(System.currentTimeMillis())
         ));
     }
