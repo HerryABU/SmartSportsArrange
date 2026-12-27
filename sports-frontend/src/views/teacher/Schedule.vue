@@ -29,6 +29,7 @@
               </el-radio-button>
             </el-radio-group>
           </el-tooltip>
+          <el-button v-if="arrangeMode === 'rule'" :icon="Operation" @click="showRuleParams = true">规则参数</el-button>
           <el-button :icon="Setting" @click="openMeetConfig">运动会日程配置</el-button>
           <el-button :icon="Calendar" @click="showProtection = true">规避时间</el-button>
           <el-button type="primary" :icon="MagicStick" data-guide="schedule-auto" @click="doAutoSchedule">
@@ -323,6 +324,66 @@
         </template>
       </div>
     </el-alert>
+
+    <!-- 规则编排决策明细：折叠展示每个单元为什么落在这里（后端 RuleBasedScheduler 真实输出） -->
+    <el-collapse v-if="lastArrangeMode === 'rule' && lastRuleInfo?.decisions?.length" v-model="ruleDecisionsOpen" class="rule-decisions">
+      <el-collapse-item name="decisions" :title="`规则编排决策明细（${lastRuleInfo.decisions.length} 个单元 · 点击查看落位依据）`">
+        <el-table :data="lastRuleInfo.decisions" size="small" border stripe max-height="360">
+          <el-table-column prop="eventName" label="项目" min-width="110" />
+          <el-table-column prop="grade" label="年级" width="100" />
+          <el-table-column prop="pool" label="并发池" width="90" />
+          <el-table-column prop="dayTime" label="落位时间" min-width="150" />
+          <el-table-column prop="venue" label="场地" min-width="100" />
+          <el-table-column prop="duration" label="时长(分)" width="80" align="center" />
+          <el-table-column prop="candidatesTried" label="考察候选" width="85" align="center" />
+          <el-table-column prop="rule" label="命中规则" min-width="200" />
+        </el-table>
+      </el-collapse-item>
+    </el-collapse>
+
+    <!-- 规则编排参数抽屉：竞品式「参数配置 → 生成结果」，所有参数真实进入后端规则引擎 -->
+    <el-drawer v-model="showRuleParams" title="规则编排参数" size="min(480px, 92vw)" :close-on-click-modal="false">
+      <el-alert type="info" show-icon :closable="false" style="margin-bottom:14px"
+        title="规则模式为确定性 first-fit：参数改动后点「按规则编排」立即生效，同参数必得同结果。" />
+      <el-form label-width="130px" size="default">
+        <el-form-item label="分道策略">
+          <el-select v-model="ruleParams.ruleLanePolicy" style="width:100%">
+            <el-option label="按报名顺序（1,2,3… 道）" value="registration" />
+            <el-option label="按成绩种子（4,5,3,6,2,7,1,8 中间道优先）" value="performance" />
+          </el-select>
+          <div class="param-tip">真实作用于固定分道器 FixedLaneAssignment，不是展示字段</div>
+        </el-form-item>
+        <el-form-item label="每组晋级人数">
+          <el-input-number v-model="ruleParams.ruleAdvanceCount" :min="1" :max="50" style="width:100%" />
+          <div class="param-tip">写入预赛赛程行，录入预赛成绩后由晋级计算直接读取</div>
+        </el-form-item>
+        <el-form-item label="兼项缓冲(分钟)">
+          <el-input-number v-model="ruleParams.ruleConflictBufferMinutes" :min="0" :max="120" style="width:100%" />
+          <div class="param-tip">同池兼项最小间隔；也与事后冲突检测同口径</div>
+        </el-form-item>
+        <el-form-item label="启用兼项检查">
+          <el-switch v-model="ruleParams.ruleConflictCheckEnabled" active-text="启用" inactive-text="关闭" />
+        </el-form-item>
+        <el-form-item label="多天错开">
+          <el-switch v-model="ruleParams.spreadSharedAcrossDays" active-text="共享运动员错开到不同天" />
+        </el-form-item>
+      </el-form>
+      <div v-if="lastArrangeMode === 'rule' && lastRuleInfo" class="applied-box">
+        <div class="applied-title">最近一次编排实际生效</div>
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="分道策略">{{ lastRuleInfo.lanePolicy }}</el-descriptions-item>
+          <el-descriptions-item label="晋级人数">{{ lastRuleInfo.advanceCount }}</el-descriptions-item>
+          <el-descriptions-item label="兼项缓冲">{{ lastRuleInfo.conflictBufferMinutes }} 分钟</el-descriptions-item>
+          <el-descriptions-item label="排入 / 未排">{{ lastRuleInfo.placed }} / {{ lastRuleInfo.unplaced }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+      <template #footer>
+        <div class="drawer-footer">
+          <el-button @click="showRuleParams = false">关闭</el-button>
+          <el-button type="primary" :icon="MagicStick" @click="showRuleParams = false; doAutoSchedule()">按此参数编排</el-button>
+        </div>
+      </template>
+    </el-drawer>
 
     <!-- 空态 -->
     <el-card v-if="!items.length" shadow="never" class="empty-card">
@@ -976,7 +1037,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { MagicStick, Download, Refresh, RefreshLeft, EditPen, Setting, Plus, Delete, Top, Bottom, Search, Remove, Calendar, DataAnalysis } from '@element-plus/icons-vue'
+import { MagicStick, Download, Refresh, RefreshLeft, EditPen, Setting, Plus, Delete, Top, Bottom, Search, Remove, Calendar, DataAnalysis, Operation } from '@element-plus/icons-vue'
 import axios from 'axios'
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
@@ -1009,9 +1070,9 @@ function stopProgressPolling () {
  * 轮询是高频后台请求，偶发失败（网络抖动/后端重启）不该连弹多条错误提示打扰操作者。
  */
 async function fetchArrangeProgress (taskId) {
-  const token = localStorage.getItem('token')
   const { data } = await axios.get(apiBase() + '/schedule/progress/' + taskId, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
+    withCredentials: true,
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
   })
   return data && data.data !== undefined ? data.data : data
 }
@@ -1191,12 +1252,44 @@ function applyExtraMinutes(day, minutes) {
   ElMessage.success(`已给第 ${idx + 1} 天追加 ${minutes} 分钟容量，保存配置后重新预演即生效`)
 }
 
+// 规则编排参数（竞品式「参数配置 → 生成结果」）：全部真实进入后端 RuleScheduleConfig
+const showRuleParams = ref(false)
+const ruleDecisionsOpen = ref([])
+const ruleParams = reactive({
+  ruleLanePolicy: 'registration',
+  ruleAdvanceCount: 8,
+  ruleConflictBufferMinutes: 15,
+  ruleConflictCheckEnabled: true,
+  spreadSharedAcrossDays: false
+})
+try {
+  const saved = JSON.parse(localStorage.getItem('spt.ruleParams') || 'null')
+  if (saved && typeof saved === 'object') Object.assign(ruleParams, saved)
+} catch (e) {}
+watch(ruleParams, v => localStorage.setItem('spt.ruleParams', JSON.stringify(v)), { deep: true })
+// 打开参数抽屉时同步一次日程配置里的兼项缓冲（回调在 setup 完成后才触发，避免 TDZ）
+watch(showRuleParams, v => {
+  if (v && meetForm.conflictBufferMinutes != null && !Number.isNaN(Number(meetForm.conflictBufferMinutes))) {
+    ruleParams.ruleConflictBufferMinutes = Number(meetForm.conflictBufferMinutes)
+  }
+})
+
 function arrangePayload() {
-  return {
+  const payload = {
     mode: arrangeMode.value,
     ruleConflictBufferMinutes: meetForm.conflictBufferMinutes,
     aiAdversarialRounds: meetForm.aiAdversarialRounds,
   }
+  if (arrangeMode.value === 'rule') {
+    Object.assign(payload, {
+      ruleLanePolicy: ruleParams.ruleLanePolicy,
+      ruleAdvanceCount: ruleParams.ruleAdvanceCount,
+      ruleConflictBufferMinutes: ruleParams.ruleConflictBufferMinutes,
+      ruleConflictCheckEnabled: ruleParams.ruleConflictCheckEnabled,
+      spreadSharedAcrossDays: ruleParams.spreadSharedAcrossDays
+    })
+  }
+  return payload
 }
 function onArrangeModeChange() {
   localStorage.setItem('spt.arrangeMode', arrangeMode.value)
@@ -2255,6 +2348,12 @@ html.dark .co-metric-label { color: #9ca3af; }
 .co-dist-num { font-size: 12px; color: var(--text-secondary); width: 46px; text-align: right; }
 .co-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
 .co-tabs { margin-top: 2px; }
+.rule-decisions { margin-bottom: 12px; border: 1px solid var(--border-light); border-radius: 10px; padding: 0 12px; background: var(--bg-elevated); }
+.rule-decisions :deep(.el-collapse-item__header) { font-weight: 600; color: var(--text-primary); }
+.param-tip { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-top: 4px; }
+.applied-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-light); }
+.applied-title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+.drawer-footer { display: flex; justify-content: flex-end; gap: 8px; }
 
 @media (max-width: 768px) {
   .toolbar { flex-direction: column; align-items: flex-start; }

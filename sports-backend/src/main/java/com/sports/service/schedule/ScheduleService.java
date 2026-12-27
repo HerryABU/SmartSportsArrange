@@ -28,6 +28,8 @@ import com.sports.schedule.opt.portfolio.AlgorithmPortfolio;
 import com.sports.schedule.rule.RuleBasedScheduler;
 import com.sports.schedule.rule.RuleScheduleConfig;
 import com.sports.schedule.rule.RuleUnit;
+import com.sports.schedule.rule.grouping.FixedLaneAssignment;
+import com.sports.schedule.rule.style.ArrangeStyle;
 import com.sports.schedule.verify.ScheduleVerifier;
 import com.sports.schedule.opt.solver.SchedulePlan;
 import com.sports.schedule.opt.solver.ScheduleUnit;
@@ -375,9 +377,24 @@ public class ScheduleService {
         // 必须从准备后的 cfg 解析：prepare 会把 days=0/-1 规范化为 unlimited/minimize、
         // 写出 dayMode 与 spreadSharedAcrossDays；用原始 override 会让这些契约全部丢失。
         RuleScheduleConfig ruleConfig = RuleScheduleConfig.from(cfg);
+        // 规则模式：把 ruleAdvanceCount 作为选手单元级元数据带进落库链路（预赛赛程行 remark），
+        // 后续 computeQualifiers 直接从预赛行读取，无需改写 Event 主数据。
+        if (ruleConfig.ruleMode() && ruleConfig.advanceCount() > 0) {
+            for (Unit u : units) {
+                if (u.track && Boolean.TRUE.equals(u.event.getNeedHeats())) {
+                    u.ruleAdvanceCount = ruleConfig.advanceCount();
+                }
+            }
+        }
         // AI 模式专属：道次款型（默认「ai」由模型输出派遣优先级）自本次编排起贯穿整条放置链，
         // 一路传到 ArrangementService.arrange → LaneAdvisorService；非 AI 模式传 null = 既有口径。
-        String laneStyleRule = ruleConfig.aiMode() ? ruleConfig.aiLaneStyle() : null;
+        // 规则模式：把 ruleLanePolicy 真正落到分道实现（REGISTRATION=1..n 道 / PERFORMANCE=中间向两翼），
+        // 不再只是 portfolioInfo 里的一个装饰性字段。
+        String laneStyleRule = ruleConfig.aiMode() ? ruleConfig.aiLaneStyle()
+                : (ruleConfig.ruleMode()
+                    ? (ruleConfig.lanePolicy() == FixedLaneAssignment.Policy.PERFORMANCE
+                        ? ArrangeStyle.RULE_PERFORMANCE.id : ArrangeStyle.RULE_REGISTRATION.id)
+                    : null);
 
         // ===== U28/B25：约束求解（Timefold）=====
         // 在落库之前先把「谁排在哪个并发位的哪一刻、每个项目分到多少分钟」整体求出来。

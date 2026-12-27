@@ -20,7 +20,7 @@
           <span>裁判列表</span>
           <div class="header-actions">
             <el-button type="primary" size="small" @click="openAdd"><el-icon><Plus /></el-icon> 新增裁判</el-button>
-            <el-upload :action="importUrl" :headers="uploadHeaders" :show-file-list="false" accept=".xlsx,.xls"
+            <el-upload :with-credentials="true" :action="importUrl" :headers="uploadHeaders" :show-file-list="false" accept=".xlsx,.xls"
               :on-success="onImportSuccess" :on-error="onImportError" style="display:inline-block;margin-left:6px">
               <el-button type="success" size="small" data-guide="referees-import"><el-icon><Upload /></el-icon> 导入Excel</el-button>
             </el-upload>
@@ -115,7 +115,7 @@ const form = reactive({ name: '', phone: '', specialties: '' })
 const specialtiesText = ref('')
 
 const importUrl = apiBase() + '/system/referees/import'
-const uploadHeaders = computed(() => ({ Authorization: 'Bearer ' + authStore.token }))
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 const accountWorking = ref(false)
 
 /** 为单个裁判开通登录账号（角色 REFEREE；用户名默认取手机号，密码默认 123456） */

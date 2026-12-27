@@ -422,6 +422,9 @@ public class SchedulePlacementComponent {
         } else if (duration < u.rawDuration) {
             remark.add(String.format("预计%d分钟，实给%d分钟（按可用时段容量适配）", u.rawDuration, duration));
         }
+        if (needPrelim && u.ruleAdvanceCount > 0) {
+            remark.add("ruleAdvanceCount=" + u.ruleAdvanceCount);
+        }
         return EventSchedule.builder()
                 .event(u.event)
                 .day(w.day)

@@ -59,7 +59,7 @@
           <el-button type="primary" :icon="Plus" @click="handleAdd">
             新增班级
           </el-button>
-          <el-upload
+          <el-upload :with-credentials="true"
             :action="importUrl"
             :headers="uploadHeaders"
             :show-file-list="false"
@@ -313,12 +313,8 @@ const formRules = {
 }
 
 // ---------- upload ----------
-const token = localStorage.getItem('token') || ''
 const importUrl = apiBase() + '/classes/import'
-const uploadHeaders = computed(() => ({
-  Authorization: token ? `Bearer ${token}` : ''
-}))
-
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 // ---------- lifecycle ----------
 onMounted(() => {
   fetchData()
@@ -481,10 +477,10 @@ async function handleExport() {
   try {
     // Use axios directly for blob download since the interceptor unwraps JSON
     const axios = (await import('axios')).default
-    const token = localStorage.getItem('token')
     const response = await axios.get(apiBase() + '/classes/export', {
       responseType: 'blob',
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
+      withCredentials: true,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
 
     // Create a download link from the blob

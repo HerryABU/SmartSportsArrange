@@ -6,6 +6,7 @@
       <div class="topbar-right">
         <el-button :icon="isDark ? 'Sunny' : 'Moon'" circle size="small" text style="color:#fff" @click="toggleDark" />
         <span class="user-name">{{ authStore.user?.realName || authStore.user?.username }}</span>
+        <el-button text size="small" style="color:#fff" @click="showLoginSecurity = true">登录安全</el-button>
         <el-button text size="small" style="color:#fff" @click="logout">退出</el-button>
       </div>
     </div>
@@ -21,6 +22,7 @@
         <span class="tab-label">{{ tab.label }}</span>
       </div>
     </div>
+    <LoginSecurityDrawer v-model="showLoginSecurity" />
   </div>
 </template>
 
@@ -31,10 +33,12 @@ import { useAuthStore } from '@/stores/auth'
 import { ElMessageBox } from 'element-plus'
 import { HomeFilled, Calendar, Trophy, List, User } from '@element-plus/icons-vue'
 import AppFooter from '@/components/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
 
 const route = useRoute(); const router = useRouter()
 const authStore = useAuthStore()
 const activeTab = ref('/student/home')
+const showLoginSecurity = ref(false)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 
 const tabs = [

@@ -1,18 +1,18 @@
 /**
- * 携带 Authorization 下载受保护的后端文件（导出 Excel / 下载模板 / 备份包等）。
- * window.open 打开需鉴权接口会 403（浏览器新窗口不带 Bearer），统一走 fetch + blob。
+ * 携带 HttpOnly 认证 Cookie 下载受保护的后端文件（导出 Excel / 下载模板 / 备份包等）。
+ * window.open 打开需鉴权接口可能被拦截，统一走 fetch + blob + credentials: 'include'。
  * @param path 以 / 开头的 API 路径（不含 apiBase）
  * @param fallbackName 服务端未给文件名时的兜底名
  */
 import { apiBase } from '@/utils/base'
 
 export async function downloadApi(path, fallbackName = 'download') {
-  const token = localStorage.getItem('token') || ''
   const res = await fetch(apiBase() + path, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
+    credentials: 'include',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
   })
   if (!res.ok) {
-    throw new Error(`下载失败（HTTP ${res.status}）`)
+    throw new Error(res.status === 401 ? '登录已过期，请重新登录' : `下载失败（HTTP ${res.status}）`)
   }
   const blob = await res.blob()
   let name = fallbackName

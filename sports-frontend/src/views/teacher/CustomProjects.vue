@@ -42,24 +42,27 @@
       </el-table>
     </el-card>
 
-    <!-- 班级打分 -->
-    <el-card class="block" shadow="never" v-if="currentProject">
+    <el-empty v-if="!projects.length && !projLoading" description="暂无项目，点击右上角「新建项目」开始" style="margin-top:24px" />
+
+    <!-- 班级打分抽屉：按需展开，不与项目列表挤在一屏 -->
+    <el-drawer v-model="scoreDrawerVisible" size="min(720px, 92vw)" :close-on-click-modal="false" destroy-on-close>
       <template #header>
-        <span class="block-title">
-          班级打分 ·
-          <span style="color:#409EFF">{{ currentProject.name }}</span>
-          <el-tag size="small" :type="typeTag(currentProject.type)" style="margin-left:6px">{{ typeLabel(currentProject.type) }}</el-tag>
-          <el-tag size="small" :type="currentProject.countInTotal ? 'success' : 'info'" style="margin-left:6px">
-            {{ currentProject.countInTotal ? '计入总分' : '不计入总分' }}
-          </el-tag>
-        </span>
-        <el-button text size="small" :icon="Close" @click="currentProject = null" style="float:right">收起</el-button>
+        <div class="drawer-head">
+          <div>
+            <h3>班级打分 · {{ currentProject?.name }}</h3>
+            <div class="drawer-meta" v-if="currentProject">
+              <el-tag size="small" :type="typeTag(currentProject.type)">{{ typeLabel(currentProject.type) }}</el-tag>
+              <el-tag size="small" :type="currentProject.countInTotal ? 'success' : 'info'" style="margin-left:6px">
+                {{ currentProject.countInTotal ? '计入总分' : '不计入总分' }}
+              </el-tag>
+            </div>
+          </div>
+        </div>
       </template>
-
       <el-alert type="info" show-icon :closable="false" style="margin-bottom:12px"
-        :title="`为「${currentProject.name}」按班级录入得分；合分排行中「含入场式/计入项」口径将纳入此项目得分。`" />
+        :title="`为「${currentProject?.name}」按班级录入得分；合分排行中「含入场式/计入项」口径将纳入此项目得分。`" />
 
-      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <div class="score-actions">
         <el-button type="primary" plain :icon="School" @click="loadScoreClasses">载入全部班级</el-button>
         <input type="file" accept=".xlsx,.xls,.csv" style="display:none" ref="scoreFile" @change="onScoreFile" />
         <el-button :icon="Upload" @click="scoreFile?.click()">导入 Excel（班级|得分 或 年级|班级|得分）</el-button>
@@ -70,7 +73,7 @@
         </el-popconfirm>
       </div>
 
-      <el-table :data="scoreRows" size="small" border max-height="420" v-loading="scoreLoading">
+      <el-table :data="scoreRows" size="small" border max-height="460" v-loading="scoreLoading">
         <el-table-column prop="grade" label="年级" width="120" />
         <el-table-column prop="className" label="班级" min-width="150" />
         <el-table-column label="得分" width="180">
@@ -84,17 +87,16 @@
           </template>
         </el-table-column>
       </el-table>
+      <template #footer>
+        <div class="drawer-footer">
+          <el-button @click="scoreDrawerVisible = false">关闭</el-button>
+          <el-button type="primary" :loading="scoreSaving" :icon="Check" @click="saveScores">保存得分</el-button>
+        </div>
+      </template>
+    </el-drawer>
 
-      <div style="margin-top:14px;text-align:right">
-        <el-button @click="currentProject = null">关闭</el-button>
-        <el-button type="primary" :loading="scoreSaving" :icon="Check" @click="saveScores">保存得分</el-button>
-      </div>
-    </el-card>
-
-    <el-empty v-else description="选择一个项目，点击「班级打分」开始录入" style="margin-top:24px" />
-
-    <!-- 项目新建/编辑对话框 -->
-    <el-dialog v-model="projDialogVisible" :title="editingProject ? '编辑项目' : '新建项目'" width="520px" :close-on-click-modal="false">
+    <!-- 项目新建/编辑抽屉 -->
+    <el-drawer v-model="projDialogVisible" :title="editingProject ? '编辑项目' : '新建项目'" size="min(500px, 92vw)" :close-on-click-modal="false">
       <el-form :model="projForm" label-width="92px" size="small">
         <el-form-item label="项目名称" required>
           <el-input v-model="projForm.name" placeholder="如：入场式 / 广播操比赛 / 趣味接力" maxlength="60" />
@@ -111,24 +113,26 @@
         </el-form-item>
         <el-form-item label="计入总分">
           <el-switch v-model="projForm.countInTotal" active-text="计入合分总分" inactive-text="不计入" />
-          <span style="margin-left:8px;color:#909399;font-size:12px">关闭后该项目得分仅作展示，不影响最终总分</span>
+          <span class="form-tip">关闭后该项目得分仅作展示，不影响最终总分</span>
         </el-form-item>
         <el-form-item label="展示排序">
           <el-input-number v-model="projForm.sortOrder" :min="0" :max="999" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="projDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="projSaving" @click="saveProject">保存</el-button>
+        <div class="drawer-footer">
+          <el-button @click="projDialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="projSaving" @click="saveProject">保存</el-button>
+        </div>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, Refresh, EditPen, Trophy, Delete, Close, School, Upload, Check } from '@element-plus/icons-vue'
+import { Plus, Refresh, EditPen, Trophy, Delete, School, Upload, Check } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
 const TYPE_MAP = {
@@ -143,6 +147,7 @@ const projects = ref([])
 const projLoading = ref(false)
 
 const currentProject = ref(null)
+const scoreDrawerVisible = ref(false)
 const scoreRows = ref([])
 const scoreLoading = ref(false)
 const scoreSaving = ref(false)
@@ -206,7 +211,10 @@ async function deleteProject(row) {
   try {
     await request.delete(`/custom-project/${row.id}`)
     ElMessage.success('已删除')
-    if (currentProject.value && currentProject.value.id === row.id) currentProject.value = null
+    if (currentProject.value && currentProject.value.id === row.id) {
+      currentProject.value = null
+      scoreDrawerVisible.value = false
+    }
     await loadProjects()
   } catch (e) {
     // 拦截器已提示
@@ -231,6 +239,7 @@ async function toggleCountInTotal(row, val) {
 
 async function selectProject(row) {
   currentProject.value = row
+  scoreDrawerVisible.value = true
   await loadScoreClasses()
 }
 
@@ -326,4 +335,9 @@ onMounted(() => { loadProjects() })
 .pg-desc { margin:0; color: var(--text-muted); font-size:13px; max-width:760px; }
 .block { margin-bottom:16px; }
 .block-title { font-weight:600; }
+.drawer-head h3 { margin: 0; font-size: 17px; color: var(--text-primary); }
+.drawer-meta { margin-top: 6px; }
+.score-actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.drawer-footer { display: flex; justify-content: flex-end; gap: 8px; }
+.form-tip { margin-left: 8px; color: var(--text-muted); font-size: 12px; }
 </style>

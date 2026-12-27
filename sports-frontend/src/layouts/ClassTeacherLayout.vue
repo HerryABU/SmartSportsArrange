@@ -47,6 +47,7 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="security"><el-icon><Lock /></el-icon>登录安全</el-dropdown-item>
                 <el-dropdown-item command="pwd"><el-icon><Lock /></el-icon>修改密码</el-dropdown-item>
                 <el-dropdown-item divided command="logout"><el-icon><SwitchButton /></el-icon>退出登录</el-dropdown-item>
               </el-dropdown-menu>
@@ -70,6 +71,7 @@
       </el-form>
       <template #footer><el-button @click="showPwd=false">取消</el-button><el-button type="primary" @click="doPwd" :loading="pwdLoading">确认</el-button></template>
     </el-dialog>
+    <LoginSecurityDrawer v-model="showLoginSecurity" />
   </div>
 </template>
 
@@ -82,10 +84,11 @@ import { Expand } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import NotificationBell from '@/components/NotificationBell.vue'
 import AppFooter from '@/components/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
 
 const route = useRoute(); const router = useRouter(); const authStore = useAuthStore()
 const activeMenu = ref('/class-teacher/dashboard'); const title = computed(()=>route.meta?.title||'')
-const showPwd=ref(false); const pwdLoading=ref(false)
+const showPwd=ref(false); const pwdLoading=ref(false); const showLoginSecurity=ref(false)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const drawerVisible = ref(false)
 const pf=reactive({old:'',new1:'',new2:''})
@@ -99,6 +102,7 @@ function toggleDark() {
 function handleCmd(cmd){
   if(cmd==='logout'){ElMessageBox.confirm('确定退出？','提示',{type:'warning'}).then(()=>{authStore.logout();router.push('/login')}).catch(()=>{})}
   else if(cmd==='pwd'){pf.old='';pf.new1='';pf.new2='';showPwd.value=true}
+  else if(cmd==='security'){showLoginSecurity.value=true}
 }
 async function doPwd(){
   if(!pf.old||!pf.new1) return ElMessage.warning('请填写密码')

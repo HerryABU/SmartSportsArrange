@@ -43,6 +43,7 @@
         </div>
         <div class="header-right">
           <NotificationBell />
+          <el-button size="small" text @click="showLoginSecurity = true">登录安全</el-button>
           <span class="who">{{ authStore.user?.realName || authStore.user?.username || '' }}</span>
         </div>
       </div>
@@ -55,6 +56,7 @@
       </div>
       <AppFooter />
     </div>
+    <LoginSecurityDrawer v-model="showLoginSecurity" />
   </div>
 </template>
 
@@ -65,10 +67,12 @@ import { useAuthStore } from '@/stores/auth'
 import { HomeFilled, Medal, Reading, Expand } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import AppFooter from '@/components/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const showLoginSecurity = ref(false)
 const drawerVisible = ref(false)
 
 const activeMenu = computed(() => route.path)

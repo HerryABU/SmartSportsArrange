@@ -462,6 +462,22 @@ public class ArrangementService {
         return computeQualifiers(eventId, grade, gender, advanceCount, null);
     }
 
+    /** 从预赛赛程行 remark 读取规则编排写入的晋级名额（ruleAdvanceCount=N）。 */
+    private Integer resolveRuleAdvanceCount(Long eventId, String grade) {
+        List<com.sports.entity.event.EventSchedule> rows = eventScheduleRepository.findByEventId(eventId);
+        for (com.sports.entity.event.EventSchedule s : rows) {
+            if (grade != null && !grade.equals(s.getGrade())) continue;
+            String rm = s.getRemark();
+            if (rm == null) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("ruleAdvanceCount=(\\d+)").matcher(rm);
+            if (m.find()) {
+                try { return Integer.parseInt(m.group(1)); }
+                catch (NumberFormatException ignored) { }
+            }
+        }
+        return null;
+    }
+
     public Map<String, Object> computeQualifiers(Long eventId, String grade, String gender, Integer advanceCount,
                                                  String base) {
         Event event = eventRepository.findById(eventId)
@@ -480,8 +496,12 @@ public class ArrangementService {
         QualifyPolicy.BaseMode baseMode = "max".equalsIgnoreCase(String.valueOf(base))
                 ? QualifyPolicy.BaseMode.MAX : QualifyPolicy.BaseMode.ACTUAL;
         int baseCount = QualifyPolicy.resolveBase(baseMode, prelims.size(), event.getMaxParticipants());
+        // 规则编排参数 ruleAdvanceCount 落在预赛赛程行 remark 上（不污染 Event 主数据）；
+        // 优先级：本次接口显式传入 advanceCount > 规则模式参数 > 项目表自身配置。
+        Integer ruleQuota = resolveRuleAdvanceCount(eventId, grade);
         QualifyPolicy.Quota quota = QualifyPolicy.resolveQuota(
-                advanceCount, event.getAdvanceCount(), event.getAdvancePercent(),
+                advanceCount != null ? advanceCount : ruleQuota,
+                event.getAdvanceCount(), event.getAdvancePercent(),
                 prelims.size(), event.getMaxParticipants(), baseMode);
         boolean desc = QualifyPolicy.isDesc(event.getRankOrder());
         // 方向与「成绩缺失排最后」都由策略统一提供：reversed() 会把 nullsLast 一起反转，

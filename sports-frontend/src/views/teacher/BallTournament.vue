@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <span class="title">球类赛程编排</span>
-          <span class="sub">赛制可由 AI 决策（format=auto），结构由规则引擎生成</span>
+          <span class="sub">赛制可由 AI 决策（format=auto），结构由规则引擎生成；可逐场标记胜负并查看积分榜</span>
         </div>
       </template>
 
@@ -52,6 +52,11 @@
           <el-checkbox v-model="form.doubleLeg" style="margin-left: 16px">双回合</el-checkbox>
         </el-form-item>
 
+        <el-form-item label="可用场地">
+          <el-input v-model="form.venuesText" placeholder="场地名，逗号分隔（默认 场地A,场地B）" style="width: 320px" />
+          <span class="hint">二次编排会按这些场地并行分配时间槽</span>
+        </el-form-item>
+
         <el-form-item>
           <el-button type="primary" :loading="loading" @click="run">生成赛程</el-button>
           <el-button :disabled="!result" @click="runResecond">淘汰赛二次编排</el-button>
@@ -63,46 +68,66 @@
     <el-alert v-if="advice && advice.degraded" type="warning" show-icon :closable="false"
               class="mb" :title="'AI 不可用，已回退默认赛制' + (advice.reason ? '：' + advice.reason : '')" />
 
-    <el-card v-if="advice && advice.recommendedFormat" shadow="never" class="mb">
-      <template #header><span class="title">AI 决策</span></template>
-      <el-descriptions :column="3" border size="small">
-        <el-descriptions-item label="推荐赛制">
-          <el-tag type="success">{{ advice.recommendedFormat }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="预计天数">{{ advice.daysEstimate ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="总场次">{{ result?.matchCount ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="赛制打分" :span="3">
-          <el-tag v-for="(v, k) in advice.formatLogits" :key="k" class="tag-item" type="info">
-            {{ k }}: {{ v }}
-          </el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="种子顺序" :span="3">
-          <span class="seed">{{ (advice.seedOrder || []).join(' → ') }}</span>
-        </el-descriptions-item>
-        <el-descriptions-item label="模型关注的约束" :span="3">
-          <el-tag v-for="(v, k) in topTasks(advice.taskWeights)" :key="k" class="tag-item">
-            {{ k }} {{ v }}
-          </el-tag>
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+    <el-collapse v-if="advice && advice.recommendedFormat" v-model="activePanels" class="mb">
+      <el-collapse-item name="ai" title="AI 决策明细（点击展开 / 收起）">
+        <el-descriptions :column="3" border size="small">
+          <el-descriptions-item label="推荐赛制">
+            <el-tag type="success">{{ advice.recommendedFormat }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="预计天数">{{ advice.daysEstimate ?? '-' }}</el-descriptions-item>
+          <el-descriptions-item label="总场次">{{ result?.matchCount ?? '-' }}</el-descriptions-item>
+          <el-descriptions-item label="赛制打分" :span="3">
+            <el-tag v-for="(v, k) in advice.formatLogits" :key="k" class="tag-item" type="info">
+              {{ k }}: {{ v }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="种子顺序" :span="3">
+            <span class="seed">{{ (advice.seedOrder || []).join(' → ') }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="模型关注的约束" :span="3">
+            <el-tag v-for="(v, k) in topTasks(advice.taskWeights)" :key="k" class="tag-item">
+              {{ k }} {{ v }}
+            </el-tag>
+          </el-descriptions-item>
+        </el-descriptions>
+      </el-collapse-item>
+    </el-collapse>
 
-    <el-card v-if="result" shadow="never">
+    <el-card v-if="result" shadow="never" class="mb">
       <template #header>
         <div class="card-header">
           <span class="title">对阵表（{{ result.format }}）</span>
-          <span class="sub">{{ result.matchCount }} 场 / {{ result.rounds || '-' }} 轮</span>
+          <span class="sub">{{ result.matchCount }} 场 / {{ result.rounds || '-' }} 轮 · 已录入 {{ markedCount }} 场结果</span>
         </div>
       </template>
       <el-table :data="pagedMatches" size="small" border stripe height="420">
         <el-table-column prop="round" label="轮次" width="70" />
         <el-table-column prop="group" label="小组" width="80" />
-        <el-table-column prop="home" label="主队" />
-        <el-table-column prop="away" label="客队" />
+        <el-table-column label="主队" min-width="110">
+          <template #default="{ row }">{{ row.home }}<el-tag v-if="winnerOf(row) === 'home'" type="success" size="small" class="win-tag">胜</el-tag></template>
+        </el-table-column>
+        <el-table-column label="客队" min-width="110">
+          <template #default="{ row }">{{ row.away }}<el-tag v-if="winnerOf(row) === 'away'" type="success" size="small" class="win-tag">胜</el-tag></template>
+        </el-table-column>
         <el-table-column prop="leg" label="回合" width="60" />
-        <el-table-column label="操作" width="90">
-          <template #default="s">
-            <el-button link type="primary" @click="markWinner(s.row)">标记胜方</el-button>
+        <el-table-column label="天次" width="70" align="center">
+          <template #default="{ row }">{{ row.day != null ? ('第' + row.day + '天') : '-' }}</template>
+        </el-table-column>
+        <el-table-column label="时间" width="130" align="center">
+          <template #default="{ row }">{{ row.startTime ? (row.startTime + '-' + row.endTime) : '-' }}</template>
+        </el-table-column>
+        <el-table-column label="场地" width="100" align="center">
+          <template #default="{ row }">{{ row.venue || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="结果" width="100" align="center">
+          <template #default="{ row }">
+            <span v-if="winnerOf(row) === 'draw'" class="sub">平局</span>
+            <span v-else class="sub">{{ winnerOf(row) ? '已录入' : '待定' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="110">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openWinnerDialog(row)">{{ winnerOf(row) ? '修改结果' : '标记胜方' }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -110,6 +135,35 @@
                      :page-size="20" :total="result.matches.length" layout="total, prev, pager, next"
                      style="margin-top: 10px; justify-content: flex-end" />
     </el-card>
+
+    <el-collapse v-if="result && standings.length" v-model="activePanels" class="mb">
+      <el-collapse-item name="standings" title="战绩积分榜（胜 3 分 / 平 1 分，点击展开）">
+        <div class="standings-head">
+          <el-button link type="danger" size="small" @click="clearWinners">清空比赛结果</el-button>
+        </div>
+        <el-table :data="standings" size="small" border stripe>
+          <el-table-column type="index" label="#" width="50" align="center" />
+          <el-table-column prop="team" label="队伍" min-width="140" />
+          <el-table-column prop="played" label="已赛" width="80" align="center" />
+          <el-table-column prop="win" label="胜" width="70" align="center" />
+          <el-table-column prop="draw" label="平" width="70" align="center" />
+          <el-table-column prop="loss" label="负" width="70" align="center" />
+          <el-table-column prop="points" label="积分" width="80" align="center" />
+        </el-table>
+      </el-collapse-item>
+    </el-collapse>
+
+    <el-dialog v-model="winnerDialog" :title="'标记赛果 · ' + (winnerTarget?.home || '') + ' vs ' + (winnerTarget?.away || '')" width="360px">
+      <el-radio-group v-model="winnerChoice" class="winner-choices">
+        <el-radio value="home">{{ winnerTarget?.home }} 胜</el-radio>
+        <el-radio value="draw">平局</el-radio>
+        <el-radio value="away">{{ winnerTarget?.away }} 胜</el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button @click="winnerDialog = false">取消</el-button>
+        <el-button type="primary" @click="confirmWinner">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -122,6 +176,12 @@ const loading = ref(false)
 const result = ref(null)
 const advice = ref(null)
 const page = ref(1)
+const winners = ref({})
+const winnerDialog = ref(false)
+const winnerTarget = ref(null)
+const winnerChoice = ref('home')
+const resecondSeq = ref(0)
+const activePanels = ref(['ai', 'standings'])
 
 const form = reactive({
   teams: [
@@ -135,25 +195,63 @@ const form = reactive({
   advancePerGroup: 2,
   doubleLeg: false,
   minutesPerMatch: 40,
-  daysLimit: 0
+  daysLimit: 0,
+  venuesText: ''
 })
+
+const matchKey = (m) => [m.round, m.group || '', m.home, m.away, m.leg || 1].join('|')
+const winnerOf = (m) => winners.value[matchKey(m)] || null
+const markedCount = computed(() => Object.keys(winners.value).length)
 
 const pagedMatches = computed(() => {
   const ms = result.value?.matches || []
   return ms.slice((page.value - 1) * 20, page.value * 20)
 })
 
+const standings = computed(() => {
+  const map = new Map()
+  const ensure = (name) => {
+    if (!name) return null
+    if (!map.has(name)) map.set(name, { team: name, played: 0, win: 0, draw: 0, loss: 0, points: 0, diff: 0 })
+    return map.get(name)
+  }
+  for (const m of (result.value?.matches || [])) {
+    const w = winnerOf(m)
+    if (!w) continue
+    const h = ensure(m.home), a = ensure(m.away)
+    if (!h || !a) continue
+    h.played++; a.played++
+    if (w === 'draw') { h.draw++; a.draw++; h.points++; a.points++ }
+    else if (w === 'home') { h.win++; a.loss++; h.points += 3 }
+    else { a.win++; h.loss++; a.points += 3 }
+  }
+  return [...map.values()].sort((x, y) => y.points - x.points || y.win - x.win || x.team.localeCompare(y.team))
+})
+
 function addTeam() {
   form.teams.push({ name: '', strength: 0.5, unit: '', venuePref: 'A' })
 }
-
 function removeTeam(i) {
   form.teams.splice(i, 1)
 }
-
 function topTasks(taskWeights) {
   if (!taskWeights) return []
   return Object.entries(taskWeights).sort((a, b) => b[1] - a[1]).slice(0, 5)
+}
+function openWinnerDialog(row) {
+  winnerTarget.value = row
+  winnerChoice.value = winnerOf(row) || 'home'
+  winnerDialog.value = true
+}
+function confirmWinner() {
+  if (!winnerTarget.value) return
+  winners.value = { ...winners.value, [matchKey(winnerTarget.value)]: winnerChoice.value }
+  winnerDialog.value = false
+  ElMessage.success('赛果已记录，积分榜已更新')
+}
+function clearWinners() {
+  winners.value = {}
+  ElMessage.success('已清空赛果')
 }
 
 async function run() {
@@ -181,6 +279,8 @@ async function run() {
     const data = res.data || res
     result.value = data
     advice.value = data.aiAdvice || null
+    winners.value = {}
+    resecondSeq.value = 0
     page.value = 1
     ElMessage.success(`已生成 ${data.matchCount} 场（${data.format}）`)
   } catch (e) {
@@ -191,31 +291,43 @@ async function run() {
 }
 
 async function runResecond() {
+  if (!result.value?.matches?.length) return
   try {
     const res = await request.post('/ball/resecond', {
-      format: form.format === 'auto' ? 'knockout' : form.format,
+      format: form.format === 'auto' ? (result.value.format || 'knockout') : form.format,
       groups: form.groups,
       advancePerGroup: form.advancePerGroup,
       doubleLeg: form.doubleLeg,
-      daysLimit: form.daysLimit
+      daysLimit: form.daysLimit,
+      minutesPerMatch: form.minutesPerMatch,
+      venues: form.venuesText.split(/[,，]/).map(s => s.trim()).filter(Boolean),
+      matches: result.value.matches,
+      resecondSeq: ++resecondSeq.value
     })
     const data = res.data || res
-    ElMessage.info(`二次编排：${data.note || '已生成'}`)
+    if (Array.isArray(data.matches)) {
+      result.value = { ...result.value, ...data }
+      ElMessage.success(data.note || '已重新分配时间槽与场地')
+    } else {
+      ElMessage.warning('二次编排未返回对阵表')
+    }
   } catch (e) {
-    ElMessage.error('二次编排失败：' + (e?.message || e))
+    ElMessage.error('二次编排失败：' + (e?.response?.data?.message || e?.message || e))
   }
-}
-
-function markWinner(row) {
-  ElMessage.info(`已标记：${row.home} vs ${row.away}`)
 }
 
 function exportCsv() {
   const ms = result.value?.matches || []
   if (!ms.length) return
-  const head = '轮次,小组,主队,客队,回合'
-  const body = ms.map(m => [m.round, m.group || '', m.home, m.away, m.leg || 1].join(','))
-  const blob = new Blob(['﻿' + [head, ...body].join('\n')], { type: 'text/csv;charset=utf-8' })
+  const head = '轮次,小组,主队,客队,回合,天次,时段,时间,场地,赛果'
+  const body = ms.map(m => {
+    const w = winnerOf(m)
+    const outcome = w === 'home' ? m.home : w === 'away' ? m.away : w === 'draw' ? '平局' : '待定'
+    return [m.round, m.group || '', m.home, m.away, m.leg || 1,
+      m.day != null ? ('第' + m.day + '天') : '', m.timeSlot || '',
+      m.startTime && m.endTime ? (m.startTime + '-' + m.endTime) : '', m.venue || '', outcome].join(',')
+  })
+  const blob = new Blob(['\uFEFF' + [head, ...body].join('\n')], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `球类赛程_${result.value.format}.csv`
@@ -227,12 +339,17 @@ function exportCsv() {
 <style scoped>
 .ball-page { padding: 12px; }
 .mb { margin-bottom: 12px; }
-.card-header { display: flex; align-items: baseline; gap: 12px; }
-.title { font-weight: 600; }
+.card-header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.title { font-weight: 600; color: var(--text-primary); }
 .sub { color: var(--text-muted); font-size: 12px; }
 .teams { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-.team-row { display: flex; gap: 8px; align-items: center; }
+.team-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .hint { color: var(--text-muted); font-size: 12px; margin-left: 8px; }
 .tag-item { margin-right: 6px; }
 .seed { font-family: monospace; font-size: 12px; word-break: break-all; }
+.win-tag { margin-left: 6px; }
+.winner-choices { display: flex; flex-direction: column; gap: 12px; }
+.standings-head { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+:deep(.el-collapse-item__header) { font-weight: 600; color: var(--text-primary); }
+:deep(.el-collapse) { border: 1px solid var(--border-light); border-radius: 10px; padding: 0 12px; background: var(--bg-elevated); }
 </style>

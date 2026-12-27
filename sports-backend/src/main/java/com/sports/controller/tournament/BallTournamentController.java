@@ -69,20 +69,26 @@ public class BallTournamentController {
                 !Boolean.FALSE.equals(req.ai())));
     }
 
-    /** 二次编排请求。 */
+    /** 二次编排请求：带回当前对阵表，保持对阵关系不变并重排时间槽 / 场地。 */
     public record ResecondReq(String format, Integer groups, Integer advancePerGroup,
-                               Boolean doubleLeg, Integer daysLimit) {
+                               Boolean doubleLeg, Integer daysLimit,
+                               List<Map<String, Object>> matches, Integer minutesPerMatch,
+                               List<String> venues, Integer resecondSeq) {
     }
 
     @PostMapping("/resecond")
-    @Operation(summary = "淘汰赛等赛制之后的二次编排（保持对阵关系，重排时间槽与场地）")
+    @Operation(summary = "保持对阵关系不变，重新分配天次 / 时段 / 起止时间 / 场地")
     public ApiResponse<Map<String, Object>> resecond(@RequestBody ResecondReq req) {
         return ApiResponse.success(service.resecond(
+                req.matches(),
                 req.format(),
                 req.groups() == null ? 2 : req.groups(),
                 req.advancePerGroup() == null ? 2 : req.advancePerGroup(),
                 Boolean.TRUE.equals(req.doubleLeg()),
-                req.daysLimit() == null ? 0 : req.daysLimit()));
+                req.minutesPerMatch() == null ? 40 : req.minutesPerMatch(),
+                req.daysLimit() == null ? 0 : req.daysLimit(),
+                req.venues(),
+                req.resecondSeq() == null ? 0 : req.resecondSeq()));
     }
 
     /** 赛制枚举（供前端下拉）。 */

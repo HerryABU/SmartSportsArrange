@@ -54,7 +54,13 @@ public enum ArrangeStyle {
      * <p>确定性（无随机），相同报名必得相同分组；硬约束「同组不同班」与道次上限不变，
      * 因此结果<b>一定合法</b>，局部搜索只是让它更整齐。分道复用既有的匈牙利精确分道。</p>
      */
-    PLAN("plan", "规划层", "贪心打底 + 显式代价的局部搜索（搬迁/交换压紧空道次与人数不均衡）；确定性，同组不同班不变");
+    PLAN("plan", "规划层", "贪心打底 + 显式代价的局部搜索（搬迁/交换压紧空道次与人数不均衡）；确定性，同组不同班不变"),
+
+    /** 规则编排·报名序固定分道：按报名顺序依次占 1,2,3… 道（REGISTRATION 策略） */
+    RULE_REGISTRATION("rule_registration", "规则·报名序分道", "按报名顺序依次占 1,2,3… 道，确定性固定分道（规则编排 REGISTRATION）"),
+
+    /** 规则编排·成绩种子固定分道：种子第一名进中间道，向两翼扩散（PERFORMANCE 策略） */
+    RULE_PERFORMANCE("rule_performance", "规则·成绩种子分道", "按种子名次 4,5,3,6,2,7,1,8 由中间向两翼落道（规则编排 PERFORMANCE）");
 
     public final String id;
     public final String label;
@@ -68,12 +74,13 @@ public enum ArrangeStyle {
 
     /** 是否属于「蛇形」家族（同一套入组/分道实现，仅排序口径不同）。 */
     public boolean isSnake() {
-        return this == SNAKE || this == SNAKE_SEEDED || this == AI;
+        return this == SNAKE || this == SNAKE_SEEDED || this == AI
+                || this == RULE_REGISTRATION || this == RULE_PERFORMANCE;
     }
 
-    /** 是否需要「种子名次」表（种子蛇形与 AI 派遣都靠它驱动排序）。 */
+    /** 是否需要「种子名次」表（种子蛇形、AI 派遣与规则·成绩种子分道都靠它驱动排序）。 */
     public boolean needsSeedRank() {
-        return this == SNAKE_SEEDED || this == AI;
+        return this == SNAKE_SEEDED || this == AI || this == RULE_PERFORMANCE;
     }
 
     /**

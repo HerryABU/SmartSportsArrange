@@ -178,6 +178,7 @@ public class ResultService {
                 for (int k = i; k <= j; k++) {
                     Result result = gradeResults.get(k);
                     result.setTotalRank(rank);
+                    result.setIsRecord(false); // 重算时先清标记，避免规则变更后残留旧破纪录标记
 
                     double score = scoringTable.getOrDefault(rank, 0.0);
                     result.setScore(score);

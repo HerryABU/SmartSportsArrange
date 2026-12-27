@@ -129,10 +129,10 @@ onMounted(load)
 
 .stat-row { display: flex; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
 .stat-card {
-  flex: 1 1 160px; background: linear-gradient(135deg, #f0f7ff 0%, #e8f2fc 100%);
-  border: 1px solid #d0e4f7; border-radius: 12px; padding: 14px 18px;
+  flex: 1 1 160px; background: var(--tint-primary);
+  border: 1px solid var(--border-light); border-radius: 12px; padding: 14px 18px;
 }
-.stat-num { font-size: 26px; font-weight: 700; color: #1d6fc4; }
+.stat-num { font-size: 26px; font-weight: 700; color: var(--accent-blue-text); }
 .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
 .card { margin-bottom: 16px; }

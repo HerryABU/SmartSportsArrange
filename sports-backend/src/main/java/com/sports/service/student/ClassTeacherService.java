@@ -8,6 +8,7 @@ import com.sports.entity.arrange.Arrangement;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.clazz.ClassInfo;
 import com.sports.entity.event.Event;
+import com.sports.entity.event.EventSchedule;
 import com.sports.entity.registration.Registration;
 import com.sports.entity.result.Result;
 import com.sports.entity.user.User;
@@ -15,6 +16,7 @@ import com.sports.repository.arrange.ArrangementRepository;
 import com.sports.repository.athlete.AthleteRepository;
 import com.sports.repository.clazz.ClassInfoRepository;
 import com.sports.repository.event.EventRepository;
+import com.sports.repository.event.EventScheduleRepository;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.result.ResultRepository;
 import com.sports.repository.system.SystemConfigRepository;
@@ -38,6 +40,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import com.sports.controller.student.ClassTeacherController;
 import com.sports.service.athlete.NumberRuleService;
+import com.sports.service.meet.MeetScopeService;
 
 /**
  * 班主任端业务逻辑（M1 修复：从 ClassTeacherController 抽取，避免 Controller 越层 + @Transactional 标在 Controller 上）。
@@ -60,12 +63,37 @@ public class ClassTeacherService {
     private final SystemConfigRepository systemConfigRepository;
     private final PasswordEncoder passwordEncoder;
     private final NumberRuleService numberRuleService;
+    private final EventScheduleRepository eventScheduleRepository;
+    private final MeetScopeService meetScopeService;
 
-    // ===== 获取当前班主任绑定的班级列表 =====
+    /** 当前届 id（3.0 届隔离口径） */
+    private Long currentMeetId() {
+        return meetScopeService.currentMeetId();
+    }
+
+    /** 只保留当前届的记录；历史无届数据（meet 为 null）在未指定届时保留。 */
+    private <T> List<T> filterByMeet(List<T> list, java.util.function.Function<T, com.sports.entity.meet.SportsMeet> meetGetter) {
+        Long meetId = currentMeetId();
+        if (meetId == null) return list;
+        return list.stream()
+                .filter(x -> {
+                    com.sports.entity.meet.SportsMeet m = meetGetter.apply(x);
+                    return m != null && meetId.equals(m.getId());
+                })
+                .toList();
+    }
+
+    // ===== 获取当前班主任绑定的班级列表（按届隔离） =====
     private List<ClassInfo> getMyClasses() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof JwtUserDetails userDetails) {
-            return classInfoRepository.findByTeacherUserId(userDetails.getUserId());
+            List<ClassInfo> all = classInfoRepository.findByTeacherUserId(userDetails.getUserId());
+            Long meetId = currentMeetId();
+            if (meetId == null) return all;
+            List<ClassInfo> scoped = all.stream()
+                    .filter(c -> meetId.equals(c.getMeetId()))
+                    .toList();
+            return scoped.isEmpty() ? all : scoped;
         }
         return List.of();
     }
@@ -256,10 +284,10 @@ public class ClassTeacherService {
         long athleteCount = athletes.size();
         List<Long> athleteIds = athletes.stream().map(Athlete::getId).toList();
         List<Registration> classRegs = athleteIds.isEmpty() ? List.of()
-                : registrationRepository.findByAthleteIdIn(athleteIds);
+                : filterByMeet(registrationRepository.findByAthleteIdIn(athleteIds), Registration::getMeet);
         long approvedCount = classRegs.stream().filter(r -> "approved".equals(r.getStatus())).count();
         long awardCount = athleteIds.isEmpty() ? 0
-                : resultRepository.findByAthleteIdIn(athleteIds).stream()
+                : filterByMeet(resultRepository.findByAthleteIdIn(athleteIds), Result::getMeet).stream()
                 .filter(r -> r.getTotalRank() != null && r.getTotalRank() <= 3).count();
 
         Map<String, Object> stats = new LinkedHashMap<>();
@@ -297,41 +325,91 @@ public class ClassTeacherService {
         Map<Long, String> athleteNames = athletes.stream()
                 .collect(Collectors.toMap(Athlete::getId, Athlete::getName, (a, b) -> a));
 
-        List<Registration> allRegs = registrationRepository.findActiveByAthleteIdIn(athleteIds);
-        List<Registration> approvedRegs = allRegs.stream()
-                .filter(r -> "approved".equals(r.getStatus()))
+        List<Registration> approvedRegs = filterByMeet(
+                registrationRepository.findActiveByAthleteIdIn(athleteIds), Registration::getMeet).stream()
+                .filter(r -> "approved".equals(r.getStatus()) && r.getEvent() != null)
                 .toList();
-
-        List<Long> eventIds = approvedRegs.stream().map(r -> r.getEvent().getId()).distinct().toList();
-        Map<Long, String> eventNames = approvedRegs.stream()
-                .collect(Collectors.toMap(r -> r.getEvent().getId(), r -> r.getEvent().getName(), (a, b) -> a));
 
         Map<Long, List<Registration>> regsByAthlete = approvedRegs.stream()
                 .collect(Collectors.groupingBy(r -> r.getAthlete().getId()));
 
-        // 修复（基础层）：原实现把 arrangementRepository.findByClassId(classId) 放在运动员循环内，
-        // 导致 N 个运动员触发 N 次全表查询；移到循环外只查一次。
-        List<Arrangement> allArrs = arrangementRepository.findByClassId(classId);
+        Long meetId = currentMeetId();
+        List<Arrangement> allArrs = arrangementRepository.findByClassId(classId).stream()
+                .filter(a -> meetId == null || (a.getMeetId() != null && meetId.equals(a.getMeetId())))
+                .toList();
+        List<EventSchedule> schedules = meetId == null
+                ? eventScheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc()
+                : eventScheduleRepository.findByMeetIdOrderByDayAscSortOrderAscStartTimeAsc(meetId);
+        Map<Long, List<EventSchedule>> schedByEvent = schedules.stream()
+                .filter(s -> s.getEvent() != null)
+                .collect(Collectors.groupingBy(s -> s.getEvent().getId()));
+
         for (Athlete a : athletes) {
             List<Registration> aRegs = regsByAthlete.getOrDefault(a.getId(), List.of());
             for (Registration r : aRegs) {
                 for (Arrangement arr : allArrs) {
-                    if (arr.getEvent().getId().equals(r.getEvent().getId()) && arr.getAthlete().getId().equals(a.getId())) {
+                    if (arr.getEvent() != null
+                            && arr.getEvent().getId().equals(r.getEvent().getId())
+                            && arr.getAthlete() != null && arr.getAthlete().getId().equals(a.getId())) {
+                        Event ev = arr.getEvent();
+                        EventSchedule es = pickSchedule(schedByEvent.getOrDefault(ev.getId(), List.of()), arr);
                         Map<String, Object> m = new LinkedHashMap<>();
-                        m.put("eventName", eventNames.getOrDefault(r.getEvent().getId(), r.getEvent().getName()));
+                        m.put("eventName", ev.getName());
                         m.put("athleteName", athleteNames.get(a.getId()));
                         m.put("heat", arr.getHeat());
                         m.put("laneNumber", arr.getLane());
                         m.put("position", arr.getPosition());
-                        com.sports.entity.event.Event ev = arr.getEvent();
-                        m.put("eventType", ev != null && ev.getCategory() != null ? ev.getCategory() : "");
-                        m.put("gender", ev != null && ev.getGenderLimit() != null ? ev.getGenderLimit() : "");
+                        m.put("eventType", ev.getCategory() != null ? ev.getCategory() : "");
+                        m.put("gender", ev.getGenderLimit() != null ? ev.getGenderLimit() : "");
+                        m.put("round", arr.getRound() == null ? "final" : arr.getRound());
+                        m.put("day", es != null ? es.getDay() : null);
+                        m.put("date", es != null ? es.getScheduleDate() : null);
+                        m.put("timeSlot", es != null ? es.getTimeSlot() : null);
+                        m.put("startTime", es != null ? es.getStartTime() : null);
+                        m.put("endTime", es != null ? es.getEndTime() : null);
+                        m.put("time", formatTime(es));
+                        m.put("location", es != null ? es.getVenue() : null);
                         list.add(m);
                     }
                 }
             }
         }
         return list;
+    }
+
+    private static EventSchedule pickSchedule(List<EventSchedule> list, Arrangement arr) {
+        if (list == null || list.isEmpty()) return null;
+        String round = arr.getRound() == null ? "final" : arr.getRound();
+        String grade = arr.getGrade();
+        for (EventSchedule s : list) {
+            String sr = s.getRound() == null ? "final" : s.getRound();
+            if (round.equals(sr) && Objects.equals(grade, s.getGrade())) return s;
+        }
+        for (EventSchedule s : list) {
+            String sr = s.getRound() == null ? "final" : s.getRound();
+            if (round.equals(sr)) return s;
+        }
+        return list.get(0);
+    }
+
+    private static String formatTime(EventSchedule s) {
+        if (s == null) return null;
+        StringBuilder sb = new StringBuilder();
+        if (s.getDay() != null) sb.append("第 ").append(s.getDay()).append(" 天");
+        if (s.getScheduleDate() != null && !s.getScheduleDate().isBlank()) {
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(s.getScheduleDate());
+        }
+        if (s.getTimeSlot() != null && !s.getTimeSlot().isBlank()) {
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(s.getTimeSlot());
+        }
+        if (s.getStartTime() != null && !s.getStartTime().isBlank()) {
+            if (!sb.isEmpty()) sb.append(' ');
+            sb.append(s.getStartTime());
+            if (s.getEndTime() != null && !s.getEndTime().isBlank()) sb.append('-').append(s.getEndTime());
+        }
+        return sb.isEmpty() ? null : sb.toString();
     }
 
     // ===== 为运动员报名项目 =====
@@ -355,9 +433,14 @@ public class ClassTeacherService {
             throw new RuntimeException("性别不符合项目要求");
         }
 
+        // 本届报名口径：跨届旧报名不占用本届名额、也不构成重复报名
+        Long meetId = currentMeetId();
+        List<Registration> currentRegs = filterByMeet(
+                registrationRepository.findByAthleteId(athleteId), Registration::getMeet);
+
         // 每人最多N项（体育老师可配置，默认3）
         int maxPerAthlete = getConfigInt("maxEventsPerAthlete", 3);
-        long athleteRegCount = registrationRepository.findByAthleteId(athleteId).stream()
+        long athleteRegCount = currentRegs.stream()
                 .filter(r -> !"withdrawn".equals(r.getStatus())).count();
         if (athleteRegCount >= maxPerAthlete)
             throw new RuntimeException("该运动员已报满" + maxPerAthlete + "项");
@@ -366,8 +449,12 @@ public class ClassTeacherService {
         int globalCap = getConfigInt("maxAthletesPerEvent", 3);
         int classCap = (event.getMaxPerClass() != null && event.getMaxPerClass() > 0)
                 ? event.getMaxPerClass() : globalCap;
-        long classEventCount = registrationRepository.countByClassAndEvent(
-                athlete.getClassInfo().getId(), eventId);
+        long classEventCount = registrationRepository.findByMeetId(meetId == null ? -1L : meetId).stream()
+                .filter(r -> r.getAthlete() != null && r.getAthlete().getClassInfo() != null
+                        && athlete.getClassInfo().getId().equals(r.getAthlete().getClassInfo().getId())
+                        && r.getEvent() != null && eventId.equals(r.getEvent().getId())
+                        && !"withdrawn".equals(r.getStatus()))
+                .count();
         if (classEventCount >= classCap)
             throw new RuntimeException("该班级本项目报名已达上限(" + classCap + "人)");
 
@@ -375,11 +462,15 @@ public class ClassTeacherService {
         String teamTag = body.get("teamTag") != null ? String.valueOf(body.get("teamTag")).trim() : "";
         if (teamTag.isEmpty()) teamTag = null;
         boolean isTeamEvent = Boolean.TRUE.equals(event.getTeam());
-        if (isTeamEvent) {
-            if (registrationRepository.existsByAthleteIdAndEventIdAndTeamTag(athleteId, eventId, teamTag))
-                throw new RuntimeException("该运动员已报名此项目的该队伍(" + (teamTag == null ? "默认" : teamTag) + ")");
-        } else if (registrationRepository.existsByAthleteIdAndEventId(athleteId, eventId)) {
-            throw new RuntimeException("该运动员已报名此项目");
+        final String normalizedTeamTag = teamTag;
+        boolean exists = currentRegs.stream().anyMatch(r -> r.getEvent() != null
+                && eventId.equals(r.getEvent().getId())
+                && !"withdrawn".equals(r.getStatus())
+                && (!isTeamEvent || Objects.equals(normalizedTeamTag, r.getTeamTag())));
+        if (exists) {
+            throw new RuntimeException(isTeamEvent
+                    ? "该运动员已报名此项目的该队伍(" + (teamTag == null ? "默认" : teamTag) + ")"
+                    : "该运动员已报名此项目");
         }
 
         Registration reg = Registration.builder()
@@ -417,7 +508,8 @@ public class ClassTeacherService {
         List<Long> athleteIds = athletes.stream().map(Athlete::getId).toList();
         Map<Long, Athlete> athleteMap = athletes.stream()
                 .collect(Collectors.toMap(Athlete::getId, a -> a, (a, b) -> a));
-        List<Registration> allRegs = registrationRepository.findByAthleteIdIn(athleteIds);
+        List<Registration> allRegs = filterByMeet(
+                registrationRepository.findByAthleteIdIn(athleteIds), Registration::getMeet);
 
         List<Map<String, Object>> allRegMaps = allRegs.stream().map(r -> {
             Athlete a = athleteMap.get(r.getAthlete().getId());
@@ -453,7 +545,7 @@ public class ClassTeacherService {
 
         List<Long> athleteIds = athletes.stream().map(Athlete::getId).toList();
         List<Registration> allRegs = athleteIds.isEmpty() ? List.of()
-                : registrationRepository.findByAthleteIdIn(athleteIds);
+                : filterByMeet(registrationRepository.findByAthleteIdIn(athleteIds), Registration::getMeet);
         Map<Long, List<Registration>> regsByAthlete = allRegs.stream()
                 .collect(Collectors.groupingBy(r -> r.getAthlete().getId()));
 
@@ -464,7 +556,7 @@ public class ClassTeacherService {
                         a.getStudentId() != null ? a.getStudentId() : "",
                         a.getName(),
                         "M".equals(a.getGender()) ? "男" : "F".equals(a.getGender()) ? "女" : "",
-                        "未报名", "", ""
+                        "未报名", "", "", ""
                 ));
             } else {
                 for (Registration r : regs) {
@@ -509,7 +601,7 @@ public class ClassTeacherService {
         List<Long> athleteIds = athletes.stream().map(Athlete::getId).toList();
         Map<Long, Athlete> athleteMap = athletes.stream()
                 .collect(Collectors.toMap(Athlete::getId, a -> a, (a, b) -> a));
-        List<Result> allResults = resultRepository.findByAthleteIdIn(athleteIds);
+        List<Result> allResults = filterByMeet(resultRepository.findByAthleteIdIn(athleteIds), Result::getMeet);
 
         List<Map<String, Object>> list = new ArrayList<>();
         double totalPoints = 0;

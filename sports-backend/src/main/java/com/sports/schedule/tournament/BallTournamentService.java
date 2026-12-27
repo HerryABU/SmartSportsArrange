@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -212,15 +213,104 @@ public class BallTournamentService {
      */
     public Map<String, Object> resecond(String format, int groups, int advancePerGroup,
                                         boolean doubleLeg, int daysLimit) {
-        // 二次编排的语义：结构不变，只重排槽位。这里返回结构 + 「可重排」标记，
-        // 真正的槽位分配由超级编排模型的 slot_logits 给出（见 arrangeReschedule）。
+        return resecond(List.of(), format, groups, advancePerGroup, doubleLeg, 40, daysLimit, List.of(), 0);
+    }
+
+    /**
+     * 二次编排的真实实现：保持传进来的对阵关系不变，重新分配天次 / 时段 / 起止时间 / 场地。
+     *
+     * <p>时间窗按上午 08:00-12:00、下午 14:00-17:30、晚上 19:00-21:00 切分；
+     * 多场地并行、先填满当天再进入下一天（{@code daysLimit=-1} 即压缩工期）。
+     * {@code daysLimit>=1} 为硬约束，排不下时如实报错，不悄悄超期。
+     * {@code seed} 用来轮换场地与时段起始顺序，保证重复点击「二次编排」确实给出不同排法。</p>
+     */
+    public Map<String, Object> resecond(List<Map<String, Object>> sourceMatches, String format,
+                                        int groups, int advancePerGroup, boolean doubleLeg,
+                                        int minutesPerMatch, int daysLimit,
+                                        List<String> venues, int seed) {
+        int dur = Math.max(10, minutesPerMatch <= 0 ? 40 : minutesPerMatch);
+        List<String> vs = venues == null ? List.of() : venues.stream()
+                .filter(v -> v != null && !v.isBlank()).map(String::trim).distinct().toList();
+        if (vs.isEmpty()) vs = List.of("场地A", "场地B");
+
+        List<Map<String, Object>> ms = new ArrayList<>();
+        if (sourceMatches != null) {
+            for (Map<String, Object> src : sourceMatches) {
+                if (src == null) continue;
+                ms.add(new LinkedHashMap<>(src));
+            }
+        }
+        ms.sort(Comparator
+                .comparingInt((Map<String, Object> m) -> m.get("round") instanceof Number n ? n.intValue() : 0)
+                .thenComparing(m -> String.valueOf(m.getOrDefault("group", "")))
+                .thenComparing(m -> String.valueOf(m.getOrDefault("home", "")))
+                .thenComparing(m -> String.valueOf(m.getOrDefault("away", ""))));
+
+        // [名称, 开始分钟, 结束分钟]
+        List<int[]> windows = new ArrayList<>();
+        windows.add(new int[]{0, 8 * 60, 12 * 60});
+        windows.add(new int[]{1, 14 * 60, 17 * 60 + 30});
+        windows.add(new int[]{2, 19 * 60, 21 * 60});
+        windows.removeIf(w -> w[2] - w[1] < dur);
+        if (windows.isEmpty()) {
+            throw new IllegalArgumentException("单场用时 " + dur + " 分钟超过单个时间窗长度，无法编排");
+        }
+        String[] slotNames = {"上午", "下午", "晚上"};
+
+        int s = Math.abs(seed) % Math.max(1, vs.size() * windows.size());
+        // 轮换场地与窗口起点，让二次重排产生可见差异
+        List<String> rotatedVenues = new ArrayList<>();
+        for (int i = 0; i < vs.size(); i++) rotatedVenues.add(vs.get((i + s) % vs.size()));
+        List<int[]> rotatedWindows = new ArrayList<>();
+        for (int i = 0; i < windows.size(); i++) rotatedWindows.add(windows.get((i + s / vs.size()) % windows.size()));
+        // 每个「时间窗 × 场地」独立游标：同一时段多场地真正并行，先填满当天再进下一天
+        int[][] cursor = new int[rotatedWindows.size()][rotatedVenues.size()];
+        int maxDays = daysLimit >= 1 ? daysLimit : 365;
+        int day = 1;
+        int usedDays = 0;
+        for (Map<String, Object> m : ms) {
+            boolean placed = false;
+            while (day <= maxDays && !placed) {
+                for (int wi = 0; wi < rotatedWindows.size() && !placed; wi++) {
+                    int[] w = rotatedWindows.get(wi);
+                    int cap = w[2] - w[1];
+                    for (int vi = 0; vi < rotatedVenues.size() && !placed; vi++) {
+                        if (cursor[wi][vi] + dur > cap) continue;
+                        int start = w[1] + cursor[wi][vi];
+                        m.put("day", day);
+                        m.put("timeSlot", slotNames[w[0]]);
+                        m.put("startTime", hhmm(start));
+                        m.put("endTime", hhmm(start + dur));
+                        m.put("venue", rotatedVenues.get(vi));
+                        cursor[wi][vi] += dur;
+                        placed = true;
+                    }
+                }
+                if (!placed) day++;
+            }
+            if (!placed) {
+                throw new IllegalStateException("在 " + maxDays + " 天内无法排完 " + ms.size()
+                        + " 场（单场 " + dur + " 分钟、场地 " + vs.size() + " 个），请放宽天数或增加场地");
+            }
+            usedDays = day;
+        }
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", "resecond");
-        out.put("note", "保持对阵关系不变，仅重排时间槽与场地");
-        out.put("format", format == null ? FMT_NAMES[FMT_KNOCKOUT] : format);
+        out.put("format", format == null || format.isBlank() ? "保持原赛制" : format);
+        out.put("matches", ms);
+        out.put("matchCount", ms.size());
+        out.put("daysUsed", usedDays);
         out.put("daysLimit", daysLimit);
+        out.put("minutesPerMatch", dur);
+        out.put("venues", rotatedVenues);
         out.put("reschedulable", true);
+        out.put("note", "保持对阵关系不变，已重排 " + ms.size() + " 场，共占用 " + usedDays + " 天");
         return out;
+    }
+
+    private static String hhmm(int minutes) {
+        return String.format("%02d:%02d", minutes / 60, minutes % 60);
     }
 
     // ------------------------------------------------------------------

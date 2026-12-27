@@ -31,6 +31,8 @@ public class Unit {
     public int rounds;
     /** 径赛自动道次编排成功的性别组数 */
     public int arranged;
+    /** 规则编排模式下的晋级名额覆盖（0 = 沿用项目表自身配置；>0 时写入预赛赛程行供 computeQualifiers 读取） */
+    public int ruleAdvanceCount;
 
     /**
      * 本单元的参赛运动员（已审核报名）。

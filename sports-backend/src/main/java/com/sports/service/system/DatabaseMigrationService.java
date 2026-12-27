@@ -15,7 +15,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import com.sports.common.web.BusinessException;
 
 /**
  * 数据库热迁移服务 — 支持 SQLite / MySQL 等主流数据库之间的相互迁移。
@@ -30,6 +32,8 @@ public class DatabaseMigrationService {
     private final DataSource dataSource;
     private final ObjectMapper objectMapper;
     private final Map<String, MigrationTask> tasks = new ConcurrentHashMap<>();
+    /** 同时只允许一个迁移任务：防止并发迁移写坏同一目标库 */
+    private final AtomicBoolean running = new AtomicBoolean(false);
 
     private static final String CONFIG_FILE = "./data/db-config.json";
 
@@ -98,16 +102,37 @@ public class DatabaseMigrationService {
 
     // ==================== 迁移任务 ====================
 
-    /** 启动迁移（异步），返回 taskId */
+    /** 启动迁移（异步），返回 taskId；并发重复调用直接拒绝，避免双写目标库 */
     public Map<String, Object> startMigration(Map<String, Object> target) {
-        String taskId = UUID.randomUUID().toString().substring(0, 8);
-        MigrationTask task = new MigrationTask(taskId);
-        tasks.put(taskId, task);
-        executeMigrationAsync(taskId, target);
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("taskId", taskId);
-        r.put("status", "running");
-        return r;
+        if (!running.compareAndSet(false, true)) {
+            throw BusinessException.conflict("已有数据库迁移任务正在执行，请等待完成后再试");
+        }
+        try {
+            pruneFinishedTasks();
+            String taskId = UUID.randomUUID().toString().substring(0, 8);
+            MigrationTask task = new MigrationTask(taskId);
+            tasks.put(taskId, task);
+            executeMigrationAsync(taskId, target);
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("taskId", taskId);
+            r.put("status", "running");
+            return r;
+        } catch (RuntimeException e) {
+            running.set(false);
+            throw e;
+        }
+    }
+
+    /** 只保留最近一批任务记录，避免长时间运行后内存无界增长 */
+    private void pruneFinishedTasks() {
+        if (tasks.size() < 50) return;
+        List<String> old = tasks.values().stream()
+                .filter(t -> !"running".equals(t.status))
+                .sorted(Comparator.comparingLong(t -> t.startAt))
+                .limit(tasks.size() - 40)
+                .map(t -> t.id)
+                .toList();
+        old.forEach(tasks::remove);
     }
 
     /** 查询迁移进度 */
@@ -142,6 +167,17 @@ public class DatabaseMigrationService {
             // 3. 连接目标库
             task.step("连接目标数据库", 15);
             try (Connection dst = openTarget(target)) {
+                // 3.5 幂等前置校验：目标库若已存在同名表，拒绝迁移（避免 CREATE TABLE 中途失败或数据重复）
+                Set<String> existing = new HashSet<>();
+                try (ResultSet rs = dst.getMetaData().getTables(null, null, "%", new String[]{"TABLE"})) {
+                    while (rs.next()) existing.add(rs.getString("TABLE_NAME").toLowerCase(Locale.ROOT));
+                }
+                for (TableDef t : tables) {
+                    if (existing.contains(t.name.toLowerCase(Locale.ROOT))) {
+                        throw BusinessException.conflict("目标库已存在表 " + t.name + "，请先清空目标库再迁移");
+                    }
+                }
+
                 // 4. 建表（类型映射）
                 task.step("创建表结构", 20);
                 for (TableDef t : tables) {
@@ -154,7 +190,7 @@ public class DatabaseMigrationService {
                 }
 
                 // 4.5 统计待迁移总行数（供行级进度；纯只读 COUNT，不动数据）
-                task.step("统计待迁移行数", 18);
+                task.step("统计待迁移行数", 20);
                 long rowsTotal = 0;
                 try (Connection src = dataSource.getConnection()) {
                     String srcType = detectType(src.getMetaData().getURL());
@@ -207,6 +243,8 @@ public class DatabaseMigrationService {
             String msg = e.getMessage();
             task.log("迁移失败: " + msg);
             task.fail(msg);
+        } finally {
+            running.set(false);
         }
     }
 

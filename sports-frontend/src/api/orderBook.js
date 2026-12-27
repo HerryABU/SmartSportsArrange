@@ -68,8 +68,8 @@ export function restoreEntry (id) {
 /**
  * 整本秩序册的 HTML（供 iframe 内联预览）。
  *
- * 走 srcdoc 而不是把 iframe src 指到后端：预览接口同样要鉴权，而 iframe 的子请求
- * 不会带 localStorage 里的 Authorization，直接指过去只会拿到 401 空页。
+ * 走 srcdoc 而不是把 iframe src 指到后端：预览接口由 request 实例携带 HttpOnly Cookie
+ * 拉回 HTML 后再注入，避免直接用 iframe src 触发鉴权/缓存差异。
  */
 export async function fetchPreviewHtml (grade) {
   const res = await request.get('/api/order-book/preview', {
@@ -83,14 +83,14 @@ export async function fetchPreviewHtml (grade) {
 /**
  * 下载 Word 版秩序册。
  *
- * 这里<b>绕开</b> request 实例、直接用 axios + Authorization 头：拦截器在 blob 分支
+ * 这里<b>绕开</b> request 实例、直接用 axios + withCredentials：拦截器在 blob 分支
  * 只回传二进制、丢掉响应头，而文件名要从后端 Content-Disposition 里取。
  */
 export async function downloadOrderBookDocx () {
-  const token = localStorage.getItem('token')
   const res = await axios.get(apiBase() + '/api/order-book/preview/docx', {
     responseType: 'blob',
-    headers: token ? { Authorization: `Bearer ${token}` } : {}
+    withCredentials: true,
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
   })
   const disp = res.headers && res.headers['content-disposition'] || ''
   const m = /filename\*=UTF-8''(.+)$/.exec(disp) || /filename=(.+)$/.exec(disp)

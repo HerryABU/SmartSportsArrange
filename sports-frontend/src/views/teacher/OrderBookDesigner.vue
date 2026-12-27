@@ -31,7 +31,7 @@
       </el-tag>
       <el-tag size="small" effect="plain">目录 {{ sectionCount }} 个 · 启用 {{ layout.enabledSectionCount ?? 0 }} 个</el-tag>
       <el-tag size="small" effect="plain">细则 {{ entryTotal }} 条</el-tag>
-      <span class="tip">提示：目录里的「系统板块」条目内容由编排数据自动生成，改动数据后不必重写，预览即 refreshed。</span>
+      <span class="tip">提示：目录里的「系统板块」条目内容由编排数据自动生成，改动数据后不必重写，刷新预览即可同步。</span>
     </div>
 
     <!-- 目录 + 细则 -->
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
 .pg-ico {
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; border-radius: 8px;
-  background: #eaf1ff; color: #2b5cd9; flex: none;
+  background: var(--tint-primary); color: var(--accent-blue-text); flex: none;
 }
 .pg-title { margin: 0 0 2px; font-size: 17px; font-weight: 700; }
 .pg-desc { margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.6; max-width: 760px; }
@@ -251,12 +251,12 @@ onBeforeUnmount(() => {
   padding: 6px 12px; background: var(--bg-subtle); border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px; font-size: 12px; color: var(--text-muted);
 }
-.meta-bar .tip { color: #99a2b0; }
+.meta-bar .tip { color: var(--text-muted); }
 
 .design-row { margin-bottom: -6px; }
 .pane-card { border-radius: 10px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
-.card-head .sub { font-weight: 400; font-size: 12px; color: #8b95a5; }
+.card-head .sub { font-weight: 400; font-size: 12px; color: var(--text-muted); }
 
 .preview-card { border-radius: 10px; }
 .preview-frame { height: 620px; border: 1px solid var(--el-border-color-lighter); border-radius: 8px; overflow: hidden; background: var(--bg-elevated); }

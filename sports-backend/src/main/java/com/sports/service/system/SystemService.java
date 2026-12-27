@@ -311,6 +311,7 @@ public class SystemService {
         def.put("port", 8080);
         def.put("bindMode", "all");
         def.put("host", "");
+        def.put("autoUpdate", true);
         File cfg = new File(APP_CONFIG_FILE);
         if (cfg.exists()) {
             try {
@@ -354,6 +355,14 @@ public class SystemService {
         } else {
             String derived = hostForBindMode(bindMode);
             merged.put("host", derived == null ? "" : derived);
+        }
+        // 启动时自动到 GitHub 拉取最新 Release（start.ps1 与界面共用此开关）；
+        // 基本设置保存时未携带该字段则保留原值，避免误把关闭的开关重新打开
+        Object autoUpdateObj = body.get("autoUpdate");
+        if (autoUpdateObj != null) {
+            merged.put("autoUpdate", Boolean.parseBoolean(String.valueOf(autoUpdateObj)));
+        } else if (!merged.containsKey("autoUpdate")) {
+            merged.put("autoUpdate", true);
         }
         File parent = cfg.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();

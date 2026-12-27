@@ -38,14 +38,25 @@ public class JwtUtil {
         return expiration;
     }
 
+    /** 刷新令牌有效期（毫秒） */
+    public long getRefreshExpiration() {
+        return refreshExpiration;
+    }
+
     /**
      * 生成访问令牌
      */
     public String generateAccessToken(Long userId, String username, String role) {
+        return generateAccessToken(userId, username, role, java.util.UUID.randomUUID().toString());
+    }
+
+    /** 生成带会话标识 jti 的访问令牌（jti 用于登出/改密后服务端失效） */
+    public String generateAccessToken(Long userId, String username, String role, String jti) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("username", username);
         claims.put("role", role);
+        claims.put("jti", jti);
 
         return Jwts.builder()
                 .claims(claims)
@@ -60,13 +71,27 @@ public class JwtUtil {
      * 生成刷新令牌
      */
     public String generateRefreshToken(Long userId, String username) {
+        return generateRefreshToken(userId, username, java.util.UUID.randomUUID().toString());
+    }
+
+    public String generateRefreshToken(Long userId, String username, String jti) {
         return Jwts.builder()
                 .subject(username)
                 .claim("userId", userId)
+                .claim("jti", jti)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + refreshExpiration))
                 .signWith(secretKey)
                 .compact();
+    }
+
+    /** 会话标识，用于服务端令牌撤销与登录日志关联 */
+    public String extractJti(String token) {
+        try {
+            return extractAllClaims(token).get("jti", String.class);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

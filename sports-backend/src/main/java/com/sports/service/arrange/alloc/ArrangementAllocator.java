@@ -6,6 +6,7 @@ import com.sports.entity.event.Event;
 import com.sports.schedule.core.math.HeatPlanMath;
 import com.sports.schedule.core.math.ScheduleAnalysisMath;
 import com.sports.schedule.exact.HungarianAssignment;
+import com.sports.schedule.rule.grouping.FixedLaneAssignment;
 import com.sports.schedule.rule.grouping.SnakeGrouping;
 import com.sports.schedule.rule.style.ArrangeStyle;
 
@@ -648,8 +649,13 @@ public class ArrangementAllocator {
 
         // 确定性排序（蛇形前先排好序）
         List<Athlete> ordered = new ArrayList<>(athletes);
-        if (ArrangeStyle.SNAKE_SEEDED.id.equals(styleRule)) {
-            // 种子蛇形：按种子名次升序（1=最快）；无成绩者名次为 MAX → 排最后，再按 id 稳定
+        boolean ruleRegistration = ArrangeStyle.RULE_REGISTRATION.id.equals(styleRule);
+        boolean rulePerformance = ArrangeStyle.RULE_PERFORMANCE.id.equals(styleRule);
+        if (ruleRegistration) {
+            // 规则·报名序：严格按报名顺序（athlete.id 升序）落位，零随机
+            ordered.sort(Comparator.comparing(a -> a.getId() == null ? Long.MAX_VALUE : a.getId()));
+        } else if (rulePerformance || ArrangeStyle.SNAKE_SEEDED.id.equals(styleRule)) {
+            // 种子蛇形 / 规则·成绩种子：按种子名次升序（1=最快）；无成绩者名次为 MAX → 排最后，再按 id 稳定
             ordered.sort(Comparator
                     .comparingInt((Athlete a) -> AthleteKeys.seedRankOf(a, seedRank))
                     .thenComparing(a -> a.getId() == null ? Long.MAX_VALUE : a.getId()));
@@ -676,12 +682,23 @@ public class ArrangementAllocator {
             occupancy[chosen]++;
         }
 
-        // 组内道次：按蛇形偏好落位，跳过被锁定占用的道次
+        // 组内道次：规则模式走 FixedLaneAssignment 固定分道（报名序 / 成绩种子中间道），其余走蛇形偏好
+        FixedLaneAssignment.Policy fixedPolicy = ruleRegistration ? FixedLaneAssignment.Policy.REGISTRATION
+                : (rulePerformance ? FixedLaneAssignment.Policy.PERFORMANCE : null);
         for (int h = 0; h < heats; h++) {
             List<Arrangement> pending = new ArrayList<>();
             for (Arrangement a : matrix[h]) if (a.getLane() == null) pending.add(a);
             if (pending.isEmpty()) continue;
-            int[] pref = SnakeGrouping.assignLanes(pending.size(), lanes);
+            int[] pref;
+            if (fixedPolicy != null) {
+                List<Integer> occupied = new ArrayList<>();
+                for (Arrangement a : matrix[h]) {
+                    if (a.getLane() != null && a.getLane() >= 1 && a.getLane() <= lanes) occupied.add(a.getLane());
+                }
+                pref = FixedLaneAssignment.assignAvoiding(pending.size(), lanes, fixedPolicy, occupied);
+            } else {
+                pref = SnakeGrouping.assignLanes(pending.size(), lanes);
+            }
             for (int i = 0; i < pending.size(); i++) {
                 int lane = pref[i];
                 if (lane >= 1 && lane <= lanes && laneTaken[h][lane - 1]) {

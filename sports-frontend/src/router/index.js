@@ -323,6 +323,8 @@ router.beforeEach(async (to, from, next) => {
   if (!installed) { next('/setup'); return }
 
   const authStore = useAuthStore()
+  // HttpOnly Cookie 下 JS 读不到 token，通过后端 /api/auth/profile 确认登录态（仅首次）
+  await authStore.ensureAuth()
 
   // Allow access to login page without auth
   if (to.meta.requiresAuth === false) {

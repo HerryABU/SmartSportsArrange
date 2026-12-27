@@ -387,7 +387,7 @@
               <span>系统用户 (共 {{ userList.length }} 人)</span>
               <div class="header-actions">
                 <el-button type="primary" size="small" @click="openAddUser">新增用户</el-button>
-                <el-upload :action="userImportUrl" :headers="uploadHeaders" :show-file-list="false" accept=".xlsx,.xls" :on-success="onUserImportSuccess" style="display:inline-block;margin-left:6px">
+                <el-upload :with-credentials="true" :action="userImportUrl" :headers="uploadHeaders" :show-file-list="false" accept=".xlsx,.xls" :on-success="onUserImportSuccess" style="display:inline-block;margin-left:6px">
                   <el-button type="success" size="small" data-guide="users-import"><el-icon><Upload /></el-icon> 导入Excel</el-button>
                 </el-upload>
                 <el-button size="small" @click="downloadUserTemplate" style="margin-left:4px" plain><el-icon><DocumentCopy /></el-icon> 下载模板</el-button>
@@ -676,6 +676,7 @@
                 <el-select v-model="auditLimit" size="small" style="width:130px" @change="fetchAuditLogs">
                   <el-option v-for="n in [50,100,200,500]" :key="n" :label="`最近 ${n} 条`" :value="n" />
                 </el-select>
+                <el-button type="primary" plain @click="showLoginSecurity = true">登录安全日志</el-button>
                 <el-button :icon="Download" @click="exportAuditCsv">导出 CSV</el-button>
                 <el-button :icon="Refresh" @click="fetchAuditLogs" :loading="auditLoading">刷新</el-button>
               </div>
@@ -701,7 +702,14 @@
           </div>
         </el-card>
       </el-tab-pane>
+
+      <!-- GitHub Release 自动更新（仅超管） -->
+      <el-tab-pane v-if="authStore.isAdmin" label="检查更新" name="update">
+        <UpdatePanel />
+      </el-tab-pane>
     </el-tabs>
+
+    <LoginSecurityDrawer v-model="showLoginSecurity" />
 
     <!-- User Dialog -->
     <el-dialog v-model="showUserDialog" :title="editingUser?'编辑用户':'新增用户'" width="500px">
@@ -759,10 +767,13 @@ import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { downloadApi } from '@/utils/download'
 import { useAuthStore } from '@/stores/auth'
+import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
+import UpdatePanel from '@/components/UpdatePanel.vue'
 
 const authStore = useAuthStore()
 const loading = ref(false)
 const activeTab = ref('basic')
+const showLoginSecurity = ref(false)
 const isMobile = ref(window.innerWidth <= 768)
 
 function checkMobile() { isMobile.value = window.innerWidth <= 768 }
@@ -1126,10 +1137,7 @@ const gotoImport = (row) => {
   if (row.hash) { window.location.hash = row.hash; return }
   if (row.tab) { activeTab.value = row.tab }
 }
-const uploadHeaders = computed(() => ({
-  Authorization: 'Bearer ' + authStore.token
-}))
-
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 // ============ 批量创建 ============
 const allGrades = ['高一','高二','高三','初一','初二','初三','一年级','二年级','三年级','四年级','五年级','六年级']
 const gradeGroups = [

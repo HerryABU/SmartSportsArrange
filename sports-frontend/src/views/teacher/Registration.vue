@@ -13,7 +13,7 @@
         <span class="chip" style="background:var(--tint-primary);color:#2563eb">① 导入报名</span>
         <el-button type="success" :icon="Upload" data-guide="registrations-import" @click="openImportDialog">导入报名表</el-button>
         <el-button plain @click="downloadSignupTemplate7">报名表模板(7列/含组号)</el-button>
-        <el-upload
+        <el-upload :with-credentials="true"
           :action="excelImportUrl"
           :headers="uploadHeaders"
           :show-file-list="false"
@@ -480,8 +480,7 @@ async function downloadSignupTemplate() {
 // 复用 /excel/import-with-mapping，固定列映射与后端 getTemplate("signup") 列序完全一致。
 // 组号仅团体/接力项目填写：同一班级同一项目同组号视为一队（两个 4×100 分编 A、B）；个人项目严禁填写。
 const excelImportUrl = apiBase() + '/excel/import-with-mapping'
-const uploadToken = localStorage.getItem('token') || ''
-const uploadHeaders = computed(() => ({ Authorization: uploadToken ? `Bearer ${uploadToken}` : '' }))
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 const signupUploadData = {
   type: 'signup',
   columnMap: JSON.stringify({

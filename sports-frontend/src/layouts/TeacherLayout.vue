@@ -138,6 +138,7 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="security"><el-icon><Lock /></el-icon>登录安全</el-dropdown-item>
                 <el-dropdown-item command="pwd"><el-icon><Lock /></el-icon>修改密码</el-dropdown-item>
                 <el-dropdown-item v-if="isAdmin" command="reqs"><el-icon><Bell /></el-icon>密码重置请求</el-dropdown-item>
                 <el-dropdown-item divided command="logout"><el-icon><SwitchButton /></el-icon>退出登录</el-dropdown-item>
@@ -164,6 +165,7 @@
     </el-dialog>
 
     <OnboardingGuide v-model="guideVisible" />
+    <LoginSecurityDrawer v-model="showLoginSecurity" />
   </div>
 </template>
 
@@ -178,12 +180,13 @@ import request from '@/utils/request'
 import OnboardingGuide from '@/components/OnboardingGuide.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import AppFooter from '@/components/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
 
 const route = useRoute(); const router = useRouter(); const authStore = useAuthStore()
 const appStore = useAppStore()
 const activeMenu = ref('/teacher/dashboard'); const title = computed(()=>route.meta?.title||'')
 const isAdmin = computed(()=>authStore.isAdmin)
-const showPwd = ref(false); const pwdLoading = ref(false)
+const showPwd = ref(false); const pwdLoading = ref(false); const showLoginSecurity = ref(false)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const drawerVisible = ref(false)
 const guideVisible = ref(false)
@@ -204,6 +207,7 @@ function handleCmd(cmd) {
   if (cmd==='logout') { ElMessageBox.confirm('确定退出？','提示',{type:'warning'}).then(()=>{authStore.logout();router.push('/login')}).catch(()=>{}) }
   else if (cmd==='pwd') { pf.old='';pf.new1='';pf.new2='';showPwd.value=true }
   else if (cmd==='reqs') { router.push('/teacher/settings?tab=users') }
+  else if (cmd==='security') { showLoginSecurity.value = true }
 }
 async function doPwd() {
   if (!pf.old||!pf.new1) return ElMessage.warning('请填写密码')

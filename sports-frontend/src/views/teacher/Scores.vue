@@ -40,7 +40,7 @@
               <el-icon><Check /></el-icon>
               批量保存并排名
             </el-button>
-            <el-upload
+            <el-upload :with-credentials="true"
               :action="uploadUrl"
               :headers="uploadHeaders"
               :show-file-list="false"
@@ -53,7 +53,7 @@
                 导入本项成绩
               </el-button>
             </el-upload>
-            <el-upload
+            <el-upload :with-credentials="true"
               :action="uploadAllUrl"
               :headers="uploadHeaders"
               :show-file-list="false"
@@ -176,9 +176,7 @@ const scorePlaceholder = computed(() => isTrackEvent.value ? '如：12.34' : '�
 const uploadUrl = computed(() => apiBase() + '/results/import?eventId=' + selectedEventId.value + '&heat=' + (selectedHeat.value || ''))
 // 批量导入全部项目成绩：不绑定单个项目，后端按「项目编码」路由到各项目（见 ExcelService.importScores）
 const uploadAllUrl = computed(() => apiBase() + '/results/import')
-const uploadHeaders = computed(() => ({
-  Authorization: `Bearer ${localStorage.getItem('token')}`
-}))
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 
 // 无编排（道次）模式：该项目尚未生成道次时，仍可按「已报名运动员」直接录入成绩
 const noArrangementMode = ref(false)

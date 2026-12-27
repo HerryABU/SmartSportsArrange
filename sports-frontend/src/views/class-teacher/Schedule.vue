@@ -10,7 +10,8 @@
         </div>
       </div>
       <div class="pg-actions">
-        <span class="chip" style="background:var(--tint-primary);color:#2563eb">共 {{ totalRows }} 条安排</span>
+        <el-input v-model="keyword" placeholder="搜索项目 / 运动员" clearable size="small" style="width:190px" :prefix-icon="Search" />
+        <span class="chip" style="background:var(--tint-primary);color:var(--accent-blue-text)">共 {{ totalRows }} 条安排</span>
       </div>
     </div>
 
@@ -27,7 +28,7 @@
         <div class="ov-body">
           <div class="ov-person" v-for="(r, i) in g.rows" :key="i">
             <span class="ov-athlete">🏃 {{ r.athleteName }}</span>
-            <span class="ov-meta">第{{ r.heat }}组 · {{ r.laneNumber }}道</span>
+            <span class="ov-meta">第{{ r.heat }}组 · {{ r.eventType === '田赛' && r.position != null ? ('第' + r.position + '位') : (r.laneNumber + '道') }}</span>
           </div>
         </div>
       </div>
@@ -42,7 +43,7 @@
           <el-tag type="info" effect="plain" round>{{ totalRows }} 条安排</el-tag>
         </div>
       </template>
-      <el-table :data="tableData" border stripe max-height="560">
+      <el-table :data="filteredData" border stripe max-height="560">
         <el-table-column label="项目" min-width="150">
           <template #default="{ row }">
             <span v-if="row.eventType === '径赛'" class="type-dot track"></span>
@@ -64,10 +65,19 @@
         <el-table-column label="组次" width="80" align="center">
           <template #default="{ row }">第 {{ row.heat }} 组</template>
         </el-table-column>
-        <el-table-column label="道次" width="70" align="center">
+        <el-table-column :label="fieldEventHasPosition ? '道次 / 出场序' : '道次'" width="110" align="center">
           <template #default="{ row }">
-            <span class="lane-badge">{{ row.laneNumber || '-' }}</span>
+            <span class="lane-badge">{{ row.eventType === '田赛' && row.position != null ? ('第' + row.position + '位') : (row.laneNumber || '-') }}</span>
           </template>
+        </el-table-column>
+        <el-table-column label="时间" min-width="150">
+          <template #default="{ row }">
+            <span v-if="row.time">{{ row.time }}</span>
+            <span v-else class="muted">待定</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="场地" min-width="100">
+          <template #default="{ row }">{{ row.location || '待定' }}</template>
         </el-table-column>
       </el-table>
       <el-empty v-if="!tableData.length" description="暂无本班赛程——请先完成报名并由体育老师编排" :image-size="90" />
@@ -77,11 +87,20 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 
 const loading = ref(false)
 const tableData = ref([])
+const keyword = ref('')
 
+const filteredData = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return tableData.value
+  return tableData.value.filter(r => (r.eventName || '').toLowerCase().includes(kw)
+    || (r.athleteName || '').toLowerCase().includes(kw))
+})
+const fieldEventHasPosition = computed(() => tableData.value.some(r => r.eventType === '田赛' && r.position != null))
 const totalRows = computed(() => tableData.value.length)
 const grouped = computed(() => {
   const map = {}
@@ -119,7 +138,7 @@ onMounted(fetchData)
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .ov-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .ov-card {
-  background: linear-gradient(160deg, rgba(59,130,246,.06), rgba(99,102,241,.04));
+  background: var(--bg-elevated);
   border: 1px solid var(--border-light); border-radius: 14px; padding: 12px 14px;
   transition: all .25s;
 }
@@ -134,9 +153,10 @@ onMounted(fetchData)
 }
 .ov-athlete { font-weight: 600; }
 .ov-meta { color: var(--text-muted); }
-.more-tip { font-size: 12px; color: #94a3b8; grid-column: 1 / -1; text-align: center; }
+.more-tip { font-size: 12px; color: var(--text-muted); grid-column: 1 / -1; text-align: center; }
+.muted { color: var(--text-muted); }
 .type-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.type-dot.track { background: #f43f5e; } .type-dot.field { background: #f59e0b; }
+.type-dot.track { background: var(--accent-red-text); } .type-dot.field { background: var(--accent-amber-text); }
 .lane-badge {
   display: inline-flex; min-width: 26px; height: 22px; align-items: center; justify-content: center;
   border-radius: 8px; background: var(--tint-primary); color: var(--accent-blue-text); font-weight: 700; font-size: 12px;

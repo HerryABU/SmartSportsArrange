@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 import com.sports.service.excel.ExcelService;
+import com.sports.service.security.LoginLogService;
 
 @Slf4j
 @Service
@@ -30,6 +31,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ExcelService excelService;
+    private final LoginLogService loginLogService;
 
     /** 默认密码（可配置：sports.default-password，缺省 123456）。重置/创建/导入未指定密码时使用 */
     @Value("${sports.default-password:123456}")
@@ -88,6 +90,10 @@ public class UserService {
         user.setUpdatedAt(LocalDateTime.now());
 
         user = userRepository.save(user);
+        // 禁用账号、修改密码或调整角色时，立即撤销该用户既有登录会话
+        boolean revoke = (body.containsKey("status") && !"active".equals(user.getStatus()))
+                || body.containsKey("password") || body.containsKey("role");
+        if (revoke) loginLogService.revokeAllForUser(user.getId());
         log.info("更新用户成功: {}", user.getUsername());
         return toMap(user);
     }
@@ -98,6 +104,7 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("用户不存在: " + id));
         user.setDeletedAt(LocalDateTime.now());
         userRepository.save(user);
+        loginLogService.revokeAllForUser(user.getId());
         log.info("删除用户成功: {}", user.getUsername());
     }
 
@@ -108,14 +115,17 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(defaultPassword));
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
+        loginLogService.revokeAllForUser(user.getId());
         log.info("重置密码成功: {}", user.getUsername());
     }
 
-    /** 从Excel导入用户 */
+    /** 从Excel导入用户（同名更新、重复行去重，保证重复导入幂等） */
+    @Transactional
     public Map<String, Object> importUsers(MultipartFile file) {
         log.info("从Excel导入用户: {}", file.getOriginalFilename());
         int success = 0;
         List<Map<String, Object>> errors = new ArrayList<>();
+        Set<String> seenInFile = new HashSet<>();
 
         try {
             List<Map<Integer, String>> rows = EasyExcel.read(file.getInputStream())
@@ -124,17 +134,25 @@ public class UserService {
             for (Map<Integer, String> row : rows) {
                 rowNum++;
                 try {
-                    String username = row.getOrDefault(0, "");
-                    String password = row.getOrDefault(1, defaultPassword);
-                    String realName = row.getOrDefault(2, "");
-                    String role = row.getOrDefault(3, "TEACHER");
-                    String phone = row.getOrDefault(4, "");
+                    String username = strVal(row.get(0));
+                    String password = strVal(row.get(1));
+                    String realName = strVal(row.get(2));
+                    String role = strVal(row.get(3));
+                    String phone = strVal(row.get(4));
+                    if (password.isBlank()) password = defaultPassword;
+                    if (role.isBlank()) role = "TEACHER";
 
                     if (username.isBlank()) continue;
+                    final String uname = username.trim();
+                    if (!seenInFile.add(uname)) {
+                        // 文件内重复用户名：按幂等口径只处理第一次，不重复计数
+                        continue;
+                    }
 
-                    if (userRepository.existsByUsername(username.trim())) {
+                    if (userRepository.existsByUsername(uname)) {
                         // 更新已有用户
-                        User existing = userRepository.findByUsername(username.trim()).get();
+                        User existing = userRepository.findByUsername(uname)
+                                .orElseThrow(() -> new IllegalStateException("用户不存在: " + uname));
                         if (!realName.isBlank()) existing.setName(realName.trim());
                         if (!phone.isBlank()) existing.setPhone(phone.trim());
                         if (!role.isBlank()) existing.setRole(mapRole(role.trim()));
@@ -177,22 +195,26 @@ public class UserService {
         excelService.getTemplate("user", response);
     }
 
-    /** 批量创建用户 */
+    /** 批量创建用户（空列表与重复用户名安全跳过） */
     public Map<String, Object> batchCreate(Map<String, Object> body) {
         @SuppressWarnings("unchecked")
-        List<Map<String, String>> users = (List<Map<String, String>>) body.get("users");
+        List<Map<String, String>> users = body == null || !(body.get("users") instanceof List)
+                ? List.of() : (List<Map<String, String>>) body.get("users");
         int created = 0;
         List<String> skipped = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
 
         for (Map<String, String> u : users) {
+            if (u == null) continue;
             String username = u.get("username");
             if (username == null || username.isBlank()) continue;
-            if (userRepository.existsByUsername(username.trim())) {
+            username = username.trim();
+            if (!seen.add(username) || userRepository.existsByUsername(username)) {
                 skipped.add(username);
                 continue;
             }
             User user = new User();
-            user.setUsername(username.trim());
+            user.setUsername(username);
             user.setPassword(passwordEncoder.encode(
                     u.get("password") != null ? u.get("password") : defaultPassword));
             user.setName(u.getOrDefault("realName", u.get("name")));
@@ -237,6 +259,10 @@ public class UserService {
             case "ROLE_REFEREE" -> "REFEREE";
             default -> role.replace("ROLE_", "");
         };
+    }
+
+    private static String strVal(Object v) {
+        return v == null ? "" : String.valueOf(v).trim();
     }
 
     private Map<String, Object> toMap(User u) {

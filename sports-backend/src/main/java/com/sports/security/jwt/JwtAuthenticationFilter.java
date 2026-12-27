@@ -26,15 +26,34 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final AuthCookieService authCookieService;
+    private final com.sports.service.security.LoginLogService loginLogService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                      HttpServletResponse response,
                                      FilterChain filterChain) throws ServletException, IOException {
-        String token = extractToken(request);
+        String token = authCookieService.readAccessToken(request);
 
         if (StringUtils.hasText(token) && jwtUtil.validateToken(token)) {
+            // Cookie 认证下写操作必须带自定义头，阻断跨站简单表单 CSRF
+            if (authCookieService.isCookieAuth(request) && isWriteMethod(request)
+                    && !AuthCookieService.CSRF_VALUE.equals(request.getHeader(AuthCookieService.CSRF_HEADER))) {
+                log.warn("拒绝缺少 {} 的 Cookie 写请求: {}", AuthCookieService.CSRF_HEADER, request.getRequestURI());
+                SecurityContextHolder.clearContext();
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "缺少 CSRF 校验头");
+                return;
+            }
             try {
+                // 服务端会话撤销检查（登出 / 改密 / 禁用账号后立即失效）
+                String jti = jwtUtil.extractJti(token);
+                if (loginLogService.isRevoked(jti)) {
+                    log.info("JWT 会话已撤销: jti={}", jti);
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
                 String username = jwtUtil.extractUsername(token);
                 Long userId = jwtUtil.extractUserId(token);
                 String role = jwtUtil.extractRole(token);
@@ -67,14 +86,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * 从请求头提取 Token
-     */
-    private String extractToken(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
-        if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
-        }
-        return null;
+    private boolean isWriteMethod(HttpServletRequest request) {
+        String m = request.getMethod();
+        return !"GET".equalsIgnoreCase(m) && !"HEAD".equalsIgnoreCase(m) && !"OPTIONS".equalsIgnoreCase(m);
     }
 }

@@ -259,16 +259,39 @@ public class ScheduleSolveComponent {
             u.duration = e.getValue().duration();
         }
         if (portfolioInfo != null) {
-            portfolioInfo.put("rule", Map.of(
-                    "placed", plan.placedCount(),
-                    "unplaced", plan.unplacedCount(),
-                    "residualConflicts", plan.residualConflicts(),
-                    "elapsedMillis", plan.elapsedMillis(),
-                    "lanePolicy", ruleConfig.lanePolicy().name(),
-                    "advanceCount", ruleConfig.advanceCount(),
-                    "conflictBufferMinutes", ruleConfig.conflictBufferMinutes()));
-            portfolioInfo.put("basis", "规则模式：确定性 first-fit（蛇形分组 + 固定分道 + 时间栅格），"
-                    + "毫秒级可复现；自检与下界评估照常执行");
+            Map<String, Object> ruleInfo = new LinkedHashMap<>();
+            ruleInfo.put("placed", plan.placedCount());
+            ruleInfo.put("unplaced", plan.unplacedCount());
+            ruleInfo.put("residualConflicts", plan.residualConflicts());
+            ruleInfo.put("elapsedMillis", plan.elapsedMillis());
+            ruleInfo.put("lanePolicy", ruleConfig.lanePolicy().name());
+            ruleInfo.put("advanceCount", ruleConfig.advanceCount());
+            ruleInfo.put("conflictBufferMinutes", ruleConfig.conflictBufferMinutes());
+            ruleInfo.put("conflictCheckEnabled", ruleConfig.conflictCheckEnabled());
+            ruleInfo.put("spreadSharedAcrossDays", ruleConfig.spreadSharedAcrossDays());
+            ruleInfo.put("dayMode", ruleConfig.dayMode());
+            // 每个单元的落位理由（可解释性），上限 200 条避免大校响应膨胀
+            List<Map<String, Object>> decisions = new ArrayList<>();
+            for (RuleBasedScheduler.Decision d : plan.decisions()) {
+                if (decisions.size() >= 200) break;
+                Map<String, Object> dm = new LinkedHashMap<>();
+                dm.put("unitKey", d.unitKey());
+                dm.put("eventName", d.eventName());
+                dm.put("grade", d.grade());
+                dm.put("pool", d.pool());
+                dm.put("dayTime", d.dayTime());
+                dm.put("venue", d.venue());
+                dm.put("slotIdx", d.slotIdx());
+                dm.put("duration", d.duration());
+                dm.put("residualConflicts", d.residualConflicts());
+                dm.put("rule", d.rule());
+                dm.put("candidatesTried", d.candidatesTried());
+                decisions.add(dm);
+            }
+            ruleInfo.put("decisions", decisions);
+            portfolioInfo.put("rule", ruleInfo);
+            portfolioInfo.put("basis", "规则模式：确定性 first-fit（固定分道 + 时间栅格），"
+                    + "毫秒级可复现；ruleLanePolicy / ruleAdvanceCount / 兼项缓冲均真实生效，附逐单元决策明细");
         }
         log.info("规则编排: 排入 {}/{} 个单元, 残余兼项冲突 {} 处, 耗时 {}ms",
                 plan.placedCount(), ruleUnits.size(), plan.residualConflicts(), plan.elapsedMillis());

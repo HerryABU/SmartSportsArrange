@@ -41,13 +41,20 @@ public class RuleBasedScheduler {
     public record Assignment(Placement placement, int duration, int residualConflicts) {
     }
 
+    /** 单条规则决策明细（可解释性：这个单元为什么落在这里） */
+    public record Decision(String unitKey, String eventName, String grade, String pool,
+                           String dayTime, String venue, int slotIdx, int duration,
+                           int residualConflicts, String rule, int candidatesTried) {
+    }
+
     /** 整批编排结果 */
     public record RulePlan(
             Map<String, Assignment> assignments,   // key → 落位（未排下的单元不在此 Map）
             int placedCount,
             int unplacedCount,
             int residualConflicts,
-            long elapsedMillis) {
+            long elapsedMillis,
+            List<Decision> decisions) {
     }
 
     /**
@@ -68,6 +75,7 @@ public class RuleBasedScheduler {
         Map<String, Integer> groupStart = new HashMap<>();
 
         int residual = 0;
+        List<Decision> decisions = new ArrayList<>();
         // 第一遍：普通单元；第二遍：分组单元（组内同步需要看到普通单元的占用）
         List<RuleUnit> plain = new ArrayList<>();
         List<RuleUnit> grouped = new ArrayList<>();
@@ -89,15 +97,15 @@ public class RuleBasedScheduler {
         }
 
         for (RuleUnit u : plain) {
-            residual += placeOne(u, sortedCands.get(u.key()), config, binUsed, busy, groupStart, out);
+            residual += placeOne(u, sortedCands.get(u.key()), config, binUsed, busy, groupStart, out, decisions);
         }
         for (RuleUnit u : grouped) {
-            residual += placeOne(u, sortedCands.get(u.key()), config, binUsed, busy, groupStart, out);
+            residual += placeOne(u, sortedCands.get(u.key()), config, binUsed, busy, groupStart, out, decisions);
         }
 
         int placed = out.size();
         RulePlan plan = new RulePlan(out, placed, units.size() - placed, residual,
-                System.currentTimeMillis() - t0);
+                System.currentTimeMillis() - t0, decisions);
         log.info("规则编排: {} 个单元, 排入 {} 个, 未排 {} 个, 残余兼项冲突 {} 处, 耗时 {}ms",
                 units.size(), plan.placedCount(), plan.unplacedCount(), plan.residualConflicts(),
                 plan.elapsedMillis());
@@ -111,7 +119,8 @@ public class RuleBasedScheduler {
     /** 单个单元的确定性落位；返回残余冲突数 */
     private int placeOne(RuleUnit u, List<Placement> candidates, RuleScheduleConfig config,
                          Map<String, List<int[]>> binUsed, Map<Long, List<Busy>> busy,
-                         Map<String, Integer> groupStart, Map<String, Assignment> out) {
+                         Map<String, Integer> groupStart, Map<String, Assignment> out,
+                         List<Decision> decisions) {
         // 组次同时开赛约束：同组已定起点 → 只考察与之一致的候选
         Integer forcedStart = null;
         if (u.groupKey() != null) {
@@ -127,8 +136,10 @@ public class RuleBasedScheduler {
         int bestDur = 0;
         int bestConflicts = Integer.MAX_VALUE;
         int bestScore = Integer.MAX_VALUE;
+        int tried = 0;
         for (Placement p : candidates) {
             if (forcedStart != null && p.getStartMinute() != forcedStart) continue;
+            tried++;
             int dur = Math.max(u.minDuration(), Math.min(u.rawDuration(), p.getMaxDuration()));
             if (dur > p.getMaxDuration()) continue;                    // 整块放不下
             if (p.getMaxDuration() < u.minDuration()) continue;        // 低于红线
@@ -152,8 +163,19 @@ public class RuleBasedScheduler {
             }
         }
         if (best == null) {
+            decisions.add(new Decision(u.key(), u.eventName(), u.grade(), u.poolLabel(),
+                    null, null, -1, 0, 0, "未排下：无可用且不冲突的候选", tried));
             return 0;   // 未排下：如实留给调用方告警（不粉饰）
         }
+        String rule = forcedStart != null ? "同组同步开赛（同日同分钟）"
+                : (bestConflicts == 0 ? "first-fit：零冲突取最早可行位置" : "最小冲突落位（如实计数）");
+        String dayTime = "第" + best.getDay() + "天 " + best.getStartMinute() / 60
+                + ":" + String.format("%02d", best.getStartMinute() % 60)
+                + "-" + (best.getStartMinute() + bestDur) / 60
+                + ":" + String.format("%02d", (best.getStartMinute() + bestDur) % 60);
+        decisions.add(new Decision(u.key(), u.eventName(), u.grade(), u.poolLabel(),
+                dayTime, best.getVenue() != null ? best.getVenue() : best.getBinKey(),
+                best.getSlotIdx(), bestDur, bestConflicts, rule, tried));
         reserve(binUsed, best.getBinKey(), best.getAbsoluteStartMinute(), best.getAbsoluteStartMinute() + bestDur);
         for (long aid : u.athletes()) {
             busy.computeIfAbsent(aid, k -> new ArrayList<>())

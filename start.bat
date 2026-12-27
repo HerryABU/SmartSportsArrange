@@ -1,5 +1,5 @@
 @echo off
 chcp 65001 > nul 2>&1
-rem 固定工作目录为脚本所在目录（data/app-config.json、sports_meet.db 均相对此目录）
+rem 统一走 start.ps1：启动前自动检查并拉取 GitHub Release 最新版本（可用 -NoUpdate 跳过）
 cd /d "%~dp0"
-java -jar sports-3.0.4.jar %*
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0start.ps1" %*

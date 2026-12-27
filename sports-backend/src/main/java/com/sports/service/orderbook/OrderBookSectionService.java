@@ -227,7 +227,7 @@ public class OrderBookSectionService {
      * 一届都没有时按需造一届默认（否则管理员连第一个目录都建不出来，只能面对一个空页面）。
      */
     private SportsMeet resolveMeet(Long meetId) {
-        return meetService.getActiveOrCreateDefault();
+        return meetId != null ? meetService.getById(meetId) : meetService.getActiveOrCreateDefault();
     }
 
     /** 当前进行中的届；实在没有就返回 null（而不是凭空造一届），让调用方如实提示。 */

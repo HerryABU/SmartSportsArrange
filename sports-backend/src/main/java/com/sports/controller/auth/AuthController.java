@@ -5,9 +5,9 @@ import com.sports.common.web.BusinessException;
 import com.sports.dto.request.LoginRequest;
 import com.sports.dto.request.LoginResponse;
 import com.sports.security.jwt.JwtUserDetails;
-import com.sports.security.jwt.JwtUtil;
 import com.sports.service.user.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,27 +27,34 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
-    private final JwtUtil jwtUtil;
 
     @PostMapping("/login")
-    public ApiResponse<LoginResponse> login(@RequestBody @Valid LoginRequest request) {
+    public ApiResponse<LoginResponse> login(@RequestBody @Valid LoginRequest request,
+                                            HttpServletRequest httpRequest,
+                                            HttpServletResponse httpResponse) {
         log.info("用户登录: {}", request.getUsername());
-        LoginResponse response = authService.login(request);
-        return ApiResponse.success("登录成功", response);
+        try {
+            LoginResponse response = authService.login(request, httpRequest, httpResponse);
+            return ApiResponse.success("登录成功", response);
+        } catch (Exception e) {
+            authService.recordLoginFailure(request.getUsername(), httpRequest, e.getMessage());
+            throw e;
+        }
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(HttpServletRequest request) {
-        String token = extractToken(request);
+    public ApiResponse<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         log.info("用户登出");
-        authService.logout(token);
+        authService.logout(request, response);
         return ApiResponse.success("登出成功", null);
     }
 
     @PostMapping("/refresh")
-    public ApiResponse<LoginResponse> refresh(@RequestParam String refreshToken) {
+    public ApiResponse<LoginResponse> refresh(@RequestParam(required = false) String refreshToken,
+                                              HttpServletRequest httpRequest,
+                                              HttpServletResponse httpResponse) {
         log.info("刷新令牌");
-        LoginResponse response = authService.refresh(refreshToken);
+        LoginResponse response = authService.refresh(refreshToken, httpRequest, httpResponse);
         return ApiResponse.success("令牌刷新成功", response);
     }
 
@@ -86,11 +93,4 @@ public class AuthController {
         throw BusinessException.unauthorized("未登录或登录已过期");
     }
 
-    private String extractToken(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
-        if (bearerToken != null && bearerToken.startsWith("Bearer ")) {
-            return bearerToken.substring(7);
-        }
-        return null;
-    }
 }

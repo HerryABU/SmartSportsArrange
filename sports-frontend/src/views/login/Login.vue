@@ -124,7 +124,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import pkg from '../../../package.json'
 import { fetchAppVersion } from '@/utils/appVersion'
@@ -196,6 +196,16 @@ async function handleLogin() {
         localStorage.removeItem('saved_role')
       }
       ElMessage.success('登录成功')
+      const anomaly = r.data?.anomaly
+      if (anomaly?.abnormal) {
+        await ElMessageBox.alert(
+          `${anomaly.reason || '检测到新设备/新环境登录'}。\n当前环境：${anomaly.browser} / ${anomaly.os} / ${anomaly.device}，IP：${anomaly.ip}。\n若非本人操作，请立即修改密码或联系管理员。`,
+          `异常登录提醒（风险等级 ${anomaly.riskLevel || 'MEDIUM'}）`,
+          { confirmButtonText: '我知道了', type: 'warning', customClass: 'anomaly-login-alert' }
+        ).catch(() => {})
+      } else if (anomaly?.firstLogin) {
+        ElMessage.info('首次登录，已记录当前设备环境作为安全基线')
+      }
       const role = authStore.userRole
       if (role === 'TEACHER' || role === 'SUPER_ADMIN') router.push('/teacher/dashboard')
       else if (role === 'CLASS_TEACHER') router.push('/class-teacher/dashboard')

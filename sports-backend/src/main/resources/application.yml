@@ -98,6 +98,24 @@ sports:
   log-path: ./data/logs
   backup-path: ./data/backup
 
+  # ======================== GitHub Release 自动更新 ========================
+  # 启动时由 start.ps1 按 data/app-config.json 的 autoUpdate 自动检查并拉取最新正式版；
+  # 界面「系统设置 → 检查更新」可手动检查 / 下载 / 安装并重启（仅超管可下载安装）。
+  # 只升不降：远端版本号必须严格大于当前运行版本才执行替换。
+  update:
+    enabled: true
+    repo: HerryABU/SmartSportsArrange
+    api-url: https://api.github.com/repos/HerryABU/SmartSportsArrange/releases/latest
+    connect-timeout-seconds: 5
+    read-timeout-seconds: 20
+    # 可选 HTTP 代理（host:port，留空 = 直连）；内网环境可填公司代理
+    proxy: ""
+
+  # 允许的跨域源（逗号分隔，默认空 = 仅同源）。启用 HttpOnly Cookie 后不可配 "*"，
+  # 仅在前端与后端分域部署时才显式填入可信源，例如 https://sports.example.com
+  cors:
+    allowed-origins: ""
+
   # 默认规则
   default:
     lanes: 8

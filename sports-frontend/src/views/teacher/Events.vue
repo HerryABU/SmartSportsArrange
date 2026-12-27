@@ -34,7 +34,7 @@
           <el-icon><Plus /></el-icon>
           批量新增
         </el-button>
-        <el-upload
+        <el-upload :with-credentials="true"
           :action="importUrl"
           :headers="uploadHeaders"
           :show-file-list="false"
@@ -45,7 +45,7 @@
         >
           <el-button type="warning"><el-icon><Upload /></el-icon> 导入Excel/CSV</el-button>
         </el-upload>
-        <el-upload
+        <el-upload :with-credentials="true"
           :action="importJsonUrl"
           :headers="uploadHeaders"
           :show-file-list="false"
@@ -56,7 +56,7 @@
         >
           <el-button type="warning" plain><el-icon><Upload /></el-icon> 导入JSON</el-button>
         </el-upload>
-        <el-upload
+        <el-upload :with-credentials="true"
           :action="apiBase() + '/excel/import-with-mapping'"
           :data="eventSimpleUploadData"
           :headers="uploadHeaders"
@@ -1143,10 +1143,8 @@ function syncQualifyPair(
 }
 
 // ==================== 导入/导出 ====================
-const token = localStorage.getItem('token') || ''
 const importUrl = apiBase() + '/events/import'
-const uploadHeaders = computed(() => ({ Authorization: token ? `Bearer ${token}` : '' }))
-
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 function onImportSuccess(res: any) {
   ElMessage.success(`导入完成：成功 ${res?.success || res?.data?.success || 0} 条`)
   fetchData()

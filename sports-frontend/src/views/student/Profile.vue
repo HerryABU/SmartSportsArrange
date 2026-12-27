@@ -62,7 +62,8 @@
       <div class="info-row"><span class="info-label">用户名</span><span class="info-value">{{ user?.username || '-' }}</span></div>
       <div class="info-row"><span class="info-label">姓名</span><span class="info-value">{{ user?.realName || user?.name || '-' }}</span></div>
       <div class="info-row"><span class="info-label">角色</span><span class="info-value">学生</span></div>
-      <div class="info-row" style="border:none"><span class="info-label">学号</span><span class="info-value">{{ user?.username || '-' }}</span></div>
+      <div class="info-row"><span class="info-label">学号</span><span class="info-value">{{ user?.username || '-' }}</span></div>
+      <div class="info-row" style="border:none"><span class="info-label">班级</span><span class="info-value">{{ user?.className || '-' }}</span></div>
     </div>
 
     <el-dialog v-model="showAbout" title="关于系统" width="360px">
@@ -119,9 +120,9 @@ onMounted(async () => {
 }
 .stat-number { font-size: 24px; font-weight: 700; margin-bottom: 2px; }
 .stat-label { font-size: 12px; color: var(--text-muted); }
-.stat-primary .stat-number { color: #3b82f6; }
-.stat-success .stat-number { color: #10b981; }
-.stat-warning .stat-number { color: #f59e0b; }
+.stat-primary .stat-number { color: var(--accent-blue-text); }
+.stat-success .stat-number { color: var(--accent-green-text); }
+.stat-warning .stat-number { color: var(--accent-amber-text); }
 
 .section-title { font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 12px; }
 
@@ -146,4 +147,8 @@ onMounted(async () => {
 }
 .info-label { font-size: 13px; color: var(--text-muted); }
 .info-value { font-size: 13px; color: var(--text-primary); font-weight: 500; }
+@media (max-width: 640px) {
+  .actions-grid { grid-template-columns: repeat(2, 1fr); }
+  .profile-card { padding: 16px; }
+}
 </style>

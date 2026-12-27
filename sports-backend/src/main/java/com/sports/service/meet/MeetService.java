@@ -42,6 +42,13 @@ public class MeetService {
         return meetRepository.findByActiveTrue();
     }
 
+    /** 按 id 取届；存在性校验收敛在 MeetService，避免调用方忽略 meetId 参数 */
+    @Transactional(readOnly = true)
+    public SportsMeet getById(Long id) {
+        return meetRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("运动会届不存在: " + id));
+    }
+
     /** 取当前届；若没有 active 届，则取最新一届并置为 active；若全库无届，则创建默认届 */
     @Transactional
     public SportsMeet getActiveOrCreateDefault() {
@@ -90,6 +97,7 @@ public class MeetService {
         boolean copy = Boolean.TRUE.equals(body.get("copyFromActive"));
         SportsMeet source = copy ? meetRepository.findByActiveTrue().orElse(null) : null;
         SportsMeet m = toEntity(body, null);
+        assertNameUnique(m.getName(), null);
         if (Boolean.TRUE.equals(m.getActive())) {
             clearActiveExcept(null);
         } else if (meetRepository.countByActiveTrue() == 0) {
@@ -109,6 +117,7 @@ public class MeetService {
         SportsMeet existing = meetRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("届不存在: " + id));
         SportsMeet m = toEntity(body, existing);
+        assertNameUnique(m.getName(), id);
         if (Boolean.TRUE.equals(m.getActive())) {
             clearActiveExcept(id);
         }
@@ -144,6 +153,17 @@ public class MeetService {
     }
 
     // ==================== 内部 ====================
+
+    /** 同届同季节名称唯一：防止重复点击新建届造成双届与重复顺延复制 */
+    private void assertNameUnique(String name, Long excludeId) {
+        if (name == null || name.isBlank()) return;
+        for (SportsMeet other : meetRepository.findAllOrdered()) {
+            if (excludeId != null && excludeId.equals(other.getId())) continue;
+            if (name.equals(other.getName())) {
+                throw new IllegalArgumentException("该届已存在：" + name + "，请勿重复创建");
+            }
+        }
+    }
 
     private void clearActiveExcept(Long keepId) {
         for (SportsMeet m : meetRepository.findAll()) {

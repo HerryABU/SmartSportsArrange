@@ -33,6 +33,9 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    @org.springframework.beans.factory.annotation.Value("${sports.cors.allowed-origins:}")
+    private String allowedOrigins;
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
@@ -59,6 +62,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers("/api/auth/refresh").permitAll()
                         .requestMatchers("/api/system/health").permitAll()
+                        // GitHub Release 版本检查（只读、不泄露凭据；下载/安装仍限超管）
+                        .requestMatchers("/api/system/update/check").permitAll()
                         // 建站向导（安装后由业务层锁定）
                         .requestMatchers("/api/setup/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/api-docs/**").permitAll()
@@ -71,6 +76,8 @@ public class SecurityConfig {
                         // ===== 认证用户公共权限（登录即可）=====
                         .requestMatchers("/api/auth/profile").authenticated()
                         .requestMatchers("/api/auth/change-password").authenticated()
+                        .requestMatchers("/api/auth/login-logs/**").authenticated()
+                        .requestMatchers("/api/auth/logout").authenticated()
 
                         // ===== 裁判端（ROLE_REFEREE）：查看自己的执裁安排与相关赛程 =====
                         .requestMatchers("/api/referee/**").hasAnyAuthority("ROLE_REFEREE", "ROLE_TEACHER", "ROLE_SUPER_ADMIN")
@@ -139,6 +146,9 @@ public class SecurityConfig {
                         // 其他所有请求需要认证
                         .anyRequest().authenticated()
                 )
+                // 未认证访问受保护 API 必须返回 401（而非 Spring 默认的 403），前端据此清会话并跳登录
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((req, res, authEx) ->
+                        res.sendError(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED, "未登录或登录已过期")))
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -163,12 +173,18 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration cfg = new CorsConfiguration();
-        cfg.addAllowedOriginPattern("*");
+        // HttpOnly Cookie + allowCredentials 下绝不能用通配源：任意站点都能带凭据跨域读响应。
+        // 同源请求由 Spring 的 isSameOriginRequest 直接放行（配合 server.forward-headers-strategy=FRAMEWORK，
+        // 反向代理 https 入口也能正确识别为同源），只有确需跨源部署时才在 sports.cors.allowed-origins 显式列出。
+        if (allowedOrigins != null && !allowedOrigins.isBlank()) {
+            for (String origin : allowedOrigins.split(",")) {
+                String trimmed = origin.trim();
+                if (!trimmed.isEmpty()) cfg.addAllowedOrigin(trimmed);
+            }
+        }
         cfg.setAllowCredentials(true);
         cfg.addAllowedHeader("*");
         cfg.addAllowedMethod("*");
-        // 登录/刷新接口把 JWT 放在响应头里返回（Authorization），必须暴露给前端读取
-        cfg.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", cfg);
         return source;

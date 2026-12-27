@@ -123,7 +123,7 @@
             <el-icon><DocumentCopy /></el-icon>
             全名单表模板
           </el-button>
-          <el-upload
+          <el-upload :with-credentials="true"
             :action="excelImportUrl"
             :headers="uploadHeaders"
             :show-file-list="false"
@@ -733,8 +733,7 @@ function downloadTemplate() {
 // ---- 全名单表（5列：年级/班级/姓名/学号/性别）模板下载 + 导入 ----
 // 复用 /excel/import-with-mapping，固定列映射与 getTemplate("roster") 列序完全一致
 const excelImportUrl = apiBase() + '/excel/import-with-mapping'
-const uploadToken = localStorage.getItem('token') || ''
-const uploadHeaders = computed(() => ({ Authorization: uploadToken ? `Bearer ${uploadToken}` : '' }))
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 const rosterUploadData = {
   type: 'roster',
   columnMap: JSON.stringify({ 0: 'grade', 1: 'className', 2: 'name', 3: 'studentId', 4: 'gender' }),

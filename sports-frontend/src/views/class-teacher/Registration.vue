@@ -56,7 +56,7 @@
       <template #title>
         尚未导入班级名单，请先导入全班花名册（Excel / CSV：学号,姓名,性别，自动识别 UTF-8 / GBK）：
         <span style="display:inline-flex;gap:8px;margin-left:8px;vertical-align:middle">
-          <el-upload :action="importRosterUrl" :headers="uploadHeaders" :show-file-list="false"
+          <el-upload :with-credentials="true" :action="importRosterUrl" :headers="uploadHeaders" :show-file-list="false"
             accept=".xlsx,.xls,.csv" :on-success="onImportSuccess" :on-error="onImportError"
             style="display:inline-block">
             <el-button type="primary" size="small">导入班级名单</el-button>
@@ -731,9 +731,9 @@ async function cancelReg(row) {
 // ---------- 导出 ----------
 async function exportRegistrations() {
   try {
-    const token = localStorage.getItem('token') || ''
     const res = await fetch(apiBase() + '/class-teacher/registrations/export', {
-      headers: { Authorization: `Bearer ${token}` }
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
     if (!res.ok) throw new Error('导出失败')
     const blob = await res.blob()
@@ -746,9 +746,8 @@ async function exportRegistrations() {
 }
 
 // ---------- 名单导入 ----------
-const token = localStorage.getItem('token') || ''
 const importRosterUrl = apiBase() + '/class-teacher/import-roster'
-const uploadHeaders = computed(() => ({ Authorization: token ? `Bearer ${token}` : '' }))
+const uploadHeaders = { 'X-Requested-With': 'XMLHttpRequest' }
 function onImportSuccess(res) {
   const d = res?.data || res
   ElMessage.success(`导入完成：新增学生 ${d?.createdUsers || 0}，运动员 ${d?.createdAthletes || 0}，跳过 ${d?.skipped || 0}`)
