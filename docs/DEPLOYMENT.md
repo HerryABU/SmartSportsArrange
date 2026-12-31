@@ -12,6 +12,10 @@
 # 默认 SQLite（零配置）
 java -jar sports-3.1.2.jar
 
+# 生产数据库（MySQL / PostgreSQL，二选一）：账号密码走环境变量 MYSQL_* / POSTGRES_*
+java -jar sports-3.1.2.jar --spring.profiles.active=mysql
+java -jar sports-3.1.2.jar --spring.profiles.active=postgres   # 需先 CREATE DATABASE sports_meet OWNER sports
+
 # 自定义端口 + 绑定地址（推荐写法）
 java -jar sports-3.1.2.jar --app.port=8899 --app.host=::
 

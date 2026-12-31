@@ -1,6 +1,6 @@
 # 🗄 数据库设计
 
-> SQLite / H2 / MySQL 兼容的表结构与实体关系；运行时可通过「数据库迁移」在线切换。
+> SQLite / MySQL / PostgreSQL / H2 兼容的表结构与实体关系；运行时可通过「数据库迁移」在线切换。
 >
 > 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
@@ -43,4 +43,4 @@ sys_user ──┐
 | `event_referee` | 裁判分配：`event×grade×gender×round×heat` 为键，记录每组次分配的裁判（姓名 / id）；道次表与秩序册的「裁判」列数据来源 |
 | `arrangement_reservation` | 预留模拟空位：组次级占位（不含真实运动员），含预留时间 / 备注，并入对应组次展示 |
 
-支持的数据库：**SQLite（默认，零配置）**、MySQL 8.0（生产）、H2（开发）。运行时可通过「数据库迁移」在线切换。
+支持的数据库：**SQLite（默认，零配置）**、MySQL 8.0（生产）、PostgreSQL 16（生产，`--spring.profiles.active=postgres`）、H2（开发可选）。运行时可通过「数据库迁移」在 SQLite ↔ MySQL 间在线切换。

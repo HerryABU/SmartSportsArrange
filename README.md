@@ -3,7 +3,7 @@
   <img src="https://img.shields.io/badge/Spring%20Boot-3.4.5-6DB33F?style=flat&logo=springboot" alt="Spring Boot">
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat&logo=vuedotjs" alt="Vue">
   <img src="https://img.shields.io/badge/Element%20Plus-2.14-409EFF?style=flat" alt="Element Plus">
-  <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20H2%20%7C%20MySQL-003B57?style=flat&logo=sqlite" alt="DB">
+  <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-003B57?style=flat&logo=sqlite" alt="DB">
   <img src="https://img.shields.io/badge/version-3.1.2-4F46E5?style=flat" alt="Version">
   <img src="https://img.shields.io/badge/license-AGPL%20v3-blue" alt="License">
 </p>
