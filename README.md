@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat&logo=vuedotjs" alt="Vue">
   <img src="https://img.shields.io/badge/Element%20Plus-2.14-409EFF?style=flat" alt="Element Plus">
   <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-003B57?style=flat&logo=sqlite" alt="DB">
-  <img src="https://img.shields.io/badge/version-3.1.2-4F46E5?style=flat" alt="Version">
+  <img src="https://img.shields.io/badge/version-3.1.3-4F46E5?style=flat" alt="Version">
   <img src="https://img.shields.io/badge/license-AGPL%20v3-blue" alt="License">
 </p>
 
@@ -24,7 +24,7 @@
 核心亮点：
 
 - ⚙️ **零配置建站**：首次启动进入可视化安装向导（参考 WordPress / Discuz 体验），配置站点、数据库、管理员账号后即装即用
-- 🔀 **数据库热迁移**：SQLite ↔ MySQL 在线切换，**全程无需重启服务**
+- 🔀 **数据库热迁移**：SQLite ↔ MySQL ↔ PostgreSQL 在线切换，**全程无需重启服务**
 - ⬆️ **GitHub Release 自动更新**：启动脚本自动查询 GitHub 最新正式版并拉取 `sports-<version>.jar`（只升不降、自动备份旧包、网络异常不阻断启动）；界面「系统设置 → 检查更新」可一键检查 / 下载 / 安装并自动重启
 - 🔐 **HttpOnly Cookie 认证 + 异常登录检测**：JWT 仅经 `HttpOnly; SameSite=Lax` Cookie 传递（JS 读不到明文令牌），Cookie 写请求强制 CSRF 校验头，登出 / 刷新 / 改密 / 禁用即时吊销会话；首次登录建立基线，新浏览器 / 系统 / 设备自动判异常并提醒本人与超管
 - 🧮 **三级求解梯度 + AI 档**：规则模式（确定性规则引擎，毫秒级） ↔ 优化模式（Timefold 约束求解 + GA/LNS/MNSA/ALNS/Fix-and-Optimize 精修链），前端再可选 **AI 模式**（优化链之上叠加 ONNX 全本地推理：算法选择器 + 冲突簇 GNN + 推理时自对抗 + AI 派遣道次），一键三档切换，**向下完全兼容竞品规则、向上独占求解与 AI 能力**
@@ -86,7 +86,7 @@
 如已生成 JAR，也可直接运行：
 
 ```bash
-java -jar sports-3.1.2.jar
+java -jar sports-3.1.3.jar
 ```
 
 浏览器访问 **http://localhost:8080**
@@ -126,7 +126,7 @@ java -jar sports-3.1.2.jar
 | 号码簿规则 | 号码生成模板自定义（`{grade}{class}{seq:02d}` 等变量）+ 实时预览；**按名单顺序生成（补全空缺）与重排（覆盖）**，撞号自动顺延 |
 | 编排规则 | 软约束开关 + 算法参数（尝试次数/超时/优化轮数）；新增「设为无限轮」「设为不限时」一键按钮（轮数/优化轮数/时间限制可设为 0=无限） |
 | 积分规则 | 名次积分表、并列处理、破纪录加分、参与分、接力倍数、团体总分口径 |
-| 数据库迁移 | SQLite ↔ MySQL 在线热迁移（连接测试、异步迁移、进度查询），**无需重启** |
+| 数据库迁移 | SQLite ↔ MySQL ↔ PostgreSQL 在线热迁移（连接测试、异步迁移、进度查询），**无需重启** |
 | 数据库备份 | 手动/自动备份、备份列表、下载、删除 |
 | 健康检查 | 系统运行状态详情、操作日志查看 |
 | 应用运行配置 | 服务端口、绑定地址、启动时自动拉取 GitHub Release 开关（重启生效） |
@@ -222,4 +222,4 @@ sports/
 
 ---
 
-> **版本**: v3.1.2 | **API 端点**: 38 Controller / 296 个 | **文档更新**: 2026-12-27
+> **版本**: v3.1.3 | **API 端点**: 38 Controller / 296 个 | **文档更新**: 2027-01-01

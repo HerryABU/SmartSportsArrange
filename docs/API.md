@@ -567,7 +567,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 
 ### 17. 数据库迁移 DbMigration
 
-前缀 `/api/db-migration`，5 个端点，**全部仅 SA**。支持 SQLite ↔ MySQL 在线热迁移，无需重启。
+前缀 `/api/db-migration`，5 个端点，**全部仅 SA**。支持 SQLite ↔ MySQL ↔ PostgreSQL 在线热迁移，无需重启；目标库类型 `mysql` / `postgres` / `sqlite`。
 
 | 方法 | 端点 | 参数 | 说明 |
 |------|------|------|------|

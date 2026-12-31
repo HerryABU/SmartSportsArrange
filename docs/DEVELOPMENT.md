@@ -21,7 +21,7 @@
 .\start.ps1                 # 启动（-Port 9090 自定义）
 ```
 
-> 打包时 `build.ps1` 会自动把训练侧 `sports-ai/models/*.onnx` 同步进 `sports-backend/src/main/resources/models` 并打进 jar，**最终产物只有一个 `sports-3.1.2.jar`**（内含前端静态资源 + **16 个 ONNX 模型**：19 类任务的统一编排超级模型 + 15 个专项 MoE；其中 `super_moe.onnx` 约 475 MB，故整包约 500 MB），部署无需额外目录。
+> 打包时 `build.ps1` 会自动把训练侧 `sports-ai/models/*.onnx` 同步进 `sports-backend/src/main/resources/models` 并打进 jar，**最终产物只有一个 `sports-3.1.3.jar`**（内含前端静态资源 + **16 个 ONNX 模型**：19 类任务的统一编排超级模型 + 15 个专项 MoE；其中 `super_moe.onnx` 约 475 MB，故整包约 500 MB），部署无需额外目录。
 >
 > ⚠️ 模型与代码的**配套关系**由 `sports-ai/models/MANIFEST.json` 固定（逐模型记录 `bytes` + `sha256` + 用途）。
 > 换模型务必重跑 `scripts/finalize_models.py`（导出 → 部署 → 刷清单）并用 `--check` 复核；
@@ -34,12 +34,12 @@
 ```
 release/
 ├─ jdk-21.0.12.1+1/          便携 JDK 21
-├─ sports-3.1.2.jar          嵌入式版：前端 + 16 个 ONNX 都在 jar 内（≈736 MB）
+├─ sports-3.1.3.jar          嵌入式版：前端 + 16 个 ONNX 都在 jar 内（≈736 MB）
 ├─ start.bat / start.ps1     启动程序（优先用随包 JDK）
 ├─ 使用说明.txt
 └─ external-models/          外置模型版：自成一包，模型在 jar 外，换模型无需重新打包
     ├─ jdk-21.0.12.1+1/      自带一份便携 JDK（两个版本可各自单独分发）
-    ├─ sports-3.1.2.jar      （≈147 MB，不含模型）
+    ├─ sports-3.1.3.jar      （≈147 MB，不含模型）
     ├─ models/               16 个 ONNX
     ├─ start.bat / start.ps1 启动时传 --sports.schedule.ai.model-dir=<models 目录>
     └─ 使用说明.txt
@@ -77,7 +77,7 @@ cd sports-frontend && npm install && npx vite build
 cd sports-backend && .\mvnw.cmd clean package -Dmaven.test.skip=true
 
 # 输出
-copy sports-backend\target\sports-3.1.2.jar .
+copy sports-backend\target\sports-3.1.3.jar .
 ```
 
 > ⚠️ 构建需 `-Dmaven.test.skip=true` 跳过测试编译（`src/test` 缺 `junit-platform-launcher`，既有问题）。
