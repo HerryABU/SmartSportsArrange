@@ -208,11 +208,22 @@ public class MeetDataCloneService {
     }
 
     private boolean tableExists(Connection con, String table) throws SQLException {
-        try (Statement st = con.createStatement();
-             ResultSet rs = st.executeQuery(
-                     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + table + "'")) {
-            return rs.next();
+        // sqlite_master 只有 SQLite 有；MySQL / PostgreSQL / H2 走 JDBC 元数据（H2 未加引号的表名存为大写）
+        String product = con.getMetaData().getDatabaseProductName();
+        if (product != null && product.toLowerCase(Locale.ROOT).contains("sqlite")) {
+            try (Statement st = con.createStatement();
+                 ResultSet rs = st.executeQuery(
+                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='" + table + "'")) {
+                return rs.next();
+            }
         }
+        java.sql.DatabaseMetaData md = con.getMetaData();
+        for (String candidate : new String[]{table, table.toUpperCase(Locale.ROOT)}) {
+            try (ResultSet rs = md.getTables(null, null, candidate, new String[]{"TABLE"})) {
+                if (rs.next()) return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasColumn(Connection con, String table, String column) throws SQLException {
