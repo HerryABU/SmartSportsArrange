@@ -18,7 +18,12 @@ import com.sports.entity.user.User;
 @AllArgsConstructor
 @EntityListeners(MeetEntityListener.class)
 @Entity
-@Table(name = "class_info")
+@Table(name = "class_info",
+        // 届内唯一（非全校唯一）：顺延复制到新届时同名/同编码班级要在新届各存一份
+        uniqueConstraints = {
+                @UniqueConstraint(name = "ux_class_meet_name", columnNames = {"meet_id", "name"}),
+                @UniqueConstraint(name = "ux_class_meet_code", columnNames = {"meet_id", "code"})
+        })
 @SQLRestriction("deleted_at IS NULL")
 public class ClassInfo {
 
@@ -30,7 +35,7 @@ public class ClassInfo {
     @Column(name = "meet_id")
     private Long meetId;
 
-    @Column(length = 50, unique = true)
+    @Column(length = 50)
     private String name;
 
     @Column(length = 20)
@@ -44,7 +49,7 @@ public class ClassInfo {
     @Builder.Default
     private Integer classOrder = 0;
 
-    @Column(length = 20, unique = true)
+    @Column(length = 20)
     private String code;
 
     @Column(length = 50)

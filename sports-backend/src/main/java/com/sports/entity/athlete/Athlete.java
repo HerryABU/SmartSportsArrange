@@ -20,7 +20,16 @@ import com.sports.entity.clazz.ClassInfo;
 @AllArgsConstructor
 @EntityListeners(MeetEntityListener.class)
 @Entity
-@Table(name = "athlete", indexes = {
+@Table(name = "athlete",
+        // 唯一性必须限定在届内：顺延复制到新届时同一人/同一学号/同一身份证要在新届各存一份。
+        // 旧版的单列 unique=true 会跨届冲突（MySQL/PostgreSQL 新库顺延复制直接失败），
+        // 已升级的旧库由 UniqueConstraintMigration 自动迁移为含 meet_id 的复合唯一。
+        uniqueConstraints = {
+                @UniqueConstraint(name = "ux_athlete_meet_number", columnNames = {"meet_id", "number"}),
+                @UniqueConstraint(name = "ux_athlete_meet_student_id", columnNames = {"meet_id", "student_id"}),
+                @UniqueConstraint(name = "ux_athlete_meet_id_card", columnNames = {"meet_id", "id_card"})
+        },
+        indexes = {
         @Index(name = "idx_athlete_name", columnList = "name"),
         @Index(name = "idx_athlete_class_info_id", columnList = "class_info_id"),
         @Index(name = "idx_athlete_number", columnList = "number"),
@@ -91,10 +100,10 @@ public class Athlete {
     @JsonProperty("classNameInput")
     private String classNameInput;
 
-    @Column(length = 20, unique = true)
+    @Column(length = 20)
     private String number;
 
-    @Column(length = 50, unique = true)
+    @Column(length = 50)
     @JsonProperty("studentNo")
     private String studentId;
 
@@ -111,7 +120,7 @@ public class Athlete {
         }
     }
 
-    @Column(length = 18, unique = true)
+    @Column(length = 18)
     private String idCard;
 
     private LocalDate birthDate;
