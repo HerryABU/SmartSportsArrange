@@ -1181,13 +1181,14 @@ async function handleExport() {
 // ---- JSON 导入/导出（全字段往返） ----
 const importJsonUrl = apiBase() + '/events/import/json'
 
-// ---- 运动项目表（7列精简模板）：复用 /excel/import-with-mapping，固定列映射 ----
+// ---- 运动项目表（9列精简模板）：复用 /excel/import-with-mapping，固定列映射 ----
 // 列序与服务端 getTemplate("eventsimple") 完全一致：0项目代码/1项目名称/2每组人数/
-// 3每批组数/4项目类型/5场地号/6每批所需时间(分)；按此映射即可把模板原样导回，无需用户手动配列
+// 3每批组数/4项目类型/5场地号/6每批所需时间(分)/7性别/8最大报名人数；
+// 第 2 列「每组人数」必须落 maxPerHeat（决定组数/道数），后端在未显式给 teamMembers 时自动回退到它判团体
 const eventSimpleUploadData = {
   type: 'eventsimple',
   columnMap: JSON.stringify({
-    0: 'eventCode', 1: 'eventName', 2: 'teamMembers', 3: 'concurrency',
+    0: 'eventCode', 1: 'eventName', 2: 'maxPerHeat', 3: 'concurrency',
     4: 'category', 5: 'defaultVenueCode', 6: 'perBatchMinutes',
     7: 'gender', 8: 'maxParticipants',
   }),
