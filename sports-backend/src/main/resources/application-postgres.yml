@@ -1,0 +1,26 @@
+# ============================================================================
+# PostgreSQL 生产环境配置
+# ============================================================================
+# 使用方式：java -jar sports-1.0.0.jar --spring.profiles.active=postgres
+# 或设置环境变量：POSTGRES_URL, POSTGRES_USER, POSTGRES_PASS
+# 需先创建数据库（PostgreSQL 不能像 MySQL 那样随连接自动建库）：
+#   CREATE DATABASE sports_meet OWNER sports;
+# ============================================================================
+
+spring:
+  datasource:
+    # stringtype=unspecified：event.scoring_rules 是 JSON 列，Hibernate 以 String 绑定参数，
+    # 驱动默认按 varchar 发送会被 PostgreSQL 拒绝（column is of type json but expression is of type character varying）。
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/sports_meet?stringtype=unspecified}
+    driver-class-name: org.postgresql.Driver
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASS:postgres}
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          batch_size: 30
+        order_inserts: true

@@ -1,10 +1,11 @@
 # ============================================================================
 # 运动会智能编排系统 — 配置文件
 # ============================================================================
-# 三库支持，默认 SQLite（零配置）：
-#   java -jar sports-1.0.0.jar                          → SQLite（默认）
-#   java -jar sports-1.0.0.jar --spring.profiles.active=h2     → H2 文件模式
-#   java -jar sports-1.0.0.jar --spring.profiles.active=mysql  → MySQL 生产
+# 三库支持（SQLite / MySQL / PostgreSQL），默认 SQLite（零配置）：
+#   java -jar sports-1.0.0.jar                                    → SQLite（默认）
+#   java -jar sports-1.0.0.jar --spring.profiles.active=mysql     → MySQL 生产
+#   java -jar sports-1.0.0.jar --spring.profiles.active=postgres  → PostgreSQL 生产
+#   java -jar sports-1.0.0.jar --spring.profiles.active=h2        → H2 文件模式（开发可选）
 # ============================================================================
 
 spring:
