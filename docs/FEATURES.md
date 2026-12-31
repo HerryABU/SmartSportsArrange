@@ -588,3 +588,20 @@ GET /api/audit/logs?action=SCHEDULE_AUTO&limit=100
 - `/api/system/update/check` 公开只读、后端缓存 60 秒防 GitHub 限流；下载 / 安装仅 `ROLE_SUPER_ADMIN`；
 - 前端启动时静默检查，每 30 分钟最多一次，仅对超管弹通知；
 - 版本配置见 `application.yml` 的 `sports.update.*`（`enabled` / `repo` / `api-url` / `proxy` / 超时），可用 `SPORTS_UPDATE_API_URL` 环境变量覆盖启动脚本的 API 地址（内网镜像或 mock 验证）。
+
+### 25. 运动项目表额外别名库（业务表头直导）🏷️
+
+运动项目表（`eventsimple`）除模板 9 列外，额外支持一套业务工作簿常见表头，独立维护在 `ExcelAliasLibrary`（第二别名库，不改主别名表）：
+
+| 业务列名 | 落库字段 |
+|---|---|
+| 项目地点代码 / 项目地点编码 | `defaultVenueCode`（场地号） |
+| 项目地点 | `defaultVenue`（场地显示名） |
+| 组人数 | `maxPerHeat`（决定组数/道数，>1 标团体） |
+| 批次组数 | `concurrency`（每批组数） |
+| 批时间 | `perBatchMinutes`（每批所需时间） |
+| 场地容量 | `laneCount`（径赛跑道数，显式值优先于「每批组数」推导） |
+| 项目最大人数 | `maxParticipants` |
+| 项目实际人数 | `reportedHeadcount` |
+
+配合主表已认的「项目代码 / 项目名称 / 性别」，整套 11 列可直接在「批量导入」或多表导入中自动识别落库；匹配顺序为「主别名表精确 → 额外别名库精确 → 合并包含（最长优先）→ 全局别名」。另修复了「比赛项目」页「导入运动项目表」固定列映射把「每组人数」错落 `teamMembers` 的问题，现统一落 `maxPerHeat`。
