@@ -53,10 +53,11 @@ public final class SheetTypeResolver {
     }
 
     /** 参与表头指纹判定的候选类型（顺序即平局时的优先级）。 */
-    // headcount 放最后：它与 eventsimple 共用「项目编码 / 每组人数」，平局时让位于既有项目表；
-    // 只有当表头明确出现「上报人数/统计人数」时，headcount 才会以更高命中数胜出。
+    // headcount 排在 eventsimple 之前：它只有 3 列（项目编码/每组需要人数/上报人数），而 eventsimple
+    // 补上 reportedHeadcount 等字段后也认这三列 —— 平局必须归 headcount。真正的运动项目表列数更多
+    // （模板 9 列 / 业务别名 11 列），会以更高命中数胜出，不受影响。
     private static final List<String> CANDIDATES = List.of(
-            "grade", "class", "roster", "athlete", "event", "eventsimple", "venue", "signup", "registration", "athlete_signup", "score", "user", "headcount");
+            "grade", "class", "roster", "athlete", "event", "headcount", "eventsimple", "venue", "signup", "registration", "athlete_signup", "score", "user");
 
     private SheetTypeResolver() {
     }

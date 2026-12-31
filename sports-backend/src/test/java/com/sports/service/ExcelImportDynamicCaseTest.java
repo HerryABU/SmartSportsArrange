@@ -356,6 +356,40 @@ class ExcelImportDynamicCaseTest {
         assertFalse(ev.getOccupiesTrack(), "径赛本身不置 occupiesTrack");
     }
 
+    @Test
+    @DisplayName("运动项目表（额外别名库 11 列）：项目地点/组人数/批次组数/批时间/场地容量/最大人数/实际人数 全字段落库")
+    void eventsimpleAliasHeadersImportFullFields() {
+        when(eventRepository.existsByCode("EXA1")).thenReturn(false);
+        when(eventRepository.save(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        List<String> headers = List.of("项目代码", "项目名称", "项目地点代码", "项目地点", "组人数",
+                "批次组数", "批时间", "场地容量", "项目最大人数", "项目实际人数", "性别");
+        byte[] xlsx = ExcelTestDataFactory.xlsx(headers, new String[][]{
+                {"EXA1", "冒烟别名项目", "TRACK", "田径场", "4", "5", "25", "6", "40", "12", "男子组"}});
+        Map<String, String> autoMap =
+                com.sports.service.excel.SheetTypeResolver.autoColumnMap("eventsimple", headers);
+        Map<String, Object> result = excelService.importWithMapping(
+                file(xlsx, "运动项目表.xlsx"), mapping("eventsimple", autoMap));
+
+        assertEquals(1, result.get("success"), "别名列应全部识别并导入: " + result);
+        ArgumentCaptor<Event> cap = ArgumentCaptor.forClass(Event.class);
+        verify(eventRepository).save(cap.capture());
+        Event ev = cap.getValue();
+        assertEquals("EXA1", ev.getCode());
+        assertEquals("冒烟别名项目", ev.getName());
+        assertEquals("TRACK", ev.getDefaultVenueCode());
+        assertEquals("田径场", ev.getDefaultVenue());
+        assertEquals(4, ev.getMaxPerHeat().intValue());
+        assertEquals(4, ev.getTeamMembers().intValue());
+        assertTrue(ev.getTeam(), "组人数 4 > 1 应标记团体");
+        assertEquals(5, ev.getConcurrency().intValue());
+        assertEquals(25, ev.getPerBatchMinutes().intValue());
+        assertEquals(6, ev.getLaneCount().intValue(), "显式场地容量应优先于每批组数推导");
+        assertEquals(40, ev.getMaxParticipants().intValue());
+        assertEquals(12, ev.getReportedHeadcount().intValue());
+        assertEquals("男子组", ev.getGenderLimit());
+    }
+
     // ==================== 场地表（venue）导入 ====================
 
     @Test

@@ -127,8 +127,12 @@ public final class ExcelColumnMapping {
         eventSimpleFields.put("eventCode","项目代码"); eventSimpleFields.put("eventName","项目名称");
         eventSimpleFields.put("teamMembers","每组人数"); eventSimpleFields.put("maxPerHeat","每组需要人数"); eventSimpleFields.put("concurrency","每批组数");
         eventSimpleFields.put("category","项目类型"); eventSimpleFields.put("defaultVenueCode","场地号");
+        // 额外别名库对应的字段：项目地点（显示名）/ 场地容量（跑道数）/ 项目实际人数（上报人数）
+        eventSimpleFields.put("defaultVenue","项目地点");
         eventSimpleFields.put("perBatchMinutes","每批所需时间(分)");
+        eventSimpleFields.put("laneCount","场地容量");
         eventSimpleFields.put("gender","性别"); eventSimpleFields.put("maxParticipants","最大报名人数");
+        eventSimpleFields.put("reportedHeadcount","项目实际人数");
         TYPE_FIELDS.put("eventsimple", eventSimpleFields);
         // 人数统计表：组委会统一上报口径，按项目编码插更（重复行更新，不再整行跳过）。
         // 「每组需要人数」决定几组几道，「上报人数」是累计人数的权威值。
@@ -405,19 +409,29 @@ public final class ExcelColumnMapping {
     /**
      * 按「类型优先」匹配表头 → 该类型处理器读取的字段名（多表导入自动映射用）。
      *
-     * <p>顺序：① 类型专属别名表（精确 → 最长包含）→ ② 全局别名匹配。</p>
+     * <p>顺序：① 主别名表精确 → ② 额外别名库({@link ExcelAliasLibrary})精确 →
+     * ③ 两表合并的包含匹配（最长别名优先，平局取主表）→ ④ 全局别名匹配。</p>
      */
     public static String matchHeaderForType(String type, String header) {
         String s = normalize(header);
         if (s == null || s.isEmpty()) return null;
 
         Map<String, String> typeAliases = TYPE_COLUMN_ALIASES.get(type);
+        Map<String, String> extraAliases = ExcelAliasLibrary.aliasesOf(type);
+        // ① 主别名表精确匹配
         if (typeAliases != null) {
             for (Map.Entry<String, String> e : typeAliases.entrySet()) {
                 if (s.equals(normalize(e.getKey()))) return e.getValue();
             }
-            String best = null;
-            int bestLen = -1;
+        }
+        // ② 额外别名库精确匹配（必须先于包含匹配：否则「项目地点」会被主表的短别名「项目」抢走）
+        for (Map.Entry<String, String> e : extraAliases.entrySet()) {
+            if (s.equals(normalize(e.getKey()))) return e.getValue();
+        }
+        // ③ 包含匹配：主表在前、额外库在后，最长别名优先，平局保留先出现者
+        String best = null;
+        int bestLen = -1;
+        if (typeAliases != null) {
             for (Map.Entry<String, String> e : typeAliases.entrySet()) {
                 String a = normalize(e.getKey());
                 if (a == null || a.isEmpty()) continue;
@@ -428,8 +442,18 @@ public final class ExcelColumnMapping {
                     }
                 }
             }
-            if (best != null) return best;
         }
+        for (Map.Entry<String, String> e : extraAliases.entrySet()) {
+            String a = normalize(e.getKey());
+            if (a == null || a.isEmpty()) continue;
+            if (s.contains(a) || a.contains(s)) {
+                if (a.length() > bestLen) {
+                    bestLen = a.length();
+                    best = e.getValue();
+                }
+            }
+        }
+        if (best != null) return best;
         return matchColumnName(header);
     }
 

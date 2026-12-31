@@ -966,6 +966,10 @@ public class ExcelService {
         Integer concurrency = parseIntSafe(v.get("concurrency"), null);
         Integer perBatch = parseIntSafe(v.get("perBatchMinutes"), null);
         String venueCode = trimToNull(v.get("defaultVenueCode"));
+        // 项目地点（显示名）：额外别名库「项目地点」→ defaultVenue
+        String defaultVenue = trimToNull(v.get("defaultVenue"));
+        // 场地容量（径赛=跑道数）：额外别名库「场地容量」→ laneCount；显式给出时优先于「每批组数」推导
+        Integer capacity = parseIntSafe(v.get("laneCount"), null);
         // 「性别」列在精简模板里叫「性别」（不是「性别限制」）：两个键都认，避免整列性别丢失
         String gender = trimToNull(v.get("gender"));
         if (gender == null) {
@@ -973,11 +977,15 @@ public class ExcelService {
         }
         Integer maxParticipants = parseIntSafe(v.get("maxParticipants"), null);
 
-        // 7列精简模板不含「是否田径」列，由项目类型推断径赛/田赛/趣味/球类，复用现有字段
-        boolean isTrack = "径赛".equals(category);
+        // 7列精简模板不含「是否田径」列，由项目类型推断径赛/田赛/趣味/球类，复用现有字段；
+        // 项目类型留空时沿用实体默认 track=true（径赛口径），避免「场地容量/道次」被静默置 0
+        boolean isTrack = category == null || "径赛".equals(category);
         // 趣味运动会、球类 复用田赛逻辑（不占道次、并行分组）
         boolean isFun = "趣味运动会".equals(category) || "球类".equals(category);
-        Integer laneCount = isTrack ? (concurrency != null ? concurrency : 8) : 0;
+        // 场地容量优先；未给时径赛回退「每批组数」或 8 道，田赛/趣味固定 0
+        Integer laneCount = isTrack
+                ? (capacity != null && capacity > 0 ? capacity : (concurrency != null ? concurrency : 8))
+                : 0;
 
         Event.EventBuilder b = Event.builder()
                 .name(name).code(code)
@@ -987,6 +995,7 @@ public class ExcelService {
                 .concurrency(concurrency)
                 .perBatchMinutes(perBatch)
                 .defaultVenueCode(venueCode)
+                .defaultVenue(defaultVenue)
                 .genderLimit(gender)
                 .maxParticipants(maxParticipants)
                 .maxPerHeat(need != null && need > 0 ? need : (isTrack ? (concurrency != null && concurrency > 0 ? concurrency : 8) : 1))
