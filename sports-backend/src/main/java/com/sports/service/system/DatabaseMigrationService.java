@@ -20,10 +20,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.sports.common.web.BusinessException;
 
 /**
- * 数据库热迁移服务 — 支持 SQLite / MySQL 等主流数据库之间的相互迁移。
+ * 数据库热迁移服务 — 支持 SQLite / MySQL / PostgreSQL 之间的相互迁移。
  *
  * 迁移流程：备份源库 → 读取源库表结构 → 连接目标库 → 建表（类型映射）→ 迁数据 → 重建索引 → 写连接配置。
  * 迁移过程只读源库、写目标库，源库天然安全；失败时自动清理目标库残留并保留备份。
+ * 唯一约束随索引一起重建（含 meet_id 的届内复合唯一在迁移后保持同名，供自动迁移脚本识别）。
  */
 @Slf4j
 @Service
@@ -56,7 +57,7 @@ public class DatabaseMigrationService {
             info.put("product", md.getDatabaseProductName() + " " + md.getDatabaseProductVersion());
             info.put("username", md.getUserName());
 
-            List<String> tables = listTables(md);
+            List<String> tables = listTables(conn);
             info.put("tableCount", tables.size());
             info.put("tables", tables);
         } catch (Exception e) {
@@ -76,6 +77,11 @@ public class DatabaseMigrationService {
         mysql.put("label", "MySQL");
         mysql.put("desc", "生产环境推荐，需提供 MySQL 服务器连接");
         list.add(mysql);
+        Map<String, Object> postgres = new LinkedHashMap<>();
+        postgres.put("type", "postgres");
+        postgres.put("label", "PostgreSQL");
+        postgres.put("desc", "生产环境推荐，需提供 PostgreSQL 服务器连接（默认端口 5432）");
+        list.add(postgres);
         Map<String, Object> sqlite = new LinkedHashMap<>();
         sqlite.put("type", "sqlite");
         sqlite.put("label", "SQLite");
@@ -159,7 +165,7 @@ public class DatabaseMigrationService {
             task.step("读取源库表结构", 10);
             List<TableDef> tables;
             try (Connection src = dataSource.getConnection()) {
-                tables = readTables(src.getMetaData());
+                tables = readTables(src);
             }
             task.totalTables = tables.size();
             task.log("共读取 " + tables.size() + " 张表");
@@ -168,9 +174,24 @@ public class DatabaseMigrationService {
             task.step("连接目标数据库", 15);
             try (Connection dst = openTarget(target)) {
                 // 3.5 幂等前置校验：目标库若已存在同名表，拒绝迁移（避免 CREATE TABLE 中途失败或数据重复）
+                // 注意只检查「目标库当前 schema」：MySQL 的 getTables(null,…) 会返回同实例其它库的表，
+                // PostgreSQL 会返回全部 schema 的表，不过滤会把别的库误判成目标库已有表。
                 Set<String> existing = new HashSet<>();
+                String dstType = detectType(dst.getMetaData().getURL());
+                String dstCat = null, dstSchema = null;
+                try { dstCat = dst.getCatalog(); } catch (Exception ignored) { }
+                try { dstSchema = dst.getSchema(); } catch (Exception ignored) { }
                 try (ResultSet rs = dst.getMetaData().getTables(null, null, "%", new String[]{"TABLE"})) {
-                    while (rs.next()) existing.add(rs.getString("TABLE_NAME").toLowerCase(Locale.ROOT));
+                    while (rs.next()) {
+                        String schem = rs.getString("TABLE_SCHEM");
+                        String cat = rs.getString("TABLE_CAT");
+                        if ("mysql".equals(dstType) && dstCat != null && cat != null && !dstCat.equals(cat)) continue;
+                        if ("postgres".equals(dstType) && schem != null) {
+                            if (schem.equalsIgnoreCase("pg_catalog") || schem.equalsIgnoreCase("information_schema")) continue;
+                            if (dstSchema != null && !schem.equalsIgnoreCase(dstSchema)) continue;
+                        }
+                        existing.add(rs.getString("TABLE_NAME").toLowerCase(Locale.ROOT));
+                    }
                 }
                 for (TableDef t : tables) {
                     if (existing.contains(t.name.toLowerCase(Locale.ROOT))) {
@@ -228,6 +249,12 @@ public class DatabaseMigrationService {
                     }
                 }
 
+                // 6.5 PostgreSQL：迁移时显式写入了旧 id，自增序列要追平到 MAX(id)，否则后续 INSERT 会主键冲突
+                if ("postgres".equals(targetType)) {
+                    int n = resetPostgresSequences(dst, tables);
+                    task.log("已校准 " + n + " 张表的自增序列");
+                }
+
                 // 7. 写入连接配置
                 task.step("写入连接配置", 95);
                 writeDbConfig(target);
@@ -268,11 +295,25 @@ public class DatabaseMigrationService {
 
     // ==================== 核心：表结构读取 / DDL 生成 / 数据搬迁 ====================
 
-    private List<TableDef> readTables(DatabaseMetaData md) throws SQLException {
+    private List<TableDef> readTables(Connection con) throws SQLException {
+        DatabaseMetaData md = con.getMetaData();
+        String urlDialect = detectType(md.getURL());
         List<TableDef> tables = new ArrayList<>();
+        String curSchema = null;
+        try { curSchema = md.getConnection().getSchema(); } catch (Exception ignored) { }
+        String curCatalog = null;
+        try { curCatalog = md.getConnection().getCatalog(); } catch (Exception ignored) { }
         try (ResultSet rs = md.getTables(null, null, "%", new String[]{"TABLE"})) {
             while (rs.next()) {
                 String name = rs.getString("TABLE_NAME");
+                String schem = rs.getString("TABLE_SCHEM");
+                String cat = rs.getString("TABLE_CAT");
+                // 只读当前库/当前 schema：避免把系统表或同实例其它库的同名表一起搬走
+                if ("postgres".equals(urlDialect) && schem != null) {
+                    if (schem.equalsIgnoreCase("pg_catalog") || schem.equalsIgnoreCase("information_schema")) continue;
+                    if (curSchema != null && !schem.equalsIgnoreCase(curSchema)) continue;
+                }
+                if ("mysql".equals(urlDialect) && curCatalog != null && cat != null && !curCatalog.equals(cat)) continue;
                 tables.add(new TableDef(name));
             }
         }
@@ -291,6 +332,9 @@ public class DatabaseMigrationService {
                     t.columns.add(c);
                 }
             }
+            // SQLite：JDBC 元数据把 timestamp/date/boolean 等都报成文本/数值类型，
+            // 改用 PRAGMA table_info 的声明类型还原，否则迁到 MySQL/PG 会建成 TEXT 列且时间丢语义。
+            if ("sqlite".equals(urlDialect)) refineSqliteColumnTypes(con, t);
             // 主键
             Set<String> pks = new LinkedHashSet<>();
             try (ResultSet rs = md.getPrimaryKeys(null, null, t.name)) {
@@ -322,6 +366,74 @@ public class DatabaseMigrationService {
         return tables;
     }
 
+    /** SQLite 的声明类型（timestamp/date/boolean/varchar(n)/decimal(p,s)…）还原到 JDBC 类型码；
+     *  同时识别 {@code INTEGER PRIMARY KEY}（rowid 自增）为 autoIncrement，目标库才能建成自增主键。 */
+    private void refineSqliteColumnTypes(Connection con, TableDef t) throws SQLException {
+        Map<String, String> declared = new LinkedHashMap<>();
+        Map<String, Integer> pkMap = new LinkedHashMap<>();
+        try (Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA table_info(\"" + t.name + "\")")) {
+            while (rs.next()) {
+                String n = rs.getString("name");
+                String ty = rs.getString("type");
+                if (n != null) {
+                    String key = n.toLowerCase(Locale.ROOT);
+                    declared.put(key, ty == null ? "" : ty.trim().toLowerCase(Locale.ROOT));
+                    pkMap.put(key, rs.getInt("pk"));
+                }
+            }
+        }
+        for (ColumnDef c : t.columns) {
+            String key = c.name.toLowerCase(Locale.ROOT);
+            String d = declared.get(key);
+            if (d == null || d.isEmpty()) continue;
+            Integer pk = pkMap.get(key);
+            if (pk != null && pk == 1 && d.startsWith("int")) c.autoIncrement = true;
+            if (d.startsWith("timestamp") || d.startsWith("datetime")) {
+                c.jdbcType = Types.TIMESTAMP; c.typeName = "TIMESTAMP"; c.size = 0;
+            } else if (d.startsWith("date")) {
+                c.jdbcType = Types.DATE; c.typeName = "DATE"; c.size = 0;
+            } else if (d.startsWith("time")) {
+                c.jdbcType = Types.TIME; c.typeName = "TIME"; c.size = 0;
+            } else if (d.startsWith("bool")) {
+                c.jdbcType = Types.BOOLEAN; c.typeName = "BOOLEAN";
+            } else if (d.startsWith("bigint")) {
+                c.jdbcType = Types.BIGINT;
+            } else if (d.startsWith("int")) {
+                c.jdbcType = Types.INTEGER;
+            } else if (d.startsWith("decimal") || d.startsWith("numeric")) {
+                c.jdbcType = Types.DECIMAL;
+                int[] p = parseParenNumbers(d);
+                if (p.length > 0) c.size = p[0];
+                if (p.length > 1) c.scale = p[1];
+            } else if (d.startsWith("double") || d.startsWith("float") || d.startsWith("real")) {
+                c.jdbcType = Types.DOUBLE;
+            } else if (d.startsWith("blob")) {
+                c.jdbcType = Types.BLOB;
+            } else if (d.startsWith("varchar") || d.startsWith("char")) {
+                c.jdbcType = Types.VARCHAR;
+                int[] p = parseParenNumbers(d);
+                c.size = p.length > 0 && p[0] > 0 ? p[0] : 255;
+            } else if (d.startsWith("text") || d.startsWith("clob")) {
+                c.jdbcType = Types.LONGVARCHAR;
+            }
+        }
+    }
+
+    /** 解析 "varchar(50)" / "decimal(10,2)" 括号里的数字 */
+    private int[] parseParenNumbers(String s) {
+        int l = s.indexOf('('), r = s.indexOf(')');
+        if (l < 0 || r <= l) return new int[0];
+        String[] parts = s.substring(l + 1, r).split(",");
+        List<Integer> nums = new ArrayList<>();
+        for (String p : parts) {
+            try { nums.add(Integer.parseInt(p.trim())); } catch (Exception ignored) { }
+        }
+        int[] out = new int[nums.size()];
+        for (int i = 0; i < out.length; i++) out[i] = nums.get(i);
+        return out;
+    }
+
     private String buildCreateTable(TableDef t, String targetType) {
         StringBuilder sb = new StringBuilder("CREATE TABLE ");
         sb.append(q(targetType, t.name)).append(" (");
@@ -340,6 +452,9 @@ public class DatabaseMigrationService {
             if (singleAutoPk && c.autoIncrement) {
                 if ("mysql".equals(targetType)) {
                     col.append(" AUTO_INCREMENT");
+                } else if ("postgres".equals(targetType)) {
+                    // PostgreSQL：GENERATED BY DEFAULT AS IDENTITY 由序列自增，可显式写入旧 id
+                    col.append(" GENERATED BY DEFAULT AS IDENTITY");
                 } else {
                     // SQLite：INTEGER PRIMARY KEY AUTOINCREMENT（在列内声明）
                     col = new StringBuilder(q(targetType, c.name) + " INTEGER PRIMARY KEY AUTOINCREMENT");
@@ -358,8 +473,8 @@ public class DatabaseMigrationService {
             pk.append(String.join(", ", t.primaryKeys.stream().map(c -> q(targetType, c)).toList()));
             pk.append(")");
             parts.add(pk.toString());
-        } else if (singleAutoPk && "mysql".equals(targetType)) {
-            // MySQL 自增列需要声明主键
+        } else if (singleAutoPk && ("mysql".equals(targetType) || "postgres".equals(targetType))) {
+            // MySQL 自增列 / PostgreSQL IDENTITY 列需要声明主键
             StringBuilder pk = new StringBuilder("PRIMARY KEY (");
             pk.append(q(targetType, t.primaryKeys.get(0)));
             pk.append(")");
@@ -376,7 +491,17 @@ public class DatabaseMigrationService {
     }
 
     private String buildCreateIndex(TableDef t, IndexDef idx, String targetType) {
-        String idxName = "idx_" + t.name + "_" + idx.name.replaceAll("[^A-Za-z0-9_]", "_");
+        // 规范命名的唯一索引（ux_ / uk_ 开头，如 ux_athlete_meet_number）原样保留，
+        // 保证迁移到目标库后自动 schema 迁移能按列集合识别为「已是届内复合唯一」。
+        String raw = idx.name.replaceAll("[^A-Za-z0-9_]", "_");
+        boolean canonicalUnique = idx.unique && (raw.startsWith("ux_") || raw.startsWith("uk_"));
+        String idxName = canonicalUnique ? raw.toLowerCase(Locale.ROOT) : "idx_" + t.name + "_" + raw;
+        // PostgreSQL：唯一约束会自带同名唯一索引；若只建独立唯一索引，下次启动 Hibernate 添加同名
+        // 约束会撞名（relation already exists），故规范名唯一在 PG 上按 UNIQUE 约束落地。
+        if (canonicalUnique && "postgres".equals(targetType)) {
+            return "ALTER TABLE " + q(targetType, t.name) + " ADD CONSTRAINT " + q(targetType, idxName)
+                    + " UNIQUE (" + String.join(", ", idx.columns.stream().map(c -> q(targetType, c)).toList()) + ")";
+        }
         String unique = idx.unique ? "UNIQUE " : "";
         return "CREATE " + unique + "INDEX " + q(targetType, idxName)
                 + " ON " + q(targetType, t.name)
@@ -397,6 +522,7 @@ public class DatabaseMigrationService {
         insert.append(")");
 
         long count = 0;
+        boolean sqliteSrc = "sqlite".equals(srcType);
         try (Statement st = src.createStatement();
              ResultSet rs = st.executeQuery(selectSql);
              PreparedStatement ps = dst.prepareStatement(insert.toString())) {
@@ -404,16 +530,24 @@ public class DatabaseMigrationService {
             while (rs.next()) {
                 for (int i = 0; i < colNames.size(); i++) {
                     int jdbcType = colTypes.get(i);
-                    Object val;
                     if (isTemporal(jdbcType)) {
-                        val = rs.getTimestamp(i + 1);
-                    } else {
-                        val = rs.getObject(i + 1);
+                        // SQLite 把 timestamp/date 存成 epoch 毫秒整数，必须还原成真正的日期时间再写目标库
+                        Object raw = sqliteSrc ? rs.getObject(i + 1) : rs.getTimestamp(i + 1);
+                        Timestamp ts = toTimestamp(raw);
+                        if (ts == null) {
+                            ps.setNull(i + 1, jdbcType);
+                        } else if (jdbcType == Types.DATE) {
+                            ps.setDate(i + 1, new java.sql.Date(ts.getTime()));
+                        } else {
+                            ps.setTimestamp(i + 1, ts);
+                        }
+                        continue;
                     }
+                    Object val = rs.getObject(i + 1);
                     if (val == null) {
                         ps.setNull(i + 1, jdbcType);
-                    } else if (isTemporal(jdbcType) && val instanceof Timestamp) {
-                        ps.setTimestamp(i + 1, (Timestamp) val);
+                    } else if (jdbcType == Types.BOOLEAN || jdbcType == Types.BIT) {
+                        ps.setBoolean(i + 1, toBoolean(val));
                     } else {
                         ps.setObject(i + 1, val);
                     }
@@ -428,6 +562,58 @@ public class DatabaseMigrationService {
             if (batch > 0) ps.executeBatch();
         }
         return count;
+    }
+
+    /** 把 SQLite 的 epoch 毫秒数字 / ISO 字符串 / 原生 Timestamp 统一转成 Timestamp */
+    private Timestamp toTimestamp(Object raw) {
+        if (raw == null) return null;
+        if (raw instanceof Timestamp ts) return ts;
+        if (raw instanceof java.util.Date d) return new Timestamp(d.getTime());
+        if (raw instanceof Number n) return new Timestamp(n.longValue());
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s)) return null;
+        try {
+            if (s.matches("-?\\d+")) return new Timestamp(Long.parseLong(s));
+        } catch (Exception ignored) { }
+        try {
+            return Timestamp.valueOf(s.replace('T', ' '));
+        } catch (Exception ignored) { }
+        try {
+            return Timestamp.valueOf(java.time.LocalDateTime.parse(s));
+        } catch (Exception ignored) { }
+        try {
+            return Timestamp.valueOf(java.time.LocalDate.parse(s.length() >= 10 ? s.substring(0, 10) : s).atStartOfDay());
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private boolean toBoolean(Object v) {
+        if (v instanceof Boolean b) return b;
+        if (v instanceof Number n) return n.intValue() != 0;
+        String s = String.valueOf(v).trim().toLowerCase(Locale.ROOT);
+        return "1".equals(s) || "true".equals(s) || "yes".equals(s) || "t".equals(s);
+    }
+
+    /** 把 PostgreSQL 各表自增序列校准到 MAX(id)，使迁移后新插入不会撞旧 id。 */
+    private int resetPostgresSequences(Connection dst, List<TableDef> tables) {
+        int ok = 0;
+        for (TableDef t : tables) {
+            if (t.primaryKeys.size() != 1) continue;
+            String pk = t.primaryKeys.get(0);
+            if (!isAutoIncrement(t, pk)) continue;
+            String tbl = t.name.replace("'", "''");
+            String pkCol = pk.replace("'", "''");
+            String sql = "SELECT setval(pg_get_serial_sequence('" + tbl + "', '" + pkCol + "'), "
+                    + "COALESCE((SELECT MAX(" + q("postgres", pk) + ") FROM " + q("postgres", t.name) + "), 1), "
+                    + "(SELECT MAX(" + q("postgres", pk) + ") FROM " + q("postgres", t.name) + ") IS NOT NULL)";
+            try (Statement st = dst.createStatement()) {
+                st.execute(sql);
+                ok++;
+            } catch (Exception ex) {
+                log.warn("[db-migration] 校准序列 {} 失败（跳过）: {}", t.name, ex.getMessage());
+            }
+        }
+        return ok;
     }
 
     // ==================== 备份 / 回滚 / 配置 ====================
@@ -456,7 +642,7 @@ public class DatabaseMigrationService {
 
     /** 导出源库全部数据为 SQL 脚本（通用备份） */
     private void exportSqlBackup(Connection conn, File sqlFile) throws SQLException {
-        List<TableDef> tables = readTables(conn.getMetaData());
+        List<TableDef> tables = readTables(conn);
         String srcType = detectType(conn.getMetaData().getURL());
         try (java.io.PrintWriter pw = new java.io.PrintWriter(sqlFile, "UTF-8")) {
             for (TableDef t : tables) {
@@ -503,9 +689,21 @@ public class DatabaseMigrationService {
             String database = str(target.get("database"), "sports");
             user = str(target.get("username"), "root");
             pass = str(target.get("password"), "");
+            // 与 application-mysql.yml 口径一致：mysql-connector-j 26.x 只接受合法 Java 字符集名（UTF-8），
+            // 服务端字符集用 connectionCollation 指定 utf8mb4。
             url = "jdbc:mysql://" + host + ":" + port + "/" + database
-                    + "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true";
+                    + "?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci"
+                    + "&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true";
             Class.forName("com.mysql.cj.jdbc.Driver");
+        } else if ("postgres".equals(type)) {
+            String host = str(target.get("host"), "localhost");
+            String port = str(target.get("port"), "5432");
+            String database = str(target.get("database"), "sports_meet");
+            user = str(target.get("username"), "postgres");
+            pass = str(target.get("password"), "");
+            // stringtype=unspecified：json 列（event.scoring_rules）以 String 绑定时不会被 PG 类型拒绝
+            url = "jdbc:postgresql://" + host + ":" + port + "/" + database + "?stringtype=unspecified";
+            Class.forName("org.postgresql.Driver");
         } else if ("sqlite".equals(type)) {
             String file = str(target.get("file"), "./sports_meet.db");
             url = "jdbc:sqlite:" + file;
@@ -519,6 +717,30 @@ public class DatabaseMigrationService {
     // ==================== 类型映射 ====================
 
     private String mapType(String target, int jdbcType, int size, int scale) {
+        if ("postgres".equals(target)) {
+            return switch (jdbcType) {
+                case Types.TINYINT, Types.SMALLINT -> "SMALLINT";
+                case Types.INTEGER -> "INTEGER";
+                case Types.BIGINT -> "BIGINT";
+                case Types.BOOLEAN, Types.BIT -> "BOOLEAN";
+                case Types.FLOAT, Types.REAL -> "REAL";
+                case Types.DOUBLE -> "DOUBLE PRECISION";
+                case Types.DECIMAL, Types.NUMERIC -> {
+                    int precision = size > 0 ? Math.min(size, 65) : 38;
+                    int scaleVal = scale >= 0 ? Math.min(scale, precision) : 4;
+                    yield "NUMERIC(" + precision + "," + scaleVal + ")";
+                }
+                case Types.VARCHAR, Types.NVARCHAR ->
+                        size > 0 && size <= 10485760 ? "VARCHAR(" + Math.max(1, size) + ")" : "TEXT";
+                case Types.CHAR, Types.NCHAR -> "CHAR(" + Math.max(1, size) + ")";
+                case Types.LONGVARCHAR, Types.CLOB, Types.NCLOB -> "TEXT";
+                case Types.DATE -> "DATE";
+                case Types.TIME -> "TIME";
+                case Types.TIMESTAMP -> "TIMESTAMP";
+                case Types.BLOB, Types.LONGVARBINARY, Types.VARBINARY, Types.BINARY -> "BYTEA";
+                default -> "TEXT";
+            };
+        }
         if ("mysql".equals(target)) {
             return switch (jdbcType) {
                 case Types.TINYINT, Types.SMALLINT -> "SMALLINT";
@@ -583,15 +805,30 @@ public class DatabaseMigrationService {
         if (url == null) return "unknown";
         String l = url.toLowerCase();
         if (l.contains("sqlite")) return "sqlite";
+        if (l.contains("postgres")) return "postgres";
         if (l.contains("mysql")) return "mysql";
         if (l.contains("h2")) return "h2";
         return "unknown";
     }
 
-    private List<String> listTables(DatabaseMetaData md) throws SQLException {
+    private List<String> listTables(Connection con) throws SQLException {
         List<String> tables = new ArrayList<>();
+        DatabaseMetaData md = con.getMetaData();
+        String dialect = detectType(md.getURL());
+        String cat = null, schema = null;
+        try { cat = con.getCatalog(); } catch (Exception ignored) { }
+        try { schema = con.getSchema(); } catch (Exception ignored) { }
         try (ResultSet rs = md.getTables(null, null, "%", new String[]{"TABLE"})) {
-            while (rs.next()) tables.add(rs.getString("TABLE_NAME"));
+            while (rs.next()) {
+                if ("mysql".equals(dialect) && cat != null && rs.getString("TABLE_CAT") != null
+                        && !cat.equals(rs.getString("TABLE_CAT"))) continue;
+                String schem = rs.getString("TABLE_SCHEM");
+                if ("postgres".equals(dialect) && schem != null) {
+                    if (schema != null && !schem.equalsIgnoreCase(schema)) continue;
+                    if (schem.equalsIgnoreCase("pg_catalog") || schem.equalsIgnoreCase("information_schema")) continue;
+                }
+                tables.add(rs.getString("TABLE_NAME"));
+            }
         }
         return tables;
     }

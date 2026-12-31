@@ -469,7 +469,7 @@
           <div v-if="step === 0">
             <div class="target-cards">
               <div v-for="t in targetTypes" :key="t.type" class="target-card"
-                   :class="{ on: targetForm.type === t.type }" @click="targetForm.type = t.type">
+                   :class="{ on: targetForm.type === t.type }" @click="selectTargetType(t.type)">
                 <div class="target-name">{{ t.label }}</div>
                 <div class="target-desc">{{ t.desc }}</div>
               </div>
@@ -479,18 +479,18 @@
 
           <!-- Step 1：填写连接参数 -->
           <el-form v-if="step === 1" :model="targetForm" label-width="120px" style="max-width:520px">
-            <template v-if="targetForm.type === 'mysql'">
+            <template v-if="targetForm.type === 'mysql' || targetForm.type === 'postgres'">
               <el-form-item label="主机地址">
                 <el-input v-model="targetForm.host" placeholder="localhost / 127.0.0.1" />
               </el-form-item>
               <el-form-item label="端口">
-                <el-input v-model="targetForm.port" placeholder="3306" />
+                <el-input v-model="targetForm.port" :placeholder="targetForm.type === 'postgres' ? '5432' : '3306'" />
               </el-form-item>
               <el-form-item label="数据库名">
-                <el-input v-model="targetForm.database" placeholder="sports" />
+                <el-input v-model="targetForm.database" :placeholder="targetForm.type === 'postgres' ? 'sports_meet' : 'sports'" />
               </el-form-item>
               <el-form-item label="用户名">
-                <el-input v-model="targetForm.username" placeholder="root" />
+                <el-input v-model="targetForm.username" :placeholder="targetForm.type === 'postgres' ? 'postgres' : 'root'" />
               </el-form-item>
               <el-form-item label="密码">
                 <el-input v-model="targetForm.password" type="password" show-password placeholder="数据库密码" />
@@ -902,6 +902,18 @@ watch(() => migration.logs.length, async () => {
   if (el) el.scrollTop = el.scrollHeight
 })
 let progressTimer = null
+
+/** 选择目标库类型：在 MySQL ↔ PostgreSQL 间切换时同步默认端口，避免沿用上一个库的端口 */
+function selectTargetType(type) {
+  const prev = targetForm.type
+  targetForm.type = type
+  if (type === 'postgres' && (targetForm.port === '3306' || prev === 'mysql')) targetForm.port = '5432'
+  if (type === 'mysql' && (targetForm.port === '5432' || prev === 'postgres')) targetForm.port = '3306'
+  if (prev !== type) {
+    if (type === 'mysql') { targetForm.database = 'sports'; targetForm.username = 'root' }
+    else if (type === 'postgres') { targetForm.database = 'sports_meet'; targetForm.username = 'postgres' }
+  }
+}
 
 async function fetchDbMigrationInfo() {
   try {
