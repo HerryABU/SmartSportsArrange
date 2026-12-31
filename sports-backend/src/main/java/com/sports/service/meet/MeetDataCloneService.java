@@ -89,17 +89,9 @@ public class MeetDataCloneService {
                                         Map<String, Integer> counts) throws SQLException {
         Map<Long, Long> idMap = new LinkedHashMap<>();
         if (!tableExists(con, table) || !hasColumn(con, table, "meet_id")) return idMap;
-        StringBuilder cols = new StringBuilder();
-        List<String> colList = new ArrayList<>();
-        try (ResultSet rs = con.getMetaData().getColumns(null, null, table, null)) {
-            while (rs.next()) {
-                String c = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
-                if ("id".equals(c) || "meet_id".equals(c)) continue;
-                colList.add(c);
-            }
-        }
+        List<String> colList = columnsOf(con, table);
         if (colList.isEmpty()) return idMap;
-        for (String c : colList) { if (cols.length() > 0) cols.append(','); cols.append(c); }
+        String cols = String.join(",", colList);
 
         String select = "SELECT id, " + cols + " FROM " + table + " WHERE meet_id = " + from;
         String insert = "INSERT INTO " + table + " (" + cols + ", meet_id) VALUES ("
@@ -127,14 +119,7 @@ public class MeetDataCloneService {
                                           Map<Long, Long> classMap, Map<String, Integer> counts) throws SQLException {
         String table = "athlete";
         Map<Long, Long> idMap = new LinkedHashMap<>();
-        List<String> colList = new ArrayList<>();
-        try (ResultSet rs = con.getMetaData().getColumns(null, null, table, null)) {
-            while (rs.next()) {
-                String c = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
-                if ("id".equals(c) || "meet_id".equals(c)) continue;
-                colList.add(c);
-            }
-        }
+        List<String> colList = columnsOf(con, table);
         if (colList.isEmpty()) return idMap;
         String cols = String.join(",", colList);
         String insert = "INSERT INTO athlete (" + cols + ", meet_id) VALUES ("
@@ -170,14 +155,7 @@ public class MeetDataCloneService {
     private void cloneWithAthlete(Connection con, String table, Long from, Long to,
                                   Map<Long, Long> athleteMap, Map<String, Integer> counts) throws SQLException {
         if (!tableExists(con, table)) return;
-        List<String> colList = new ArrayList<>();
-        try (ResultSet rs = con.getMetaData().getColumns(null, null, table, null)) {
-            while (rs.next()) {
-                String c = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
-                if ("id".equals(c) || "meet_id".equals(c)) continue;
-                colList.add(c);
-            }
-        }
+        List<String> colList = columnsOf(con, table);
         if (colList.isEmpty()) return;
         String cols = String.join(",", colList);
         String insert = "INSERT INTO " + table + " (" + cols + ", meet_id) VALUES ("
@@ -207,6 +185,31 @@ public class MeetDataCloneService {
         counts.put(table, n);
     }
 
+    /**
+     * 取表的所有列（小写、去重、跳过 id / meet_id）。
+     * Windows 上 MySQL 单实例常有多个库同表名：getColumns(null,null,table,null) 会把其它库的列一起返回，
+     * 导致 INSERT 列重复（Column 'xxx' specified twice），必须按当前 catalog/schema 限定。
+     */
+    private List<String> columnsOf(Connection con, String table) throws SQLException {
+        List<String> colList = new ArrayList<>();
+        java.sql.DatabaseMetaData md = con.getMetaData();
+        String cat = null, schema = null;
+        try { cat = con.getCatalog(); } catch (Exception ignored) { }
+        try { schema = con.getSchema(); } catch (Exception ignored) { }
+        for (String t : new String[]{table, table.toUpperCase(Locale.ROOT)}) {
+            colList.clear();
+            try (ResultSet rs = md.getColumns(cat, schema, t, null)) {
+                while (rs.next()) {
+                    String c = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
+                    if ("id".equals(c) || "meet_id".equals(c)) continue;
+                    if (!colList.contains(c)) colList.add(c);
+                }
+            }
+            if (!colList.isEmpty()) break;
+        }
+        return colList;
+    }
+
     private boolean tableExists(Connection con, String table) throws SQLException {
         // sqlite_master 只有 SQLite 有；MySQL / PostgreSQL / H2 走 JDBC 元数据（H2 未加引号的表名存为大写）
         String product = con.getMetaData().getDatabaseProductName();
@@ -218,8 +221,11 @@ public class MeetDataCloneService {
             }
         }
         java.sql.DatabaseMetaData md = con.getMetaData();
+        String cat = null, schema = null;
+        try { cat = con.getCatalog(); } catch (Exception ignored) { }
+        try { schema = con.getSchema(); } catch (Exception ignored) { }
         for (String candidate : new String[]{table, table.toUpperCase(Locale.ROOT)}) {
-            try (ResultSet rs = md.getTables(null, null, candidate, new String[]{"TABLE"})) {
+            try (ResultSet rs = md.getTables(cat, schema, candidate, new String[]{"TABLE"})) {
                 if (rs.next()) return true;
             }
         }
@@ -227,8 +233,17 @@ public class MeetDataCloneService {
     }
 
     private boolean hasColumn(Connection con, String table, String column) throws SQLException {
-        try (ResultSet rs = con.getMetaData().getColumns(null, null, table, column)) {
-            return rs.next();
+        java.sql.DatabaseMetaData md = con.getMetaData();
+        String cat = null, schema = null;
+        try { cat = con.getCatalog(); } catch (Exception ignored) { }
+        try { schema = con.getSchema(); } catch (Exception ignored) { }
+        for (String t : new String[]{table, table.toUpperCase(Locale.ROOT)}) {
+            for (String c : new String[]{column, column.toUpperCase(Locale.ROOT)}) {
+                try (ResultSet rs = md.getColumns(cat, schema, t, c)) {
+                    if (rs.next()) return true;
+                }
+            }
         }
+        return false;
     }
 }
