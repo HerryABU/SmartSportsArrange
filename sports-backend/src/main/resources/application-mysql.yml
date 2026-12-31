@@ -7,7 +7,9 @@
 
 spring:
   datasource:
-    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/sports_meet?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true}
+    # characterEncoding 必须是合法 Java 字符集名（mysql-connector-j 26.x 不接受 utf8mb4，
+    # 会抛 Unsupported character encoding）；服务端字符集靠 connectionCollation 指定 utf8mb4。
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/sports_meet?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${MYSQL_USER:root}
     password: ${MYSQL_PASS:root}
