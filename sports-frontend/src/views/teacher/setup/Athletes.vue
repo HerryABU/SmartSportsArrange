@@ -320,7 +320,7 @@ import { Search, Plus, Edit, Delete, Upload, Download, DocumentCopy, List } from
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { downloadApi } from '@/utils/download'
-import ImportPreview from '@/components/ImportPreview.vue'
+import ImportPreview from '@/components/common/ImportPreview.vue'
 
 // ==================== 响应式数据 ====================
 

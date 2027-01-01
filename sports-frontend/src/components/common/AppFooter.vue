@@ -10,7 +10,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import pkg from '../../package.json'
+import pkg from '../../../package.json'
 import { fetchAppVersion } from '@/utils/appVersion'
 
 /**

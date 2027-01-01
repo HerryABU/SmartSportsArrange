@@ -32,8 +32,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessageBox } from 'element-plus'
 import { HomeFilled, Calendar, Trophy, List, User } from '@element-plus/icons-vue'
-import AppFooter from '@/components/AppFooter.vue'
-import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
+import AppFooter from '@/components/common/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
 
 const route = useRoute(); const router = useRouter()
 const authStore = useAuthStore()

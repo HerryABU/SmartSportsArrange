@@ -65,9 +65,9 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { HomeFilled, Medal, Reading, Expand } from '@element-plus/icons-vue'
-import NotificationBell from '@/components/NotificationBell.vue'
-import AppFooter from '@/components/AppFooter.vue'
-import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
+import NotificationBell from '@/components/common/NotificationBell.vue'
+import AppFooter from '@/components/common/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
 
 const route = useRoute()
 const router = useRouter()

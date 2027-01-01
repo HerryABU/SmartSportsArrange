@@ -767,8 +767,8 @@ import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { downloadApi } from '@/utils/download'
 import { useAuthStore } from '@/stores/auth'
-import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
-import UpdatePanel from '@/components/UpdatePanel.vue'
+import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
+import UpdatePanel from '@/components/update/UpdatePanel.vue'
 
 const authStore = useAuthStore()
 const loading = ref(false)

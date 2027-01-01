@@ -82,9 +82,9 @@ import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Expand } from '@element-plus/icons-vue'
 import request from '@/utils/request'
-import NotificationBell from '@/components/NotificationBell.vue'
-import AppFooter from '@/components/AppFooter.vue'
-import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
+import NotificationBell from '@/components/common/NotificationBell.vue'
+import AppFooter from '@/components/common/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
 
 const route = useRoute(); const router = useRouter(); const authStore = useAuthStore()
 const activeMenu = ref('/class-teacher/dashboard'); const title = computed(()=>route.meta?.title||'')

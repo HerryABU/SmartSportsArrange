@@ -1042,7 +1042,7 @@ import axios from 'axios'
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { downloadApi } from '@/utils/download'
-import ProtectionManage from '@/components/ProtectionManage.vue'
+import ProtectionManage from '@/components/common/ProtectionManage.vue'
 
 const loading = ref(false)
 const arranging = ref(false)

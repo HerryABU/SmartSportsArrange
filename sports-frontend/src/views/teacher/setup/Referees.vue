@@ -102,7 +102,7 @@ import { Plus, Upload, DocumentCopy, Key, Calendar } from '@element-plus/icons-v
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { useAuthStore } from '@/stores/auth'
-import ProtectionManage from '@/components/ProtectionManage.vue'
+import ProtectionManage from '@/components/common/ProtectionManage.vue'
 
 const authStore = useAuthStore()
 const loading = ref(false)

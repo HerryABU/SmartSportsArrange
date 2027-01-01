@@ -177,10 +177,10 @@ import { useAppStore } from '@/stores/app'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Expand, Guide, Location, Medal, Collection, WarningFilled, Document, Trophy } from '@element-plus/icons-vue'
 import request from '@/utils/request'
-import OnboardingGuide from '@/components/OnboardingGuide.vue'
-import NotificationBell from '@/components/NotificationBell.vue'
-import AppFooter from '@/components/AppFooter.vue'
-import LoginSecurityDrawer from '@/components/LoginSecurityDrawer.vue'
+import OnboardingGuide from '@/components/guide/OnboardingGuide.vue'
+import NotificationBell from '@/components/common/NotificationBell.vue'
+import AppFooter from '@/components/common/AppFooter.vue'
+import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
 
 const route = useRoute(); const router = useRouter(); const authStore = useAuthStore()
 const appStore = useAppStore()
