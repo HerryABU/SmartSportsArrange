@@ -14,14 +14,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,15 +35,13 @@ public class AuthService {
     private final LoginLogService loginLogService;
     private final LoginAnomalyDetector anomalyDetector;
     private final SaasAccessService saasAccessService;
-    private final JdbcTemplate jdbcTemplate;
 
     /**
      * 用户登录：JWT 仅通过 HttpOnly Cookie 下发；记录登录日志与异常环境告警。
      *
-     * <p>暂停类级长事务：避免 MariaDB REPEATABLE READ 下「先读 sys_user 再写 last_login」
-     * 引发 ER1020 快照冲突，也避免 SQLite WAL 下嵌套写锁。</p>
+     * <p>登录主流程只读 sys_user，不回写 last_login：避免 MariaDB REPEATABLE READ 下
+     * 「先读 sys_user 再写同一行」引发 ER1020 快照冲突，最后登录时间以 login_log 为准。</p>
      */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LoginResponse login(LoginRequest request, HttpServletRequest httpRequest,
                                HttpServletResponse httpResponse) {
         User user = userRepository.findByUsername(request.getUsername())
@@ -63,9 +57,6 @@ public class AuthService {
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BadCredentialsException("用户名或密码错误");
         }
-
-        // 更新最后登录时间：单语句 autocommit 写入且失败降级，绝不阻断登录主流程
-        touchLastLogin(user.getId());
 
         String jti = UUID.randomUUID().toString();
         String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getUsername(), user.getRole(), jti);
@@ -83,20 +74,6 @@ public class AuthService {
                 .user(userInfo(user))
                 .anomaly(toAnomaly(risk))
                 .build();
-    }
-
-    /** last_login 为展示字段，单语句更新并最多重试 3 次，失败仅告警不影响登录 */
-    private void touchLastLogin(Long userId) {
-        for (int i = 0; i < 3; i++) {
-            try {
-                jdbcTemplate.update(
-                        "UPDATE sys_user SET last_login=? WHERE id=? AND deleted_at IS NULL",
-                        java.sql.Timestamp.valueOf(LocalDateTime.now()), userId);
-                return;
-            } catch (DataAccessException e) {
-                if (i == 2) log.warn("更新 last_login 失败（不影响登录）: {}", e.getMessage());
-            }
-        }
     }
 
     /** 登录失败时由 Controller 调用（例如未知用户名） */
