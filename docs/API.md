@@ -1,12 +1,12 @@
 # 📡 API 接口完整参考
 
-> SmartSportsArrange 全部后端接口（40 个 Controller / 317 个端点），统一前缀 `/api`；公共约定见「通用约定」。
+> SmartSportsArrange 全部后端接口（43 个 Controller / 324 个端点），统一前缀 `/api`；公共约定见「通用约定」。
 >
 > 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ---
 
-后端共 **40 个 Controller、317 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
+后端共 **43 个 Controller、324 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
 
 ### 通用约定
 
@@ -898,26 +898,28 @@ flowchart LR
 
 ### 33. SaaS 组织管理 Organizations
 
-前缀 `/api/saas/organizations`，3 个端点；仅 `sports.saas.enabled=true` 时可用。
+前缀 `/api/saas/organizations`，4 个端点；仅 `sports.saas.enabled=true` 时可用。组织表显式保留 `region_code`（组织代码）与 `unit_code`（单位代码）两列。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
-| GET | `/api/saas/organizations` | — | SA/RA/UA | 组织列表（超管全部、地区看下级、单位看自己） |
-| POST | `/api/saas/organizations/apply` | Body `{code, name, level, parentId?, parentCode?, contact?, remark?}` | 已认证 | 申请地区/单位组织，默认 `PENDING` |
-| POST | `/api/saas/organizations/{id}/review` | Body `{approve, reason?}` | SA | 服务器管理员审核组织入驻 |
+| GET | `/api/saas/organizations` | — | SA/RA/UA | 组织列表（超管全部、地区看本地区及全部下级、单位看自己），含 `regionCode` / `unitCode` / `leagueEnabled` |
+| POST | `/api/saas/organizations/apply` | Body `{code, name, level, parentId?, parentCode?, contact?, remark?}` | 已认证 | 申请地区/单位组织，自动落库组织代码与单位代码，默认 `PENDING` |
+| POST | `/api/saas/organizations/{id}/review` | Body `{approve, reason?}` | SA/RA | 超管审核全部；区域管理员审核本地区下属单位 |
+| POST | `/api/saas/organizations/{id}/league` | Body `{leagueEnabled, leagueMeetId?}` | SA/RA | 地区组织联赛开关（超管或本地区管理员） |
 
 ---
 
 ### 34. SaaS 地区导出 Exports
 
-前缀 `/api/saas/exports`，6 个端点；申请 → 审核 → 生成 → 下载。导出包含数据库快照 + 分层日志目录 + `manifest.json`，默认有效期 14 天并自动清理。
+前缀 `/api/saas/exports`，7 个端点；申请 → 审核 → 生成（同步 / 异步）→ 下载。导出包含数据库快照 + 分层日志目录 + `manifest.json`，默认有效期 14 天并自动清理。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
 | GET | `/api/saas/exports` | — | SA/RA/UA | 申请列表（含状态与有效期） |
 | POST | `/api/saas/exports` | Body `{format: SQLITE | MYSQL, organizationId?}` | SA/RA | 地区申请导出全部内容 |
 | POST | `/api/saas/exports/{id}/review` | Body `{approve, reason?}` | SA | 审核通过 / 驳回 |
-| POST | `/api/saas/exports/{id}/generate` | — | SA | 生成数据库+日志压缩包 |
+| POST | `/api/saas/exports/{id}/generate` | — | SA | 同步生成数据库+日志压缩包 |
+| POST | `/api/saas/exports/{id}/generate-async` | — | SA | 提交异步生成任务，返回 `taskId` 供 `/api/saas/tasks/{id}` 轮询 |
 | GET | `/api/saas/exports/{id}/download` | — | SA/RA | 下载未过期压缩包 |
 | GET | `/api/saas/exports/logs` | — | SA/RA/UA | 分类日志目录与分层归档清单 |
 
@@ -933,5 +935,37 @@ flowchart LR
 | GET | `/api/saas/onboarding` | — | SA/RA/UA | 入驻申请与扫描摘要列表 |
 | POST | `/api/saas/onboarding` | multipart `{file, organizationCode, organizationName?, contact?}` | SA/RA | 上传压缩包并执行安全扫描 |
 | POST | `/api/saas/onboarding/{id}/review` | Body `{approve, reason?}` | SA | 审核通过后按白名单重打包归档 |
+
+---
+
+### 36. SaaS 异步任务 Tasks
+
+前缀 `/api/saas/tasks`，2 个端点；跟踪导出包生成、入驻扫描等异步任务状态与进度。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/tasks` | — | SA/RA/UA | 任务列表（超管全部、地区本组织），含 `status` / `progress` / `message` |
+| GET | `/api/saas/tasks/{id}` | — | SA/RA/UA | 查询单个任务进度（`PENDING` / `RUNNING` / `SUCCESS` / `FAILED`） |
+
+---
+
+### 37. SaaS 服务器总览 Overview
+
+前缀 `/api/saas/overview`，1 个端点，仅 SA。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/overview` | — | SA | 聚合服务运行（版本/运行时长/JVM/磁盘）、数据库（类型/表数/核心表行数/连接地址脱敏）、组织统计与代码、导出下载请求、异步任务、入驻上传扫描与日志归档 |
+
+---
+
+### 38. SaaS 地区联赛 Leagues
+
+前缀 `/api/saas/leagues`，2 个端点；地区管理员决定是否举办跨单位联赛，开启后建立并激活联赛届，直接进入编排逻辑。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/leagues` | — | SA/RA | 可见地区组织的联赛配置与下属单位数 |
+| POST | `/api/saas/leagues/start` | Body `{regionOrgId?, leagueName?, season?, location?}` | SA/RA | 创建或复用联赛届并激活为当前届，返回 `meetId` / `arrangeUrl` / 参与单位清单 |
 
 > 权限缩写：`SA`=`ROLE_SUPER_ADMIN`，`RA`=`ROLE_REGION_ADMIN`，`UA`=`ROLE_UNIT_ADMIN`，`T`=`ROLE_TEACHER`。

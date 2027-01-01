@@ -123,13 +123,13 @@ erDiagram
 
 ---
 
-## 2. 表清单（28 张）
+## 2. 表清单（29 张）
 
 ### 2.1 用户与权限
 
 | 表 | 说明 | 主要字段 |
 |----|------|----------|
-| `sys_user` | 用户 / 账号 / 角色（BCrypt 加密） | `username`（全局唯一）、`password`、`role`（SUPER_ADMIN / REGION_ADMIN / UNIT_ADMIN / TEACHER / CLASS_TEACHER / STUDENT / REFEREE）、`org_id`、`org_code`、`name`、`phone`、`avatar`、`last_login`、`status`、软删 `deleted_at` |
+| `sys_user` | 用户 / 账号 / 角色（BCrypt 加密） | `username`（全局唯一）、`password`、`role`（SUPER_ADMIN / REGION_ADMIN / UNIT_ADMIN / TEACHER / CLASS_TEACHER / STUDENT / REFEREE）、`org_id`、`org_code`、`region_code`（组织代码）、`unit_code`（单位代码）、`name`、`phone`、`avatar`、`last_login`、`status`、软删 `deleted_at` |
 | `login_log` | 登录日志与令牌吊销记录 | `user_id`、`username`、`role`、`status`、`ip`、`user_agent`、`browser`、`os`、`device`、`device_fingerprint`、`risk_level`、`is_abnormal`、`anomaly_reason`、`jti`、`revoked`、`logged_out_at` |
 | `operation_log` | 操作日志（`/api/system/logs`） | `user_id`、`username`、`operation`、`module`、`target`、`request_url`、`request_method`、`request_params`、`response_status`、`ip_address`、`duration`、`error_msg` |
 | `audit_log` | 业务审计留痕 | `action`、`target_type`、`target_id`、`detail`、`operator` |
@@ -138,7 +138,7 @@ erDiagram
 
 | 表 | 说明 | 主要字段 |
 |----|------|----------|
-| `sports_meet` | 届 / 运动会（数据库一等公民） | `edition`、`season`、`year`、`name`、`location`、`active`（当前届）、`startDate`、`endDate`、`remark` |
+| `sports_meet` | 届 / 运动会（数据库一等公民） | `edition`、`season`、`year`、`name`、`location`、`active`（当前届）、`startDate`、`endDate`、`region_code`（组织代码）、`unit_code`（单位代码）、`league_enabled`、`league_name`、`remark` |
 | `system_config` | 系统配置（JSON 值） | `config_key`（全局唯一）、`config_value`、`config_type`、`description` |
 | `notification` | 站内信通知 | `meet_id`、`recipient_user_id`、`recipient_role`、`title`、`content`、`type`、`isRead` |
 | `admin_time_protection` | 行政时间保护（规避时间） | `meet_id`、`target_type`（GLOBAL / TEACHER / REFEREE）、`target_id`、`target_name`、`day`、`start_time`、`end_time`、`reason`、`enabled` |
@@ -178,9 +178,17 @@ erDiagram
 
 | 表 | 说明 | 主要字段 |
 |----|------|----------|
-| `saas_organization` | 服务器 / 地区 / 单位三级组织 | `code`（全局唯一）、`name`、`level`（SERVER/REGION/UNIT）、`parent_id`、`parent_code`、`status`（PENDING/ACTIVE/REJECTED）、`contact`、`remark`、软删 `deleted_at` |
+| `saas_organization` | 服务器 / 地区 / 单位三级组织 | `code`（全局唯一）、`name`、`level`（SERVER/REGION/UNIT）、`parent_id`、`parent_code`、`region_code`（组织代码）、`unit_code`（单位代码）、`league_enabled`、`league_meet_id`、`status`（PENDING/ACTIVE/REJECTED）、`contact`、`remark`、软删 `deleted_at` |
 | `saas_export_request` | 地区导出申请、审核与产物 | `organization_id`、`format`（SQLITE/MYSQL）、`status`（PENDING/APPROVED/REJECTED/GENERATING/READY/EXPIRED/FAILED）、`archive_path`、`archive_name`、`log_manifest`、`expires_at`、`reviewed_by` |
 | `saas_onboarding_request` | 地区入驻上传压缩包扫描与审核 | `organization_code`、`original_name`、`staging_path`、`archive_path`、`status`（PENDING/APPROVED/REJECTED/ARCHIVED）、`scan_summary`、`reject_reason`、`reviewed_by` |
+| `saas_async_task` | SaaS 异步任务状态跟踪 | `task_type`（EXPORT_GENERATE / ONBOARDING_SCAN）、`ref_id`、`organization_code`、`status`（PENDING/RUNNING/SUCCESS/FAILED）、`progress`、`message`、`result_path`、`created_by`、`started_at`、`finished_at` |
+
+**组织代码 / 单位代码口径**（`region_code` / `unit_code` 显式落库于 `saas_organization`、`sys_user`、`sports_meet`）：
+
+- `REGION` 行：`region_code = code`、`unit_code = NULL`；
+- `UNIT` 行：`region_code = 所属上级地区 code`（无上级时为空）、`unit_code = code`；
+- `SERVER` 行：两列均为空；
+- 用户与届在组织申请 / 创建 / 联赛启办时按上述口径写入，启动期 `SaasColumnMigration` 幂等补列并回填历史数据。
 
 ---
 
@@ -211,7 +219,8 @@ erDiagram
 ```mermaid
 flowchart TB
     A["应用启动"] --> B["Hibernate ddl-auto: update<br/>按实体建表 / 补列"]
-    B --> C{"数据库类型"}
+    B --> S["SaasColumnMigration @Order(10)<br/>补 region_code / unit_code / league_enabled 等列<br/>回填历史组织与用户代码"]
+    S --> C{"数据库类型"}
     C -- SQLite --> D["MeetIsolationMigration<br/>补 meet_id 列并回填 / 重建表剥离列级 UNIQUE"]
     C -- 任意 --> E["SqliteConstraintInitializer<br/>SQLite 专属唯一索引落地"]
     D --> F["UniqueConstraintMigration<br/>幂等删除旧单列唯一与旧复合唯一<br/>补齐 ux_* 届内复合唯一"]
@@ -222,6 +231,7 @@ flowchart TB
 
 | 组件 | 作用域 | 职责 |
 |------|--------|------|
+| `SaasColumnMigration` | 全部 | 启动期按 catalog/schema 定位表，幂等补 `region_code` / `unit_code` / `league_enabled` / `league_meet_id` / `league_name` 列并回填历史组织、用户代码；SQLite 用 `DEFAULT 0` 规避 `FALSE` 字面量限制 |
 | `SqliteForeignKeyMigrator` | SQLite | 初始化期补建外键（SQLite 加列 / 建表限制） |
 | `SqliteConstraintInitializer` | SQLite | 以 `ux_*` 规范名创建唯一索引（SQLite 无法用 `@UniqueConstraint` 落地） |
 | `MeetIsolationMigration` | SQLite | 历史库补 `meet_id` 列并回填、重建表剥离列级 UNIQUE、建复合唯一索引与届索引 |
