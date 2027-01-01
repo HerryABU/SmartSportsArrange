@@ -11,7 +11,9 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -75,16 +77,42 @@ public class SaasColumnMigration implements CommandLineRunner {
             }
 
             // 回填组织表的上级代码、组织代码 / 单位代码
+            // MySQL 禁止 UPDATE 目标表同时出现在 FROM 子查询中，改由 Java 侧读取后按 id 逐行幂等回填
             if (tableExists(con, "saas_organization")) {
-                st.executeUpdate("UPDATE saas_organization SET parent_code = ("
-                        + "SELECT p.code FROM saas_organization p WHERE p.id = saas_organization.parent_id"
-                        + ") WHERE parent_code IS NULL AND parent_id IS NOT NULL");
-                st.executeUpdate("UPDATE saas_organization SET region_code = CASE "
-                        + "WHEN level = 'REGION' THEN code "
-                        + "WHEN level = 'UNIT' THEN parent_code END "
-                        + "WHERE region_code IS NULL");
-                st.executeUpdate("UPDATE saas_organization SET unit_code = code "
-                        + "WHERE level = 'UNIT' AND unit_code IS NULL");
+                Map<Long, String> codeById = new LinkedHashMap<>();
+                List<Object[]> rows = new ArrayList<>();
+                try (ResultSet rs = st.executeQuery("SELECT id, code, level, parent_id, parent_code, region_code, unit_code FROM saas_organization")) {
+                    while (rs.next()) {
+                        long id = rs.getLong(1);
+                        String code = rs.getString(2);
+                        codeById.put(id, code);
+                        rows.add(new Object[]{
+                                id, code, rs.getString(3), rs.getObject(4),
+                                rs.getString(5), rs.getString(6), rs.getString(7)
+                        });
+                    }
+                }
+                for (Object[] row : rows) {
+                    long id = ((Number) row[0]).longValue();
+                    String code = (String) row[1];
+                    String level = (String) row[2];
+                    Long parentId = row[3] == null ? null : ((Number) row[3]).longValue();
+                    String parentCode = (String) row[4];
+                    String resolvedParent = parentCode == null || parentCode.isBlank()
+                            ? (parentId == null ? null : codeById.get(parentId)) : parentCode;
+                    String regionCode = (String) row[5];
+                    String unitCode = (String) row[6];
+                    if ((parentCode == null || parentCode.isBlank()) && resolvedParent != null) {
+                        st.executeUpdate("UPDATE saas_organization SET parent_code='" + esc(resolvedParent) + "' WHERE id=" + id);
+                    }
+                    if ((regionCode == null || regionCode.isBlank())) {
+                        String expected = "REGION".equals(level) ? code : ("UNIT".equals(level) ? resolvedParent : null);
+                        if (expected != null) st.executeUpdate("UPDATE saas_organization SET region_code='" + esc(expected) + "' WHERE id=" + id);
+                    }
+                    if ((unitCode == null || unitCode.isBlank()) && "UNIT".equals(level)) {
+                        st.executeUpdate("UPDATE saas_organization SET unit_code='" + esc(code) + "' WHERE id=" + id);
+                    }
+                }
             }
             // 回填用户表的组织代码 / 单位代码
             if (tableExists(con, "sys_user") && tableExists(con, "saas_organization")) {
@@ -100,6 +128,8 @@ public class SaasColumnMigration implements CommandLineRunner {
             log.error("[saas-migration] SaaS 列补齐失败: {}", e.getMessage(), e);
         }
     }
+
+    private static String esc(String v) { return v == null ? "" : v.replace("'", "''"); }
 
     private static String dialectOf(Connection con) {
         try {
