@@ -91,7 +91,7 @@ public class MeetDataCloneService {
         if (!tableExists(con, table) || !hasColumn(con, table, "meet_id")) return idMap;
         List<String> colList = columnsOf(con, table);
         if (colList.isEmpty()) return idMap;
-        String cols = String.join(",", colList);
+        String cols = quoteAll(con, colList);
 
         String select = "SELECT id, " + cols + " FROM " + table + " WHERE meet_id = " + from;
         String insert = "INSERT INTO " + table + " (" + cols + ", meet_id) VALUES ("
@@ -121,7 +121,7 @@ public class MeetDataCloneService {
         Map<Long, Long> idMap = new LinkedHashMap<>();
         List<String> colList = columnsOf(con, table);
         if (colList.isEmpty()) return idMap;
-        String cols = String.join(",", colList);
+        String cols = quoteAll(con, colList);
         String insert = "INSERT INTO athlete (" + cols + ", meet_id) VALUES ("
                 + String.join(",", Collections.nCopies(colList.size() + 1, "?")) + ")";
         int n = 0;
@@ -157,7 +157,7 @@ public class MeetDataCloneService {
         if (!tableExists(con, table)) return;
         List<String> colList = columnsOf(con, table);
         if (colList.isEmpty()) return;
-        String cols = String.join(",", colList);
+        String cols = quoteAll(con, colList);
         String insert = "INSERT INTO " + table + " (" + cols + ", meet_id) VALUES ("
                 + String.join(",", Collections.nCopies(colList.size() + 1, "?")) + ")";
         int n = 0;
@@ -183,6 +183,14 @@ public class MeetDataCloneService {
             }
         }
         counts.put(table, n);
+    }
+
+    /** 按方言引用列名，避免 MySQL 8 保留字（如 parade_score.rank）在顺延复制 SQL 中语法错误。 */
+    private String quoteAll(Connection con, List<String> cols) throws SQLException {
+        String product = con.getMetaData().getDatabaseProductName();
+        boolean mysql = product != null && product.toLowerCase(Locale.ROOT).contains("mysql");
+        String q = mysql ? "`" : "\"";
+        return cols.stream().map(c -> q + c + q).collect(java.util.stream.Collectors.joining(","));
     }
 
     /**
