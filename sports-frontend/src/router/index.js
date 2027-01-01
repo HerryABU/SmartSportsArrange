@@ -353,9 +353,11 @@ router.beforeEach(async (to, from, next) => {
     return
   }
 
-  // Check role
+  // Check role：SaaS 租户管理员（地区/单位）继承教师端业务权限
   if (to.meta.role && Array.isArray(to.meta.role)) {
-    if (!to.meta.role.includes(authStore.userRole)) {
+    const effectiveRole = ['REGION_ADMIN', 'UNIT_ADMIN'].includes(authStore.userRole)
+      ? 'TEACHER' : authStore.userRole
+    if (!to.meta.role.includes(authStore.userRole) && !to.meta.role.includes(effectiveRole)) {
       // Redirect to appropriate dashboard based on role
       if (authStore.isTeacher) {
         next('/teacher/dashboard')

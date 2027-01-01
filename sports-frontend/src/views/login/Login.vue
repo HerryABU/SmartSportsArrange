@@ -47,8 +47,18 @@
           <p class="formSubtitle">选择角色，输入账号密码</p>
         </div>
 
-        <!-- Role selector -->
-        <div class="roleRow">
+        <!-- SaaS 双入口（仅在服务器级部署开启 saas.enabled 时显示） -->
+        <div v-if="saasEnabled" class="saasEntryRow">
+          <div class="entryItem" :class="{on: saasEntry==='ADMIN'}" @click="saasEntry='ADMIN'">
+            <span class="ri">🛡️</span><span class="rl">管理员登录</span>
+          </div>
+          <div class="entryItem" :class="{on: saasEntry==='UNIT'}" @click="saasEntry='UNIT'">
+            <span class="ri">🏫</span><span class="rl">单位登录</span>
+          </div>
+        </div>
+
+        <!-- Role selector（单机构原版入口） -->
+        <div v-if="!saasEnabled" class="roleRow">
           <div v-for="r in roles" :key="r.key"
                class="roleItem" :class="{on:activeRole===r.key}"
                @click="activeRole=r.key">
@@ -58,6 +68,28 @@
         </div>
 
         <form id="loginForm" autocomplete="off" @submit.prevent="handleLogin">
+          <div v-if="saasEnabled && saasEntry==='UNIT'" class="inputGroup">
+            <div class="fieldLabel">区组织代码 <span class="optional">（无上级可空选）</span></div>
+            <div class="inputWrapper">
+              <input type="text" v-model="loginForm.regionCode" placeholder="先输入区组织代码，没有可留空" autocomplete="off">
+            </div>
+          </div>
+
+          <div v-if="saasEnabled && saasEntry==='UNIT'" class="inputGroup">
+            <div class="fieldLabel">单位代码</div>
+            <div class="inputWrapper">
+              <input type="text" v-model="loginForm.unitCode" placeholder="再输入自己单位的代码" autocomplete="off">
+            </div>
+            <div class="fieldError" v-if="unitCodeError">{{ unitCodeError }}</div>
+          </div>
+
+          <div v-if="saasEnabled && saasEntry==='ADMIN'" class="inputGroup">
+            <div class="fieldLabel">上级 ID <span class="optional">（有上级组织时必填）</span></div>
+            <div class="inputWrapper">
+              <input type="text" v-model="loginForm.parentId" placeholder="仅自己可留空；有上级请填上级 ID" autocomplete="off">
+            </div>
+          </div>
+
           <div class="inputGroup">
             <div class="fieldLabel">用户名</div>
             <div class="inputWrapper">
@@ -126,6 +158,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import request from '@/utils/request'
 import pkg from '../../../package.json'
 import { fetchAppVersion } from '@/utils/appVersion'
 
@@ -137,14 +170,17 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const activeRole = ref('TEACHER')
+const saasEnabled = ref(false)
+const saasEntry = ref('ADMIN')
 const loading = ref(false)
 const showForgot = ref(false)
 const showHelp = ref(false)
 const showPassword = ref(false)
-const loginForm = reactive({ username: '', password: '' })
+const loginForm = reactive({ username: '', password: '', regionCode: '', unitCode: '', parentId: '' })
 const rememberMe = ref(true)
 const usernameError = ref('')
 const passwordError = ref('')
+const unitCodeError = ref('')
 const errorMsg = ref('')
 const shaking = ref(false)
 
@@ -155,12 +191,15 @@ const roles = [
   { key: 'STUDENT', icon: '👨‍🎓', label: '学生' }
 ]
 
-const btnText = computed(() => ({
-  ADMIN: '管理员登录',
-  TEACHER: '体育老师登录',
-  CLASS_TEACHER: '班主任登录',
-  STUDENT: '学生登录'
-}[activeRole.value] || '登录'))
+const btnText = computed(() => {
+  if (saasEnabled.value) return saasEntry.value === 'UNIT' ? '单位成员登录' : '管理员登录'
+  return ({
+    ADMIN: '管理员登录',
+    TEACHER: '体育老师登录',
+    CLASS_TEACHER: '班主任登录',
+    STUDENT: '学生登录'
+  }[activeRole.value] || '登录')
+})
 
 function shake() {
   shaking.value = false
@@ -171,9 +210,14 @@ function shake() {
 async function handleLogin() {
   usernameError.value = ''
   passwordError.value = ''
+  unitCodeError.value = ''
   errorMsg.value = ''
 
   let valid = true
+  if (saasEnabled.value && saasEntry.value === 'UNIT' && !loginForm.unitCode.trim()) {
+    unitCodeError.value = '请先填写单位代码'
+    valid = false
+  }
   if (!loginForm.username || loginForm.username.length < 3) {
     usernameError.value = loginForm.username ? '用户名长度不能少于3个字符' : '请输入用户名'
     valid = false
@@ -184,9 +228,26 @@ async function handleLogin() {
   }
   if (!valid) { shake(); return }
 
+  const extra = {}
+  if (saasEnabled.value) {
+    extra.entry = saasEntry.value
+    if (saasEntry.value === 'UNIT') {
+      extra.regionCode = loginForm.regionCode.trim()
+      extra.unitCode = loginForm.unitCode.trim()
+    } else if (loginForm.parentId.trim()) {
+      const pid = Number(loginForm.parentId.trim())
+      if (!Number.isInteger(pid) || pid <= 0) {
+        errorMsg.value = '上级 ID 必须是正整数'
+        shake()
+        return
+      }
+      extra.parentId = pid
+    }
+  }
+
   loading.value = true
   try {
-    const r = await authStore.login(loginForm.username, loginForm.password)
+    const r = await authStore.login(loginForm.username, loginForm.password, extra)
     if (r.success) {
       if (rememberMe.value) {
         localStorage.setItem('saved_username', loginForm.username)
@@ -224,6 +285,9 @@ async function handleLogin() {
 }
 
 onMounted(() => {
+  request.get('/auth/saas-status', { _skipAuthRefresh: true })
+    .then(res => { saasEnabled.value = !!res?.enabled })
+    .catch(() => { saasEnabled.value = false })
   const savedUsername = localStorage.getItem('saved_username')
   const savedRole = localStorage.getItem('saved_role')
   if (savedUsername) {
@@ -442,6 +506,23 @@ onMounted(() => {
   gap: 8px;
   margin-bottom: 24px;
 }
+.saasEntryRow {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.saasEntryRow .entryItem {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 4px; border-radius: 14px; border: 2px solid #e2e8f0;
+  background: var(--bg-subtle); cursor: pointer; transition: all 0.2s;
+}
+.saasEntryRow .entryItem:hover { border-color: #93c5fd; background: var(--tint-primary); }
+.saasEntryRow .entryItem.on {
+  border-color: #3b82f6; background: var(--tint-primary);
+  box-shadow: 0 2px 12px rgba(59,130,246,0.18);
+}
+.optional { font-size: 11px; font-weight: 400; color: var(--text-muted); text-transform: none; letter-spacing: 0; }
 
 .roleItem {
   display: flex;

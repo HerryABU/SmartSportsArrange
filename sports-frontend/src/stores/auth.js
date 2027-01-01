@@ -27,7 +27,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!user.value)
 
   const userRole = computed(() => stripRolePrefix(user.value?.role || ''))
-  const isTeacher = computed(() => userRole.value === 'TEACHER' || userRole.value === 'SUPER_ADMIN')
+  const isTeacher = computed(() => ['TEACHER', 'SUPER_ADMIN', 'REGION_ADMIN', 'UNIT_ADMIN'].includes(userRole.value))
   const isAdmin = computed(() => userRole.value === 'SUPER_ADMIN')
   const isClassTeacher = computed(() => userRole.value === 'CLASS_TEACHER')
   const isStudent = computed(() => userRole.value === 'STUDENT')
@@ -56,9 +56,9 @@ export const useAuthStore = defineStore('auth', () => {
     return isLoggedIn.value
   }
 
-  async function login(username, password) {
+  async function login(username, password, extra = {}) {
     try {
-      const res = await request.post('/auth/login', { username, password })
+      const res = await request.post('/auth/login', { username, password, ...extra })
       applyUser(res.user || null)
       authReady.value = true
       return { success: true, data: res }
