@@ -58,6 +58,14 @@ public class User {
     @Column(length = 64)
     private String orgCode;
 
+    /** 组织代码（区组织代码），与 saas_organization.region_code 对应 */
+    @Column(length = 64)
+    private String regionCode;
+
+    /** 单位代码，与 saas_organization.unit_code 对应 */
+    @Column(length = 64)
+    private String unitCode;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

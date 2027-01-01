@@ -71,9 +71,13 @@ public class SaasOrganizationController {
             parentId = parent.getId();
         }
         // 单位若仅自己可不填上级；有上级则由上方 parentId / parentCode 校验保证一致性
+        // 组织代码（区组织代码）与单位代码分别落库，供下游用户、届与报表直接引用
+        String regionCode = SaasOrganization.LEVEL_REGION.equals(level) ? code : parentCode;
+        String unitCode = SaasOrganization.LEVEL_UNIT.equals(level) ? code : null;
         SaasOrganization saved = orgRepository.save(SaasOrganization.builder()
                 .code(code).name(name).level(level)
                 .parentId(parentId).parentCode(parentCode)
+                .regionCode(regionCode).unitCode(unitCode)
                 .status(SaasOrganization.STATUS_PENDING)
                 .contact(str(body.get("contact")))
                 .remark(str(body.get("remark")))
@@ -105,6 +109,10 @@ public class SaasOrganizationController {
         m.put("level", o.getLevel());
         m.put("parentId", o.getParentId());
         m.put("parentCode", o.getParentCode());
+        m.put("regionCode", o.getRegionCode());
+        m.put("unitCode", o.getUnitCode());
+        m.put("leagueEnabled", Boolean.TRUE.equals(o.getLeagueEnabled()));
+        m.put("leagueMeetId", o.getLeagueMeetId());
         m.put("status", o.getStatus());
         m.put("contact", o.getContact());
         m.put("createdAt", o.getCreatedAt());

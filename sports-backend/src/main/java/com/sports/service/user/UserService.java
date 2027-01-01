@@ -19,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.sports.saas.entity.SaasOrganization;
+import com.sports.saas.repository.SaasOrganizationRepository;
 import com.sports.service.excel.importing.ExcelService;
 import com.sports.service.security.LoginLogService;
 
@@ -32,6 +34,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final ExcelService excelService;
     private final LoginLogService loginLogService;
+    private final SaasOrganizationRepository orgRepository;
 
     /** 默认密码（可配置：sports.default-password，缺省 123456）。重置/创建/导入未指定密码时使用 */
     @Value("${sports.default-password:123456}")
@@ -67,6 +70,7 @@ public class UserService {
         user.setStatus("active");
         user.setCreatedAt(LocalDateTime.now());
         user.setUpdatedAt(LocalDateTime.now());
+        applyOrgFields(user, body);
 
         user = userRepository.save(user);
         log.info("创建用户成功: {}", user.getUsername());
@@ -83,6 +87,7 @@ public class UserService {
         if (body.containsKey("phone")) user.setPhone((String) body.get("phone"));
         if (body.containsKey("role")) user.setRole(mapRole((String) body.get("role")));
         if (body.containsKey("status")) user.setStatus((String) body.get("status"));
+        applyOrgFields(user, body);
         if (body.containsKey("password") && body.get("password") != null
                 && !((String) body.get("password")).isBlank()) {
             user.setPassword(passwordEncoder.encode((String) body.get("password")));
@@ -265,6 +270,31 @@ public class UserService {
         return v == null ? "" : String.valueOf(v).trim();
     }
 
+    /** 组织代码 / 单位代码落库：显式传入优先，否则按 orgCode 从组织表推导，保持两列与组织表一致 */
+    private void applyOrgFields(User user, Map<String, Object> body) {
+        if (body.containsKey("orgId")) {
+            user.setOrgId(body.get("orgId") == null || String.valueOf(body.get("orgId")).isBlank()
+                    ? null : Long.valueOf(String.valueOf(body.get("orgId")).trim()));
+        }
+        if (body.containsKey("orgCode")) {
+            user.setOrgCode(body.get("orgCode") == null ? null : String.valueOf(body.get("orgCode")).trim());
+        }
+        if (body.containsKey("regionCode")) {
+            user.setRegionCode(body.get("regionCode") == null ? null : String.valueOf(body.get("regionCode")).trim());
+        }
+        if (body.containsKey("unitCode")) {
+            user.setUnitCode(body.get("unitCode") == null ? null : String.valueOf(body.get("unitCode")).trim());
+        }
+        String code = user.getOrgCode();
+        if (code != null && !code.isBlank() && (user.getRegionCode() == null || user.getUnitCode() == null)) {
+            orgRepository.findByCode(code).ifPresent(org -> {
+                if (user.getOrgId() == null) user.setOrgId(org.getId());
+                if (user.getRegionCode() == null) user.setRegionCode(org.getRegionCode());
+                if (user.getUnitCode() == null) user.setUnitCode(org.getUnitCode());
+            });
+        }
+    }
+
     private Map<String, Object> toMap(User u) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", u.getId());
@@ -272,6 +302,10 @@ public class UserService {
         map.put("realName", u.getName());
         map.put("role", unmapRole(u.getRole()));
         map.put("phone", u.getPhone());
+        map.put("orgId", u.getOrgId());
+        map.put("orgCode", u.getOrgCode());
+        map.put("regionCode", u.getRegionCode());
+        map.put("unitCode", u.getUnitCode());
         map.put("status", "active".equals(u.getStatus()) ? "ACTIVE" : u.getStatus().toUpperCase());
         LocalDateTime lastLogin = loginLogService.lastLoginAt(u.getId());
         map.put("lastLogin", lastLogin != null ? lastLogin : u.getLastLogin());

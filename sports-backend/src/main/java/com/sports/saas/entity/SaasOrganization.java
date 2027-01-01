@@ -60,6 +60,22 @@ public class SaasOrganization {
     @Column(length = 64)
     private String parentCode;
 
+    /** 组织代码（区组织代码）：REGION 行等于 code，UNIT 行等于所属上级地区 code */
+    @Column(length = 64)
+    private String regionCode;
+
+    /** 单位代码：UNIT 行等于 code，SERVER / REGION 行为空 */
+    @Column(length = 64)
+    private String unitCode;
+
+    /** 该地区是否举办联赛（大型跨单位运动会） */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean leagueEnabled = false;
+
+    /** 联赛对应的当前届 ID（开启联赛编排后写入） */
+    private Long leagueMeetId;
+
     @Column(length = 20)
     @Builder.Default
     private String status = STATUS_PENDING;

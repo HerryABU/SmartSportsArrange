@@ -71,6 +71,23 @@ public class SportsMeet {
     /** 结束日期 */
     private LocalDate endDate;
 
+    /** 组织代码（区组织代码）：地区联赛归属 */
+    @Column(length = 64)
+    private String regionCode;
+
+    /** 单位代码：单单位届归属，地区联赛为空 */
+    @Column(length = 64)
+    private String unitCode;
+
+    /** 是否为跨单位联赛届 */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean leagueEnabled = false;
+
+    /** 联赛名称（如「海淀区中小学春季联赛」） */
+    @Column(length = 120)
+    private String leagueName;
+
     @Column(columnDefinition = "TEXT")
     private String remark;
 
