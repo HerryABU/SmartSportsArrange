@@ -145,6 +145,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/llm/**")
                             .hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
 
+                        // ===== SaaS 租户管理（审核/生成由 @PreAuthorize 限超管）=====
+                        .requestMatchers("/api/saas/**")
+                            .hasAnyAuthority("ROLE_SUPER_ADMIN", "ROLE_REGION_ADMIN", "ROLE_UNIT_ADMIN")
+
                         // ===== 超级管理员独有（用户管理 / 数据库迁移 / 备份 / 审计日志） =====
                         .requestMatchers("/api/system/**").hasAuthority("ROLE_SUPER_ADMIN")
                         .requestMatchers("/api/db-migration/**").hasAuthority("ROLE_SUPER_ADMIN")
