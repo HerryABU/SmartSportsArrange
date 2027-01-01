@@ -3,7 +3,7 @@
   <img src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?style=flat&logo=springboot" alt="Spring Boot">
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat&logo=vuedotjs" alt="Vue">
   <img src="https://img.shields.io/badge/Element%20Plus-2.14-409EFF?style=flat" alt="Element Plus">
-  <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-003B57?style=flat&logo=sqlite" alt="DB">
+  <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20PostgreSQL-003B57?style=flat&logo=sqlite" alt="DB">
   <img src="https://img.shields.io/badge/version-3.1.3-4F46E5?style=flat" alt="Version">
   <img src="https://img.shields.io/badge/license-AGPL%20v3-blue" alt="License">
 </p>
@@ -20,7 +20,7 @@
 全栈运动会管理系统，支持**超级管理员 / 体育老师 / 班主任 / 裁判 / 学生**五角色协作，覆盖建站向导、基础数据、报名审核、分组分道、赛程调度、成绩排名、报表导出全流程，业务数据按 `meet_id` 届隔离。
 
 - **零配置建站**：首次启动进入可视化安装向导，配置站点、数据库与管理员账号
-- **三库同构 + 在线热迁移**：SQLite / MySQL / PostgreSQL 共用表结构，届内复合唯一约束，支持向导切换与启动期自动迁移
+- **多库同构 + 在线热迁移**：SQLite / MySQL / MariaDB / PostgreSQL 共用表结构，届内复合唯一约束，支持向导切换与启动期自动迁移
 - **多级求解编排**：规则引擎 / Timefold 约束求解 + 元启发优化链，附规划预演与可解性诊断
 - **大模型辅助**：OpenAI 兼容接口流式输出、系统提示词可视化维护、Excel 上下文、Markdown 转 Word、秩序册 AI 改写
 - **可选 SaaS 租户**：`sports.saas.enabled` 开启服务器 / 地区 / 单位三级组织、双登录入口、地区导出审核与入驻包安全扫描；关闭即原版单机构入口
@@ -38,7 +38,7 @@
 .\start.ps1     # 启动（默认 8080，可用 -Port 9090 自定义）
 ```
 
-已有 JAR 可直接运行 `java -jar sports-3.1.3.jar`（默认 SQLite，数据文件在 `data/`），浏览器访问 `http://localhost:8080`。首次启动进入安装向导 `/setup`，之后进入登录页 `/login`。MySQL / PostgreSQL 的 profile 与连接变量见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+已有 JAR 可直接运行 `java -jar sports-3.1.3.jar`（默认 SQLite，数据文件在 `data/`），浏览器访问 `http://localhost:8080`。首次启动进入安装向导 `/setup`，之后进入登录页 `/login`。MySQL / MariaDB / PostgreSQL 的 profile 与连接变量见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 > Windows CMD 用户可双击 `start.bat`；PowerShell 用户运行 `.\start.ps1`。
 

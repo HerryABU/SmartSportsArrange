@@ -151,3 +151,21 @@ if (!cfg.exists()) {
 - `sports-1.0.0.jar` 已重建（备份 `sports-1.0.0.jar.bak3`）；验证日志：`C:\sports_test\rejar3.log` / `rejar3b.log`（MAIN_COMPILE_EXIT=0 / JAR_UPDATE_EXIT=0）、`port_env.log` / `port_cli.log` / `port_default.log` / `port_test2.log` / `port_test3.log`。
 
 **遗留提示：** 若需从根本解决「为何 `application.yml` 的 8080 曾解析为 0」，仍建议加 `-Ddebug` 定位 property source 顺序（已用显式默认绕过，不影响上述 4 种换端口方式）。
+
+---
+
+## 八、Linux 跨数据库全量测试与并发压测（当前版本）
+
+> 测试入口：`scripts/linux_e2e/run.py --db all --suite all`；同一 `sports-3.1.3.jar` 在远端 Linux（192.168.1.191:18899）分别以 `mysql` / `mariadb` / `postgres` profile 运行，均从干净库起步。
+
+| 数据库 | 全链条 | 只读 QPS | 写入 QPS | 登录 QPS | 混合 QPS | 并发错误数 |
+|--------|--------|----------|----------|----------|----------|------------|
+| MySQL 8.0.46 | 91 PASS / 0 FAIL | 77.7 | 399.6 | 80.2 | 95.9 | 0 |
+| MariaDB 11.8.1 | 91 PASS / 0 FAIL | 104.8 | 489.2 | 67.8 | 71.1 | 0 |
+| PostgreSQL 16.4 | 91 PASS / 0 FAIL | 177.4 | 572.2 | 89.1 | 256.8 | 0 |
+
+合计 **273 PASS / 0 FAIL**，覆盖安装向导、登录与认证链、Excel 多表导入（1847 行）、赛程编排与成绩排名、六类导出、新建届顺延复制、LLM 流式助手与 Markdown 转 Word、SaaS 三级租户与地区导出审核归档、入驻上传恶意包扫描（非 ZIP / zip slip / 危险类型 / 伪造 magic / 缺 schema 签名）。
+
+- 并发压测：只读 48 线程、写入 16 线程、登录 8 线程、混合 32 线程，四类场景三库均 0 错误；登录主流程只读 `sys_user`，最后登录时间以 `login_log` 为准，避免 MariaDB REPEATABLE READ 下的快照写冲突。
+- 后端全量单元测试：**675 运行 / 0 失败 / 0 错误 / 0 跳过**。
+- 真 Chrome 跨主机 UI 烟测：**13 PASS / 0 FAIL**；唯一 HTTP 4xx 为登录页未认证 `/api/auth/profile` 探测。

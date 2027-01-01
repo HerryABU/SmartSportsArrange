@@ -12,8 +12,9 @@
 # 默认 SQLite（零配置）
 java -jar sports-3.1.3.jar
 
-# 生产数据库（MySQL / PostgreSQL，二选一）：账号密码走环境变量 MYSQL_* / POSTGRES_*
+# 生产数据库（MySQL / MariaDB / PostgreSQL，三选一）：账号密码走环境变量 MYSQL_* / POSTGRES_*
 java -jar sports-3.1.3.jar --spring.profiles.active=mysql
+java -jar sports-3.1.3.jar --spring.profiles.active=mariadb    # MariaDB 11.x 使用官方 mariadb-java-client 驱动
 java -jar sports-3.1.3.jar --spring.profiles.active=postgres   # 需先 CREATE DATABASE sports_meet OWNER sports
 
 # 自定义端口 + 绑定地址（推荐写法）

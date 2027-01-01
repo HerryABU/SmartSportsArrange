@@ -1,6 +1,6 @@
 # 🗄 数据库设计
 
-> 25 张表的字段、关系、唯一约束与启动迁移说明。SQLite / MySQL / PostgreSQL / H2 共用同一套结构；运行时可通过「数据库迁移」在线切换。
+> 25 张表的字段、关系、唯一约束与启动迁移说明。SQLite / MySQL / MariaDB / PostgreSQL / H2 共用同一套结构；运行时可通过「数据库迁移」在线切换。
 >
 > 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md) · [图表集](DIAGRAMS.md)
 
@@ -237,13 +237,14 @@ flowchart TB
 | 数据库 | 启用方式 | 说明 |
 |--------|----------|------|
 | SQLite（默认） | 无需配置 | 文件位于 `data/`，零配置；WAL + `busy_timeout=15000` + 连接池 8 |
-| MySQL（8.x / MariaDB） | `--spring.profiles.active=mysql` + `MYSQL_URL` / `MYSQL_USER` / `MYSQL_PASS` | 驱动 `mysql-connector-j`；URL 需 `characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci` |
+| MySQL（8.x） | `--spring.profiles.active=mysql` + `MYSQL_URL` / `MYSQL_USER` / `MYSQL_PASS` | 驱动 `mysql-connector-j`；URL 需 `characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci` |
+| MariaDB（11.x） | `--spring.profiles.active=mariadb` + `MYSQL_URL` / `MYSQL_USER` / `MYSQL_PASS` | 官方 `mariadb-java-client` 驱动与 `MariaDBDialect`；保留字列名与顺延复制按反引号引用 |
 | PostgreSQL（16） | `--spring.profiles.active=postgres` + `POSTGRES_URL` / `POSTGRES_USER` / `POSTGRES_PASS` | 需先 `CREATE DATABASE`；URL 需 `stringtype=unspecified`（JSON 列以字符串绑定） |
 | H2（开发可选） | `--spring.profiles.active=h2` | 文件库 `./data/sports_meet` |
 
 **「数据库迁移」向导**（设置 → 数据库迁移）：
 
-- 目标类型支持 `mysql` / `postgres` / `sqlite`；先 `POST /api/db-migration/test` 测试连接，再 `POST /api/db-migration/start` 异步迁移并轮询进度。
+- 目标类型支持 `mysql` / `mariadb` / `postgres` / `sqlite`；先 `POST /api/db-migration/test` 测试连接，再 `POST /api/db-migration/start` 异步迁移并轮询进度。
 - 迁移流程：备份源库 → 按当前 catalog / schema 限定读取表、列、主键、索引 → 校验目标库无同名用户表 → 按目标方言建表（SQLite 声明类型还原、PostgreSQL `BIGSERIAL` / 序列校准）→ 分批写数据 → 重建索引（保留 `ux_` / `uk_` 规范名）→ 写连接配置提示重启切换。
 - 迁移只读源库、只写目标库；失败时清理目标库残留并保留源库备份。
 

@@ -17,7 +17,7 @@
 | 约束求解 | Timefold Solver（构造启发式 + 禁忌 / 迟接受 / 模拟退火） | 2.8.0 |
 | API 文档 | springdoc-openapi | 3.2.1 |
 | Excel | EasyExcel | 4.0.3 |
-| 数据库驱动 | SQLite / MySQL（mysql-connector-j）/ PostgreSQL（42.7.14）/ H2 | 见 `pom.xml` |
+| 数据库驱动 | SQLite / MySQL（mysql-connector-j）/ MariaDB（mariadb-java-client）/ PostgreSQL（42.7.14）/ H2 | 见 `pom.xml` |
 | 前端 | Vue 3 + Vite | 3.5.46 / 8.4.0 |
 | UI | Element Plus | 2.14.9 |
 | 路由 / 状态管理 | Vue Router / Pinia | 5.5.x / 4.1.x |
@@ -53,7 +53,7 @@ flowchart TB
     end
 
     subgraph BE["后端服务层（Spring Boot 4.2 / Java 21）"]
-        B1["Controller（37 个 / 298 端点）"]
+        B1["Controller（40 个 / 317 端点）"]
         B2["Service：业务事务"]
         B3["编排：分组分道 + 赛程调度"]
         B4["求解：规则 / 贪心 / Timefold 优化链"]
@@ -61,14 +61,13 @@ flowchart TB
         B6["数据访问：Spring Data JPA"]
         B7["AOP：操作日志 / 审计"]
         B8["DTO 视图对象<br/>arrange / schedule / result"]
-    end
-
-    subgraph AIL["AI 离线训练层（不参与后端构建）"]
+        B9["LLM 助手：OpenAI 兼容 / SSE 流式 / 系统提示词"]
+        B10["SaaS 租户：三级组织 / 导出审核 / 入驻扫描"]
     end
 
     subgraph DB["存储层"]
         D1["SQLite（默认）"]
-        D2["MySQL"]
+        D2["MySQL / MariaDB"]
         D3["PostgreSQL"]
         D4["H2（开发）"]
         D5["启动迁移：届内唯一约束 / 外键 / 回填"]
@@ -76,7 +75,6 @@ flowchart TB
 
     FE -->|"HTTP / Cookie 相对路径"| SEC --> BE
     BE --> DB
-    A1 -->|"离线导出"| A2 -->|"随 jar 交付"| B4
 ```
 
 ---
@@ -122,7 +120,7 @@ sequenceDiagram
 | 吊销与异常登录 | `service/security/` | `login_log.jti` 逐请求校验 `revoked`；首次登录建基线，新浏览器 / 系统 / 设备指纹判异常并站内通知本人与超管 |
 | 届隔离 | `MeetEntityListener`、`MeetScopeService`、`MeetDataCloneService` | 业务表写 `meet_id`；查询按当前届限定；新建届可顺延复制 |
 | 数据库启动迁移 | `config/` | `SqliteForeignKeyMigrator` → `SqliteConstraintInitializer` → `MeetIsolationMigration` → `UniqueConstraintMigration` |
-| 多库方言 | `application-*.yml` | SQLite 默认 / `mysql` / `postgres` / `h2`；`database-platform` 与批处理参数按库区分 |
+| 多库方言 | `application-*.yml` | SQLite 默认 / `mysql` / `mariadb` / `postgres` / `h2`；`database-platform` 与批处理参数按库区分 |
 | 热迁移 | `service/system/DatabaseMigrationService` | 在线复制表结构、数据、索引并校准自增序列，目标库类型 `mysql` / `postgres` / `sqlite` |
 | 自动更新 | `service/system/GitHubUpdateService`、`start.ps1`、`UpdatePanel.vue` | 查询 GitHub Release 最新版（只升不降），下载校验后生成重启脚本替换 jar |
 | 异步长任务 | `ScheduleProgressTracker`、`Excel` 解析 | 提交后轮询进度接口，前端展示阶段文案与百分比 |
