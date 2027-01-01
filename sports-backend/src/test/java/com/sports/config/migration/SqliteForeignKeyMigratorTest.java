@@ -1,6 +1,6 @@
-package com.sports.config;
+package com.sports.config.migration;
 
-import com.sports.config.SqliteForeignKeyMigrator.Fk;
+import com.sports.config.migration.SqliteForeignKeyMigrator.Fk;
 import org.junit.jupiter.api.Test;
 import org.sqlite.SQLiteDataSource;
 

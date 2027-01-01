@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.init;
 
 import com.sports.service.meet.MeetMaintenanceService;
 import lombok.RequiredArgsConstructor;
@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import com.sports.config.migration.MeetBackfillInitializer;
 
 /**
  * 启动即按当前届年份重算毕业生标记（幂等）。

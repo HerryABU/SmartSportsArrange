@@ -2,7 +2,7 @@ package com.sports.entity.arrange;
 
 import jakarta.persistence.*;
 import jakarta.persistence.EntityListeners;
-import com.sports.config.MeetEntityListener;
+import com.sports.config.init.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
+import com.sports.config.migration.SqliteConstraintInitializer;
 
 @Data
 @Builder

@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.migration;
 
 import com.sports.entity.meet.SportsMeet;
 import com.sports.repository.parade.ParadeScoreRepository;
@@ -15,6 +15,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import com.sports.config.init.MeetDataInitializer;
 
 /**
  * 历史数据回填默认届（幂等）。

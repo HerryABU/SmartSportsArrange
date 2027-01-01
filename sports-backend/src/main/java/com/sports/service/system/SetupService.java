@@ -21,6 +21,7 @@ import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.sports.config.init.DataInitializer;
 
 /**
  * 建站向导服务 — 类似 WordPress / Discuz 的首次运行安装向导。

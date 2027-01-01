@@ -3,7 +3,7 @@ package com.sports.entity.orderbook;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.persistence.EntityListeners;
-import com.sports.config.MeetEntityListener;
+import com.sports.config.init.MeetEntityListener;
 import lombok.*;
 import org.hibernate.annotations.SQLRestriction;
 

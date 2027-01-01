@@ -7,6 +7,7 @@ import lombok.*;
 import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
+import com.sports.config.migration.SqliteForeignKeyMigrator;
 
 /**
  * 秩序册「目录」节点：一章一节，管理员可以在设计器里自行增删、改名、调顺序。

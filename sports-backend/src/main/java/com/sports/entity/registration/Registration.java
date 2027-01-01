@@ -10,6 +10,8 @@ import java.time.LocalDateTime;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.migration.SqliteConstraintInitializer;
+import com.sports.config.migration.MeetBackfillInitializer;
 
 @Data
 @Builder

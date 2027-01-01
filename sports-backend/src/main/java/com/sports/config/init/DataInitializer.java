@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.init;
 
 import com.sports.repository.user.UserRepository;
 import com.sports.service.system.SetupService;

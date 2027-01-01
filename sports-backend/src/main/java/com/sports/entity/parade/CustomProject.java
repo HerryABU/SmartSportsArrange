@@ -10,6 +10,7 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.migration.SqliteConstraintInitializer;
 
 /**
  * 自定义项目（自定义项目区）：入场式 / 广播操比赛 / 用户手动设立的任意集体项目。

@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.init;
 
 import com.sports.service.parade.CustomProjectService;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +11,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import com.sports.config.migration.MeetBackfillInitializer;
 
 /**
  * 自定义项目区：SQLite 落地兜底 + 默认「入场式」项目创建。

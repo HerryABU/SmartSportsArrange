@@ -11,6 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 import java.time.LocalDateTime;
 import com.sports.entity.clazz.ClassInfo;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.migration.MeetBackfillInitializer;
 
 /**
  * 入场式（开幕式方阵）得分 —— 需手动录入或按 Excel 导入。

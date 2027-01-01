@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.init;
 
 import com.sports.service.meet.MeetScopeService;
 import jakarta.persistence.PrePersist;

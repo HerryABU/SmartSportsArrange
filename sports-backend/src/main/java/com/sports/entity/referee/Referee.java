@@ -2,7 +2,7 @@ package com.sports.entity.referee;
 
 import jakarta.persistence.*;
 import jakarta.persistence.EntityListeners;
-import com.sports.config.MeetEntityListener;
+import com.sports.config.init.MeetEntityListener;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

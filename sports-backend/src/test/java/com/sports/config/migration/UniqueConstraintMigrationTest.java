@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.migration;
 
 import org.junit.jupiter.api.Test;
 import org.sqlite.SQLiteDataSource;

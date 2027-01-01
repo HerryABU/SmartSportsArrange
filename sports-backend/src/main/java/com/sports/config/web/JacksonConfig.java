@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.web;
 
 import tools.jackson.datatype.hibernate7.Hibernate7Module;
 import org.springframework.context.annotation.Bean;

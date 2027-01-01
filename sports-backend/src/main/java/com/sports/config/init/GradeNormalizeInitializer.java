@@ -1,4 +1,4 @@
-package com.sports.config;
+package com.sports.config.init;
 
 import com.sports.common.util.Grades;
 import com.sports.entity.athlete.Athlete;
