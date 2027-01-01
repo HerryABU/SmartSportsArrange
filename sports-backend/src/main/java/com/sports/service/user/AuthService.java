@@ -56,9 +56,8 @@ public class AuthService {
             throw new BadCredentialsException("用户名或密码错误");
         }
 
-        // 更新最后登录时间
-        user.setLastLogin(LocalDateTime.now());
-        userRepository.save(user);
+        // 更新最后登录时间：只写 last_login 单列，避免并发登录整行 UPDATE 冲突
+        userRepository.updateLastLogin(user.getId(), LocalDateTime.now());
 
         String jti = UUID.randomUUID().toString();
         String accessToken = jwtUtil.generateAccessToken(user.getId(), user.getUsername(), user.getRole(), jti);
