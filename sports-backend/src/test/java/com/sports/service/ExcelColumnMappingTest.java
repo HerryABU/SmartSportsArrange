@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import com.sports.service.excel.ExcelColumnMapping;
+import com.sports.service.excel.importing.ExcelColumnMapping;
+import com.sports.service.excel.sheet.SheetTypeResolver;
 
 /**
  * 列映射（
@@ -83,7 +84,7 @@ class ExcelColumnMappingTest {
     @DisplayName("运动项目表（7列）7 个表头全部落位，且「项目类型」不被 eventCode 抢走")
     void eventSimpleAllHeadersMapped() {
         List<String> headers = List.of("项目代码", "项目名称", "每组人数", "每批组数", "项目类型", "场地号", "每批所需时间(分)");
-        Map<String, String> mapped = com.sports.service.excel.SheetTypeResolver.autoColumnMap("eventsimple", headers);
+        Map<String, String> mapped = com.sports.service.excel.sheet.SheetTypeResolver.autoColumnMap("eventsimple", headers);
         assertEquals("eventCode", mapped.get("0"));
         assertEquals("eventName", mapped.get("1"));
         assertEquals("maxPerHeat", mapped.get("2")); // 精简表「每组人数」= 每组需要人数，落到 maxPerHeat
@@ -97,16 +98,16 @@ class ExcelColumnMappingTest {
     @Test
     @DisplayName("全名单表 / 报名表 / 年级表：自动映射覆盖全部列")
     void otherTypesAllHeadersMapped() {
-        Map<String, String> roster = com.sports.service.excel.SheetTypeResolver.autoColumnMap(
+        Map<String, String> roster = com.sports.service.excel.sheet.SheetTypeResolver.autoColumnMap(
                 "roster", List.of("年级", "班级", "姓名", "学号", "性别"));
         assertEquals(Map.of("0", "grade", "1", "className", "2", "name", "3", "studentId", "4", "gender"), roster);
 
-        Map<String, String> signup = com.sports.service.excel.SheetTypeResolver.autoColumnMap(
+        Map<String, String> signup = com.sports.service.excel.sheet.SheetTypeResolver.autoColumnMap(
                 "signup", List.of("年级", "班级", "姓名", "学号", "性别", "项目", "组号"));
         assertEquals("eventCode", signup.get("5"));
         assertEquals("teamTag", signup.get("6"));
 
-        Map<String, String> grade = com.sports.service.excel.SheetTypeResolver.autoColumnMap(
+        Map<String, String> grade = com.sports.service.excel.sheet.SheetTypeResolver.autoColumnMap(
                 "grade", List.of("年级", "序号"));
         assertEquals(Map.of("0", "name", "1", "sortOrder"), grade);
     }
@@ -114,7 +115,7 @@ class ExcelColumnMappingTest {
     @Test
     @DisplayName("同一字段被多列命中时只保留最靠左一列（避免后者覆盖前者）")
     void duplicateFieldKeepsLeftmost() {
-        Map<String, String> mapped = com.sports.service.excel.SheetTypeResolver.autoColumnMap(
+        Map<String, String> mapped = com.sports.service.excel.sheet.SheetTypeResolver.autoColumnMap(
                 "roster", List.of("年级", "姓名", "运动员姓名", "学号", "性别"));
         assertEquals("name", mapped.get("1"));
         assertFalse(mapped.containsKey("2"), "重复的姓名列不应再占位");
@@ -123,30 +124,30 @@ class ExcelColumnMappingTest {
     @Test
     @DisplayName("表头指纹：判定类型；认不出则返回 null（绝不默认成运动员表）")
     void inferTypeByHeader() {
-        assertEquals("roster", com.sports.service.excel.SheetTypeResolver.inferByHeader(
+        assertEquals("roster", com.sports.service.excel.sheet.SheetTypeResolver.inferByHeader(
                 List.of("年级", "班级", "姓名", "学号", "性别")));
-        assertEquals("class", com.sports.service.excel.SheetTypeResolver.inferByHeader(
+        assertEquals("class", com.sports.service.excel.sheet.SheetTypeResolver.inferByHeader(
                 List.of("班级名称", "年级", "班主任")));
-        assertEquals("grade", com.sports.service.excel.SheetTypeResolver.inferByHeader(
+        assertEquals("grade", com.sports.service.excel.sheet.SheetTypeResolver.inferByHeader(
                 List.of("年级", "序号")));
-        assertEquals("eventsimple", com.sports.service.excel.SheetTypeResolver.inferByHeader(
+        assertEquals("eventsimple", com.sports.service.excel.sheet.SheetTypeResolver.inferByHeader(
                 List.of("项目代码", "项目名称", "每组人数", "每批组数", "项目类型", "场地号", "每批所需时间(分)")));
-        assertNull(com.sports.service.excel.SheetTypeResolver.inferByHeader(List.of("备注")),
+        assertNull(com.sports.service.excel.sheet.SheetTypeResolver.inferByHeader(List.of("备注")),
                 "单列命中不足以判定");
-        assertNull(com.sports.service.excel.SheetTypeResolver.inferByHeader(List.of("甲", "乙", "丙")));
+        assertNull(com.sports.service.excel.sheet.SheetTypeResolver.inferByHeader(List.of("甲", "乙", "丙")));
     }
 
     @Test
     @DisplayName("依赖顺序：年级/班级/名单 先于 报名/成绩")
     void dependencyOrder() {
-        assertTrue(com.sports.service.excel.SheetTypeResolver.priority("grade")
-                < com.sports.service.excel.SheetTypeResolver.priority("class"));
-        assertTrue(com.sports.service.excel.SheetTypeResolver.priority("class")
-                < com.sports.service.excel.SheetTypeResolver.priority("roster"));
-        assertTrue(com.sports.service.excel.SheetTypeResolver.priority("roster")
-                < com.sports.service.excel.SheetTypeResolver.priority("signup"));
-        assertTrue(com.sports.service.excel.SheetTypeResolver.priority("signup")
-                < com.sports.service.excel.SheetTypeResolver.priority("score"));
-        assertEquals(50, com.sports.service.excel.SheetTypeResolver.priority("不存在的类型"));
+        assertTrue(com.sports.service.excel.sheet.SheetTypeResolver.priority("grade")
+                < com.sports.service.excel.sheet.SheetTypeResolver.priority("class"));
+        assertTrue(com.sports.service.excel.sheet.SheetTypeResolver.priority("class")
+                < com.sports.service.excel.sheet.SheetTypeResolver.priority("roster"));
+        assertTrue(com.sports.service.excel.sheet.SheetTypeResolver.priority("roster")
+                < com.sports.service.excel.sheet.SheetTypeResolver.priority("signup"));
+        assertTrue(com.sports.service.excel.sheet.SheetTypeResolver.priority("signup")
+                < com.sports.service.excel.sheet.SheetTypeResolver.priority("score"));
+        assertEquals(50, com.sports.service.excel.sheet.SheetTypeResolver.priority("不存在的类型"));
     }
 }

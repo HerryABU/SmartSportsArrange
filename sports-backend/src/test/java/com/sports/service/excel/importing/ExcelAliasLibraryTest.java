@@ -1,4 +1,4 @@
-package com.sports.service.excel;
+package com.sports.service.excel.importing;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import com.sports.service.excel.sheet.SheetTypeResolver;
 
 /**
  * 额外别名库（{@link ExcelAliasLibrary}）与运动项目表（eventsimple）的列名落位测试。

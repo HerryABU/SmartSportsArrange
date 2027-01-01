@@ -11,7 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 import com.sports.common.util.GenderUtil;
-import com.sports.service.excel.ExcelService;
+import com.sports.service.excel.importing.ExcelService;
 
 @Data
 @Builder

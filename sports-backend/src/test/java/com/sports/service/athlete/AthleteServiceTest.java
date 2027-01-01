@@ -9,7 +9,7 @@ import com.sports.repository.athlete.AthleteRepository;
 import com.sports.repository.clazz.ClassInfoRepository;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.result.ResultRepository;
-import com.sports.service.excel.ExcelService;
+import com.sports.service.excel.importing.ExcelService;
 import com.sports.entity.meet.SportsMeet;
 import com.sports.service.meet.MeetService;
 import org.junit.jupiter.api.Test;

@@ -38,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import com.sports.service.clazz.GradeService;
-import com.sports.service.excel.ExcelService;
+import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.excel.sheet.SheetTypeResolver;
 
 /**
  * Excel 导入「动态用例」测试——用例不再硬编码二进制样例，而是用 {@link ExcelTestDataFactory}
@@ -367,7 +368,7 @@ class ExcelImportDynamicCaseTest {
         byte[] xlsx = ExcelTestDataFactory.xlsx(headers, new String[][]{
                 {"EXA1", "冒烟别名项目", "TRACK", "田径场", "4", "5", "25", "6", "40", "12", "男子组"}});
         Map<String, String> autoMap =
-                com.sports.service.excel.SheetTypeResolver.autoColumnMap("eventsimple", headers);
+                com.sports.service.excel.sheet.SheetTypeResolver.autoColumnMap("eventsimple", headers);
         Map<String, Object> result = excelService.importWithMapping(
                 file(xlsx, "运动项目表.xlsx"), mapping("eventsimple", autoMap));
 

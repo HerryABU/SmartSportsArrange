@@ -1,4 +1,4 @@
-package com.sports.service.excel;
+package com.sports.service.excel.sheet;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.excel.importing.ExcelColumnMapping;
 
 /**
  * 可视化预览取数（{@link ExcelSheetInspector}）单测。

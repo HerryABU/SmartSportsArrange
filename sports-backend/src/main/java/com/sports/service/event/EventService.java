@@ -6,7 +6,7 @@ import com.sports.entity.event.Event;
 import com.sports.common.util.QualifyPolicy;
 import com.sports.repository.event.EventRepository;
 import com.sports.repository.registration.RegistrationRepository;
-import com.sports.service.excel.ExcelService;
+import com.sports.service.excel.importing.ExcelService;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

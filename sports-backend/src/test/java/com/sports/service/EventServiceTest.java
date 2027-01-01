@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import com.sports.service.event.EventService;
-import com.sports.service.excel.ExcelService;
+import com.sports.service.excel.importing.ExcelService;
 
 /**
  * 项目服务测试。

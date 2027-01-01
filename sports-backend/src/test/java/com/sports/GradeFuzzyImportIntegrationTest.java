@@ -4,7 +4,7 @@ import com.sports.common.util.Grades;
 import com.sports.entity.athlete.Athlete;
 import com.sports.repository.athlete.AthleteRepository;
 import com.sports.repository.clazz.ClassInfoRepository;
-import com.sports.service.excel.MultiTableImportService;
+import com.sports.service.excel.importing.MultiTableImportService;
 import com.sports.support.ExcelTestDataFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
