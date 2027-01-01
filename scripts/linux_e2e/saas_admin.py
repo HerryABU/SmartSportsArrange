@@ -3,6 +3,7 @@
 import time
 import zipfile
 import io
+import json
 
 from business import data_of
 
@@ -116,7 +117,7 @@ def run_saas_admin(remote, client, region_client, report, db):
         "regionOrgId": region_id, "leagueName": "测试地区联赛", "season": "联赛"})
     start = data_of(r) if isinstance(r, dict) else {}
     meet_id = start.get("meetId")
-    report.check(c == 200 and meet_id and start.get("arrangeUrl") == "/teacher/schedule"
+    report.check(c == 200 and meet_id and start.get("arrangeUrl") == "/region/leagues"
                  and start.get("unitCount", 0) >= 2,
                  f"[{db}] 开启联赛进入编排逻辑", f"{c} {str(r)[:300]}")
     c, r, _ = region_client.call("GET", "/api/meets/active")
@@ -128,12 +129,12 @@ def run_saas_admin(remote, client, region_client, report, db):
     report.check(c == 200 and (data_of(r) or {}).get("meetId") == meet_id,
                  f"[{db}] 重复开启联赛复用同一届", f"{c} {str(r)[:250]}")
 
-    # 6. 异步导出生成与任务状态跟踪
-    c, r, _ = client.call("POST", "/api/saas/exports", {
-        "organizationId": region_id, "format": "SQLITE"})
+    # 6. 异步导出生成与任务状态跟踪（地区申请自身范围 → 超管审核生成 → 地区下载）
+    c, r, _ = region_client.call("POST", "/api/saas/exports", {"format": "SQLITE"})
     exp = data_of(r) if isinstance(r, dict) else {}
     exp_id = exp.get("id")
-    report.check(c == 200 and exp_id, f"[{db}] 申请异步导出包", f"{c} {str(r)[:250]}")
+    report.check(c == 200 and exp_id and exp.get("organizationCode") == "REGION_01",
+                 f"[{db}] 地区申请异步导出包", f"{c} {str(r)[:250]}")
     c, r, _ = client.call("POST", f"/api/saas/exports/{exp_id}/review", {"approve": True})
     report.check(c == 200, f"[{db}] 审核异步导出申请", f"{c} {str(r)[:200]}")
     c, r, _ = client.call("POST", f"/api/saas/exports/{exp_id}/generate-async", {})
@@ -155,13 +156,18 @@ def run_saas_admin(remote, client, region_client, report, db):
     report.check(c == 200 and any(t.get("id") == task_id for t in tasks),
                  f"[{db}] 异步任务列表可见", f"{c} count={len(tasks) if isinstance(tasks, list) else -1}")
     c, r, _ = client.call("GET", f"/api/saas/exports/{exp_id}/download", raw=True)
+    report.check(c == 403, f"[{db}] 超管下载地区导出包被拒绝", f"{c}")
+    c, r, _ = region_client.call("GET", f"/api/saas/exports/{exp_id}/download", raw=True)
     ok = c == 200 and isinstance(r, bytes) and r[:2] == b"PK"
     if ok:
         try:
-            ok = "manifest.json" in zipfile.ZipFile(io.BytesIO(r)).namelist()
+            with zipfile.ZipFile(io.BytesIO(r)) as z:
+                manifest = json.loads(z.read("manifest.json").decode("utf-8"))
+                ok = (manifest.get("scopedOnly") is True
+                      and manifest.get("organization") == "REGION_01")
         except Exception:
             ok = False
-    report.check(ok, f"[{db}] 异步生成导出包可下载", f"{c} bytes={len(r) if isinstance(r, bytes) else 0}")
+    report.check(ok, f"[{db}] 异步生成的本组织导出包可下载", f"{c} bytes={len(r) if isinstance(r, bytes) else 0}")
 
     # 7. 总览最终刷新（包含联赛、异步任务、导出下载）
     c, r, _ = client.call("GET", "/api/saas/overview")

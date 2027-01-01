@@ -125,13 +125,19 @@ def dual_login(client, report, remote, db, orgs):
 
 
 def exports_and_logs(client, region_client, report, db):
+    # 托管/脱托管边界：超管不得代地区申请导出，地区伪造组织代码也无效
+    c, _, _ = client.call("POST", "/api/saas/exports", {"format": "SQLITE"})
+    report.check(c == 403, f"[{db}] 超管不得发起地区导出申请", f"{c}")
+
     exp_ids = {}
     for fmt in ("SQLITE", "MYSQL"):
-        c, r, _ = region_client.call("POST", "/api/saas/exports", {"format": fmt})
+        c, r, _ = region_client.call("POST", "/api/saas/exports",
+                                     {"format": fmt, "organizationId": "999999"})
         d = data_of(r) if isinstance(r, dict) else {}
         exp_ids[fmt] = d.get("id")
-        report.check(c == 200 and d.get("id") is not None,
-                     f"[{db}] 地区申请导出 {fmt}", f"{c} {str(r)[:250]}")
+        report.check(c == 200 and d.get("id") is not None
+                     and d.get("organizationCode") == "REGION_01",
+                     f"[{db}] 地区仅申请自身范围导出 {fmt}", f"{c} {str(r)[:250]}")
 
     for fmt, eid in exp_ids.items():
         if not eid:
@@ -139,52 +145,69 @@ def exports_and_logs(client, region_client, report, db):
         c, r, _ = client.call("POST", f"/api/saas/exports/{eid}/review", {"approve": True})
         report.check(c == 200, f"[{db}] 超管审核导出 {fmt}", f"{c} {str(r)[:200]}")
         c, r, _ = client.call("POST", f"/api/saas/exports/{eid}/generate", {})
-        report.check(c == 200, f"[{db}] 生成导出包 {fmt}", f"{c} {str(r)[:250]}")
+        report.check(c == 200, f"[{db}] 按申请组织范围生成导出包 {fmt}", f"{c} {str(r)[:250]}")
+        c, _, _ = client.call("GET", f"/api/saas/exports/{eid}/download", raw=True)
+        report.check(c == 403, f"[{db}] 超管无权下载地区导出包 {fmt}", f"{c}")
         c, blob, hdr = region_client.call("GET", f"/api/saas/exports/{eid}/download", raw=True)
         ok = c == 200 and isinstance(blob, bytes) and blob[:2] == b"PK"
-        names = []
+        names, manifest, sql_text = [], {}, ""
         if ok:
             try:
                 with zipfile.ZipFile(io.BytesIO(blob)) as z:
                     names = z.namelist()
+                    manifest = json.loads(z.read("manifest.json").decode("utf-8"))
+                    sql_text = "".join(z.read(n).decode("utf-8") for n in names if n.endswith(".sql"))
             except Exception:
                 ok = False
         report.check(ok and any("manifest.json" in n for n in names)
-                     and any(n.lower().endswith((".db", ".sql")) for n in names),
-                     f"[{db}] 导出包结构与数据库文件 ({len(blob) if isinstance(blob, bytes) else 0}B)",
-                     f"{c} {names[:8]}")
+                     and any(n.lower().endswith((".db", ".sql")) for n in names)
+                     and manifest.get("scopedOnly") is True
+                     and manifest.get("organization") == "REGION_01"
+                     and "UNIT_SOLO" not in sql_text,
+                     f"[{db}] 导出包仅含本组织数据 ({len(blob) if isinstance(blob, bytes) else 0}B)",
+                     f"{c} scopedOnly={manifest.get('scopedOnly')} names={names[:8]}")
         if fmt == "SQLITE" and ok:
             exp_zip = blob
 
     c, r, _ = region_client.call("GET", "/api/saas/exports/logs")
-    report.check(c == 200 and isinstance(data_of(r), dict),
-                 f"[{db}] 日志目录与分层归档清单", f"{c} {str(r)[:200]}")
+    ov = data_of(r) if isinstance(r, dict) else {}
+    archives = ov.get("archives", []) if isinstance(ov, dict) else []
+    report.check(c == 200 and isinstance(ov, dict)
+                 and all(a.get("level") == "scope" for a in archives),
+                 f"[{db}] 地区日志清单仅本组织范围", f"{c} {str(archives)[:200]}")
     return locals().get("exp_zip")
 
 
-def onboarding(client, report, db, valid_zip):
+def onboarding(client, region_client, report, db, valid_zip):
     c, r, _ = client.call("GET", "/api/saas/onboarding/capabilities")
     cap = data_of(r) if isinstance(r, dict) else {}
     report.check(c == 200 and cap.get("uploadEnabled") is True,
                  f"[{db}] 当前库允许地区入驻上传", f"{c} {str(r)[:250]}")
 
     cases = [
-        ("非 ZIP 文件", _zip_bytes({"fake.exe": b"MZ"}), "UNIT_01"),
-        ("zip slip 路径逃逸", _zip_bytes({"../escape.db": b"SQLite format 3\x00"}), "UNIT_01"),
-        ("危险文件类型", _zip_bytes({"payload.sh": b"#!/bin/sh"}), "UNIT_01"),
-        ("伪造数据库 magic", _zip_bytes({"fake.db": b"NOT_A_SQLITE_DB_HEADER"}), "UNIT_01"),
-        ("缺少本系统 schema 签名", _zip_bytes({"empty.db": b"SQLite format 3\x00" + b"\x00" * 100}), "UNIT_01"),
+        ("非 ZIP 文件", _zip_bytes({"fake.exe": b"MZ"}), "REGION_01"),
+        ("zip slip 路径逃逸", _zip_bytes({"../escape.db": b"SQLite format 3\x00"}), "REGION_01"),
+        ("危险文件类型", _zip_bytes({"payload.sh": b"#!/bin/sh"}), "REGION_01"),
+        ("伪造数据库 magic", _zip_bytes({"fake.db": b"NOT_A_SQLITE_DB_HEADER"}), "REGION_01"),
+        ("缺少本系统 schema 签名", _zip_bytes({"empty.db": b"SQLite format 3\x00" + b"\x00" * 100}), "REGION_01"),
     ]
     for label, content, org_code in cases:
         form = {"file": ("upload.zip", content, "application/zip"),
                 "organizationCode": org_code, "organizationName": "入驻单位"}
-        c, r, _ = client.call("POST", "/api/saas/onboarding", form)
+        c, r, _ = region_client.call("POST", "/api/saas/onboarding", form)
         report.check(c in (400, 403, 422), f"[{db}] 拒绝恶意包：{label}", f"{c} {str(r)[:250]}")
 
+    # 越权托管：地区上传其他组织代码 / 超管代上传均拒绝
     if valid_zip:
-        form = {"file": ("valid.zip", valid_zip, "application/zip"),
-                "organizationCode": "UNIT_01", "organizationName": "入驻单位"}
-        c, r, _ = client.call("POST", "/api/saas/onboarding", form)
+        bad = {"file": ("valid.zip", valid_zip, "application/zip"),
+               "organizationCode": "UNIT_SOLO", "organizationName": "其他单位"}
+        c, _, _ = region_client.call("POST", "/api/saas/onboarding", bad)
+        report.check(c == 403, f"[{db}] 地区托管其他组织数据库被拒绝", f"{c}")
+        own = {"file": ("valid.zip", valid_zip, "application/zip"),
+               "organizationCode": "REGION_01", "organizationName": "本地区"}
+        c, _, _ = client.call("POST", "/api/saas/onboarding", own)
+        report.check(c == 403, f"[{db}] 超管不得代地区托管数据库", f"{c}")
+        c, r, _ = region_client.call("POST", "/api/saas/onboarding", own)
         d = data_of(r) if isinstance(r, dict) else {}
         oid = d.get("id")
         report.check(c == 200 and oid is not None, f"[{db}] 合法归档包上传通过安全扫描",
@@ -200,5 +223,5 @@ def run_saas(remote, client, report, db):
         return False
     region_client = dual_login(client, report, remote, db, orgs)
     valid_zip = exports_and_logs(client, region_client, report, db)
-    onboarding(client, report, db, valid_zip)
+    onboarding(client, region_client, report, db, valid_zip)
     return not report.failed
