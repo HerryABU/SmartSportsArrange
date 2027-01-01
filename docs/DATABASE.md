@@ -123,13 +123,13 @@ erDiagram
 
 ---
 
-## 2. 表清单（25 张）
+## 2. 表清单（28 张）
 
 ### 2.1 用户与权限
 
 | 表 | 说明 | 主要字段 |
 |----|------|----------|
-| `sys_user` | 用户 / 账号 / 角色（BCrypt 加密） | `username`（全局唯一）、`password`、`role`（SUPER_ADMIN / TEACHER / CLASS_TEACHER / STUDENT / REFEREE）、`name`、`phone`、`avatar`、`last_login`、`status`、软删 `deleted_at` |
+| `sys_user` | 用户 / 账号 / 角色（BCrypt 加密） | `username`（全局唯一）、`password`、`role`（SUPER_ADMIN / REGION_ADMIN / UNIT_ADMIN / TEACHER / CLASS_TEACHER / STUDENT / REFEREE）、`org_id`、`org_code`、`name`、`phone`、`avatar`、`last_login`、`status`、软删 `deleted_at` |
 | `login_log` | 登录日志与令牌吊销记录 | `user_id`、`username`、`role`、`status`、`ip`、`user_agent`、`browser`、`os`、`device`、`device_fingerprint`、`risk_level`、`is_abnormal`、`anomaly_reason`、`jti`、`revoked`、`logged_out_at` |
 | `operation_log` | 操作日志（`/api/system/logs`） | `user_id`、`username`、`operation`、`module`、`target`、`request_url`、`request_method`、`request_params`、`response_status`、`ip_address`、`duration`、`error_msg` |
 | `audit_log` | 业务审计留痕 | `action`、`target_type`、`target_id`、`detail`、`operator` |
@@ -169,6 +169,18 @@ erDiagram
 | `parade_score` | 入场式评分（独立计分） | `meet`、`class_info`、`className`、`grade`、`project_code`、`project_name`、`type`、`score`、`rank`、`remark`、软删 `deleted_at` |
 | `order_book_section` | 秩序册目录节点 | `meet`、`parent_id`、`title`、`kind`、`level`、`sort_order`、`enabled`、软删 `deleted_at` |
 | `order_book_entry` | 秩序册章节细则 | `meet_id`、`section`、`title`、`kind`、`source_key`、`content_type`、`content`、`sort_order`、`enabled`、软删 `deleted_at` |
+
+---
+
+### 2.5 SaaS 三级租户（可选开启）
+
+仅 `sports.saas.enabled=true` 时写入；单机构模式不落任何 SaaS 数据。
+
+| 表 | 说明 | 主要字段 |
+|----|------|----------|
+| `saas_organization` | 服务器 / 地区 / 单位三级组织 | `code`（全局唯一）、`name`、`level`（SERVER/REGION/UNIT）、`parent_id`、`parent_code`、`status`（PENDING/ACTIVE/REJECTED）、`contact`、`remark`、软删 `deleted_at` |
+| `saas_export_request` | 地区导出申请、审核与产物 | `organization_id`、`format`（SQLITE/MYSQL）、`status`（PENDING/APPROVED/REJECTED/GENERATING/READY/EXPIRED/FAILED）、`archive_path`、`archive_name`、`log_manifest`、`expires_at`、`reviewed_by` |
+| `saas_onboarding_request` | 地区入驻上传压缩包扫描与审核 | `organization_code`、`original_name`、`staging_path`、`archive_path`、`status`（PENDING/APPROVED/REJECTED/ARCHIVED）、`scan_summary`、`reject_reason`、`reviewed_by` |
 
 ---
 

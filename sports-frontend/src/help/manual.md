@@ -772,3 +772,32 @@ timeline
 | 学生 | `student` | `student123` | 个人赛程 / 成绩 / 赛事浏览 |
 
 > ⚠️ 生产环境请尽快修改默认密码（安装向导中即可设定管理员密码）。
+
+## 22. 大模型助手与 Markdown 转 Word
+
+在「系统设置 → AI 助手」填写 OpenAI 兼容接口地址与模型名并开启后，赛程编排页「AI 辅助编排」与秩序册设计器「AI 改写秩序册」可用。系统提示词可在同一页面按场景维护，空内容恢复内置模板。
+
+```mermaid
+flowchart LR
+  UI[助手抽屉] -->|SSE + Excel| API["/api/llm/assist"]
+  API --> PROMPT[系统提示词 + 当前届上下文]
+  PROMPT --> LLM[OpenAI 兼容模型]
+  LLM -->|增量 Markdown| CHERRY[Cherry Markdown 实时渲染]
+  CHERRY --> DOCX["/api/llm/markdown-to-word"]
+  CHERRY -->|秩序册章节| OB[写入当前章节]
+```
+
+## 23. SaaS 三级租户与地区导入导出
+
+单机构部署保持 `sports.saas.enabled=false` 即可，登录页与原版完全一致。服务器级部署开启后，登录页提供「管理员登录 / 单位登录」双入口；单位登录先填区组织代码（无上级可空选）与单位代码，再填账号密码；有上级单位的管理员登录必须填写上级 ID。
+
+```mermaid
+flowchart TD
+  A[地区申请导出] --> B[服务器管理员审核]
+  B -->|通过| C[生成 SQLite/MySQL 快照 + 日志归档]
+  C --> D[打包 zip，14 天有效期]
+  D --> E[地区下载]
+  F[地区上传既有数据库 zip] --> G[安全扫描 zip slip/白名单/magic/schema/杀毒]
+  G -->|通过| H[审核后按白名单重打包归档]
+  G -->|拒绝| I[驳回并清理暂存]
+```

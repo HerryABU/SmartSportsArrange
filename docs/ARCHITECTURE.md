@@ -140,12 +140,14 @@ sports/
 ├── start.ps1 / start.bat     # 启动（自动更新检查、终端编码自适应）
 ├── sports-backend/           # Spring Boot 4.2 后端（Java 21）
 │   └── src/main/java/com/sports/
-│       ├── controller/       # 37 个 REST 控制器（按业务域分包）
+│       ├── controller/       # 40 个 REST 控制器（按业务域分包）
 │       ├── service/          # 业务服务（按域分包；arrange / schedule / excel / event 再分职责子包）
 │       ├── dto/              # 强类型查询视图对象（arrange / schedule / result）
 │       ├── schedule/         # 调度算法域：opt（Timefold/GA/LNS/MNSA/ALNS/FixOpt/bandit）
-│       │                     #   / rule / core / ai（encoder/inference/moe/advisor）/ analysis / plan / verify / tournament
+│       │                     #   / rule / core / analysis / plan / verify / tournament
 │       ├── entity/           # JPA 实体（按域分包，共 25 张表）
+│       ├── llm/              # OpenAI 兼容流式客户端 / 提示词目录 / Excel 上下文 / Markdown→Word
+│       ├── saas/             # 三级租户组织 / 双登录准入 / 地区导出审核与归档 / 入驻包安全扫描
 │       ├── repository/       # Spring Data 仓库接口
 │       ├── security/         # Spring Security、JWT、Cookie
 │       ├── config/           # migration / init / web 子包
@@ -154,7 +156,7 @@ sports/
 ├── sports-frontend/          # Vue 3 + Vite 前端（按角色分 Layout 与视图）
 │   └── src/
 │       ├── views/teacher/    # schedule / result / setup / system 四域，域内 components/ 放子面板
-│       ├── components/       # common / guide / security / update / markdown / excel / orderbook
+│       ├── components/       # common / guide / security / update / markdown(Cherry) / llm / excel / orderbook
 │       ├── composables/      # schedule / settings / events（core、dialogs）领域逻辑
 │       ├── types/            # 前后端共享视图类型（event.ts）
 │       └── help/             # 程序内说明书 Markdown 源文件（Cherry Markdown 渲染）

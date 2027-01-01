@@ -487,3 +487,31 @@ GET /api/audit/logs?action=SCHEDULE_AUTO&limit=100
 | 项目实际人数 | `reportedHeadcount` |
 
 配合主表已认的「项目代码 / 项目名称 / 性别」，整套 11 列可直接在「批量导入」或多表导入中自动识别落库；匹配顺序为「主别名表精确 → 额外别名库精确 → 合并包含（最长优先）→ 全局别名」。另修复了「比赛项目」页「导入运动项目表」固定列映射把「每组人数」错落 `teamMembers` 的问题，现统一落 `maxPerHeat`。
+
+---
+
+### 26. 大语言模型辅助编排与秩序册改写 🤖
+
+对接任意 OpenAI 兼容接口（DeepSeek / Qwen / OpenAI / Ollama / vLLM / One-API），默认关闭，在「系统设置 → AI 助手」填写接口地址、模型名并开启后生效。
+
+- **系统提示词按场景维护**：内置模板在 `sports-backend/src/main/resources/prompts/{schedule-assist,brochure-edit,general}.md`，后台可可视化覆盖，空内容恢复内置
+- **流式输出**：`POST /api/llm/assist` 以 SSE 增量返回 Markdown，前端用 Cherry Markdown 实时渲染，可随时停止
+- **Excel 上下文**：上传 `.xlsx/.xls/.csv` 自动解析首 Sheet 为 Markdown 表格（限量 10MB / 80 行默认 / 16 列），与当前届次真实数据一并送入模型
+- **秩序册 AI 改写**：秩序册设计器选章节后输入修改要求，生成结果可一键写入当前章节；流式稿与章节均可直接导出 Word（Markdown→Word 复用秩序册 OOXML 打包）
+- **只建议不覆写**：助手不隐式修改赛程与成绩，由管理员确认后再落库
+
+### 27. SaaS 三级租户与地区导入导出 🏢
+
+`application.yml` 中 `sports.saas.enabled=false`（默认）时直接进入原版单机构登录入口；设为 `true` 开启服务器级多租户能力。
+
+| 层级 | 角色 | 能力 |
+|------|------|------|
+| 服务器 | `ROLE_SUPER_ADMIN` | 组织审核、地区导出审核与生成、入驻包审核、全部管理权限 |
+| 地区 | `ROLE_REGION_ADMIN` | 管理下属单位与大型联赛、申请导出全部内容、审核下属入驻 |
+| 单位 | `ROLE_UNIT_ADMIN` | 管理本单位运动会，可独立或隶属上级地区 |
+
+- **双登录入口**：管理员登录（有上级单位必须填写上级 ID）与单位登录（先填区组织代码，无上级可空选，再填单位代码，最后账号密码）
+- **地区导出**：申请 → 服务器管理员审核 → 生成数据库快照 + 分层日志目录 + `manifest.json` 压缩包 → 下载；格式可选 SQLite / MySQL，默认 14 天有效期自动清理
+- **日志归档**：参考 nvs 分层方案 `log/<type>/<date>/`，日包聚合为周包，产物比源新则幂等跳过，随压缩包交付
+- **地区入驻**：上传既有同软件数据库压缩包，严格校验 zip slip、文件白名单、体积与数量、magic、同软件 schema 签名与可选防病毒钩子；审核通过后服务端按白名单重打包归档
+- **数据库准入**：入驻上传仅支持 MySQL / PostgreSQL（分布式服务器），SQLite 保留但禁用此功能；`sports.saas.onboarding-db-types` 可配置

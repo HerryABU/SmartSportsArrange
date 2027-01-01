@@ -1,12 +1,12 @@
 # 📡 API 接口完整参考
 
-> SmartSportsArrange 全部后端接口（37 个 Controller / 298 个端点），统一前缀 `/api`；公共约定见「通用约定」。
+> SmartSportsArrange 全部后端接口（40 个 Controller / 317 个端点），统一前缀 `/api`；公共约定见「通用约定」。
 >
 > 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ---
 
-后端共 **37 个 Controller、298 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
+后端共 **40 个 Controller、317 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
 
 ### 通用约定
 
@@ -849,13 +849,20 @@ flowchart LR
 
 ---
 
-### 29. AI 状态 AI
+### 29. 大语言模型助手 LLM
 
-前缀 `/api/ai`，1 个端点，**已认证**即可访问。
+前缀 `/api/llm`，6 个端点；`T/SA` 表示体育老师与超管（SaaS 租户管理员继承教师权限），`SA` 仅超管。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
-| GET | `/api/ai/status` | — | 已认证 | 各 AI 模型加载状态：`advisoryAvailable` / `schemeGeneratorAvailable` / `adversarialAvailable` / `laneAdvisorAvailable` / `heatStaggerAdvisorAvailable` 等 |
+| GET | `/api/llm/status` | — | T/SA | 查询配置状态（密钥脱敏） |
+| PUT | `/api/llm/config` | Body `{enabled, baseUrl, apiKey?, model, temperature, maxTokens, timeoutSeconds, excelMaxRows}` | SA | 保存 OpenAI 兼容连接配置 |
+| GET | `/api/llm/prompts` | — | T/SA | 查询全部场景系统提示词与自定义覆盖 |
+| PUT | `/api/llm/prompts/{scene}` | Body `{prompt}`（空串恢复内置） | SA | 保存指定场景系统提示词 |
+| POST | `/api/llm/assist` | multipart `{scene, question, extraContext?, excel?}` | T/SA | SSE 流式辅助（`data: {"delta":"..."}`），支持 Excel 上下文 |
+| POST | `/api/llm/markdown-to-word` | Body `{markdown, title}` | T/SA | Markdown 转 Word `.docx` |
+
+场景：`schedule-assist`（辅助编排）/ `brochure-edit`（秩序册改写）/ `general`（通用问答）。
 
 
 ---
@@ -874,8 +881,8 @@ flowchart LR
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
-| POST | `/api/tournament/generate` | Body `{teams[], format?, groups?, ...}`（`format` 可为 `round_robin` / `elimination` / `hybrid` / `volleyball` / `auto`） | 已认证 | 生成赛制结构；`format` 缺省或 `auto` 时由 AI 选制 |
-| POST | `/api/ball/arrange` | Body `{teams[], format?, groups?, ...}`（`format=auto` 由 AI 决定赛制） | 已认证 | 球类赛程编排：循环赛 / 淘汰赛 / 混合赛制 / 排球赛，可落为时间槽 |
+| POST | `/api/tournament/generate` | Body `{teams[], format?, groups?, ...}`（`format` 可为 `round_robin` / `elimination` / `hybrid` / `volleyball` / `auto`） | 已认证 | 生成赛制结构；`format` 缺省或 `auto` 时按规则选制（`hybrid`） |
+| POST | `/api/ball/arrange` | Body `{teams[], format?, groups?, ...}`（`format=auto` 由规则决定赛制（`hybrid`）） | 已认证 | 球类赛程编排：循环赛 / 淘汰赛 / 混合赛制 / 排球赛，可落为时间槽 |
 | POST | `/api/ball/resecond` | Body `{matches[], format?, groups?, advancePerGroup?, doubleLeg?}` | 已认证 | 保持对阵关系不变，重新分配天次 / 时段 / 起止时间 / 场地 |
 | POST | `/api/ball/formats` | — | 已认证 | 支持的赛制列表（`group` 小组赛 / `round_robin` 循环赛 / `knockout` 淘汰赛 / `hybrid` 混合赛制） |
 
@@ -886,3 +893,45 @@ flowchart LR
 - **自动更新**：`GET /api/system/update/check` 公开，`POST /download` / `POST /apply` 仅 SA（见 §13）。
 - **数据库迁移**：目标类型 `mysql` / `postgres` / `sqlite`（见 §17 与 [DATABASE.md](DATABASE.md)）。
 - **图表**：主业务流程、核心编排算法抽象、迁移时序、状态机、甘特图、分支图等见 [DIAGRAMS.md](DIAGRAMS.md)。
+
+---
+
+### 33. SaaS 组织管理 Organizations
+
+前缀 `/api/saas/organizations`，3 个端点；仅 `sports.saas.enabled=true` 时可用。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/organizations` | — | SA/RA/UA | 组织列表（超管全部、地区看下级、单位看自己） |
+| POST | `/api/saas/organizations/apply` | Body `{code, name, level, parentId?, parentCode?, contact?, remark?}` | 已认证 | 申请地区/单位组织，默认 `PENDING` |
+| POST | `/api/saas/organizations/{id}/review` | Body `{approve, reason?}` | SA | 服务器管理员审核组织入驻 |
+
+---
+
+### 34. SaaS 地区导出 Exports
+
+前缀 `/api/saas/exports`，6 个端点；申请 → 审核 → 生成 → 下载。导出包含数据库快照 + 分层日志目录 + `manifest.json`，默认有效期 14 天并自动清理。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/exports` | — | SA/RA/UA | 申请列表（含状态与有效期） |
+| POST | `/api/saas/exports` | Body `{format: SQLITE | MYSQL, organizationId?}` | SA/RA | 地区申请导出全部内容 |
+| POST | `/api/saas/exports/{id}/review` | Body `{approve, reason?}` | SA | 审核通过 / 驳回 |
+| POST | `/api/saas/exports/{id}/generate` | — | SA | 生成数据库+日志压缩包 |
+| GET | `/api/saas/exports/{id}/download` | — | SA/RA | 下载未过期压缩包 |
+| GET | `/api/saas/exports/logs` | — | SA/RA/UA | 分类日志目录与分层归档清单 |
+
+---
+
+### 35. SaaS 地区入驻 Onboarding
+
+前缀 `/api/saas/onboarding`，4 个端点；仅当前数据库为 MySQL / PostgreSQL 时允许上传，SQLite 保留但禁用。上传包须通过 zip slip、白名单、magic、本系统 schema 签名与可选防病毒扫描。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/onboarding/capabilities` | — | SA/RA/UA | 查询当前数据库是否允许入驻上传 |
+| GET | `/api/saas/onboarding` | — | SA/RA/UA | 入驻申请与扫描摘要列表 |
+| POST | `/api/saas/onboarding` | multipart `{file, organizationCode, organizationName?, contact?}` | SA/RA | 上传压缩包并执行安全扫描 |
+| POST | `/api/saas/onboarding/{id}/review` | Body `{approve, reason?}` | SA | 审核通过后按白名单重打包归档 |
+
+> 权限缩写：`SA`=`ROLE_SUPER_ADMIN`，`RA`=`ROLE_REGION_ADMIN`，`UA`=`ROLE_UNIT_ADMIN`，`T`=`ROLE_TEACHER`。

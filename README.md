@@ -22,6 +22,8 @@
 - **零配置建站**：首次启动进入可视化安装向导，配置站点、数据库与管理员账号
 - **三库同构 + 在线热迁移**：SQLite / MySQL / PostgreSQL 共用表结构，届内复合唯一约束，支持向导切换与启动期自动迁移
 - **多级求解编排**：规则引擎 / Timefold 约束求解 + 元启发优化链，附规划预演与可解性诊断
+- **大模型辅助**：OpenAI 兼容接口流式输出、系统提示词可视化维护、Excel 上下文、Markdown 转 Word、秩序册 AI 改写
+- **可选 SaaS 租户**：`sports.saas.enabled` 开启服务器 / 地区 / 单位三级组织、双登录入口、地区导出审核与入驻包安全扫描；关闭即原版单机构入口
 - **安全与运维**：HttpOnly Cookie JWT 认证、异常登录检测、GitHub Release 一键更新、数据库备份
 - **全流程导入导出**：多表可视化列映射、名单/报名/成绩 Excel 模板、真实 Word 秩序册与在线设计器
 
@@ -61,7 +63,7 @@
 | 按角色功能总览 | [docs/ROLES.md](docs/ROLES.md) |
 | 功能细节与参数（§1–§25） | [docs/FEATURES.md](docs/FEATURES.md) |
 | 主业务全景图、核心编排算法抽象图等 17 张 Mermaid 图 | [docs/DIAGRAMS.md](docs/DIAGRAMS.md) |
-| API 列表（37 Controller / 298 端点） | [docs/API.md](docs/API.md) |
+| API 列表（40 Controller / 317 端点） | [docs/API.md](docs/API.md) |
 | 数据库结构（25 表）与届内唯一迁移 | [docs/DATABASE.md](docs/DATABASE.md) |
 | JAR 运行、反向代理、端口、数据库配置 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | 技术栈矩阵与系统分层 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
@@ -77,10 +79,10 @@ sports/
 ├── README.md              # 项目入口与文档导航（本文件）
 ├── build.ps1              # 一键构建：前端 Vite → 后端 Maven → JAR
 ├── start.ps1 / start.bat  # 启动脚本
-├── sports-backend/        # Spring Boot 4.2 后端（Controller / Service / 编排 / AI 推理）
+├── sports-backend/        # Spring Boot 4.2 后端（Controller / Service / 编排 / LLM / SaaS）
 ├── sports-frontend/       # Vue 3 + Vite + Element Plus 前端
 ├── docs/                  # 功能、API、数据库、图表与部署文档
-├── release/               # 便携发布包（嵌入式版 / 外置模型版）
+├── release/               # 便携发布包
 └── scripts/               # 校验与辅助脚本
 ```
 
