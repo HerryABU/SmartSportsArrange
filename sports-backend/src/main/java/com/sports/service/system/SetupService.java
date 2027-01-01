@@ -22,6 +22,8 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.sports.config.init.DataInitializer;
+import com.sports.saas.service.SaasDefaultAccounts;
+import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * 建站向导服务 — 类似 WordPress / Discuz 的首次运行安装向导。
@@ -45,6 +47,7 @@ public class SetupService {
     private final SystemConfigRepository systemConfigRepository;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectProvider<SaasDefaultAccounts> saasDefaultAccounts;
 
     // ==================== 安装状态 ====================
 
@@ -131,6 +134,8 @@ public class SetupService {
 
         // 3. 在当前库创建管理员账号（SQLite 场景立即可用；MySQL 场景重启后由 ensureInstalledData 重建）
         createAdmin(adminUsername.trim(), adminPassword);
+        // 3.1 SaaS 模式下安装完成即初始化 super/root 默认管理员账号
+        saasDefaultAccounts.ifAvailable(SaasDefaultAccounts::ensureAccounts);
 
         // 4. 写站点名到当前库配置（SQLite 场景立即可见）
         saveSiteConfig(siteName, siteDescription);

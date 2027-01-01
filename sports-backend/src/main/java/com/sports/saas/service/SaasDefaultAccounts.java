@@ -12,6 +12,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.time.LocalDateTime;
 
 /**
@@ -36,10 +37,23 @@ public class SaasDefaultAccounts implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        // 未安装前不得创建用户，否则 userRepository.count()>0 会让安装向导误判为已安装
+        if (!properties.isEnabled()) return;
+        if (!new File("./data/installed.flag").exists() && userRepository.count() == 0) return;
+        ensureAccounts();
+    }
+
+    /** 安装向导完成后亦调用，确保 super/root 默认账号立即可用（幂等，不依赖启动顺序） */
+    public void ensureAccounts() {
         if (!properties.isEnabled()) return;
         String serverCode = properties.getServerCode();
-        SaasOrganization server = orgRepository.findByCode(serverCode).orElse(null);
-        if (server == null) return;
+        SaasOrganization server = orgRepository.findByCode(serverCode).orElseGet(() ->
+                orgRepository.save(SaasOrganization.builder()
+                        .code(serverCode).name("服务器管理员")
+                        .level(SaasOrganization.LEVEL_SERVER)
+                        .status(SaasOrganization.STATUS_ACTIVE)
+                        .remark("系统初始化根组织")
+                        .build()));
 
         ensureUser("super", "super123", "服务器管理员", "ROLE_SUPER_ADMIN", server, null);
 
