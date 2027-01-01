@@ -111,12 +111,13 @@ public class SetupService {
         if (adminPassword == null || adminPassword.length() < 6) {
             throw new IllegalArgumentException("管理员密码至少 6 个字符");
         }
-        if (!"sqlite".equals(dbType) && !"mysql".equals(dbType)) {
+        if (!"sqlite".equals(dbType) && !"mysql".equals(dbType)
+                && !"mariadb".equals(dbType) && !"postgres".equals(dbType)) {
             throw new IllegalArgumentException("不支持的数据库类型: " + dbType);
         }
 
-        // 1. 数据库配置：MySQL 场景需要重启后连接（db-config.json 移到事务提交后落盘）
-        boolean needRestart = "mysql".equals(dbType);
+        // 1. 数据库配置：外部数据库需要重启后连接（db-config.json 移到事务提交后落盘）
+        boolean needRestart = !"sqlite".equals(dbType);
 
         // 2. 安装配置（站点 + 管理员），供重启后 DataInitializer 重建管理员/站点
         Map<String, Object> setupConfig = new LinkedHashMap<>();
@@ -299,7 +300,8 @@ public class SetupService {
             if (dbCfg.exists()) {
                 Map<String, Object> c = objectMapper.readValue(dbCfg, new TypeReference<Map<String, Object>>() {});
                 String t = String.valueOf(c.getOrDefault("type", "sqlite"));
-                if ("mysql".equalsIgnoreCase(t)) return "mysql";
+                if ("mysql".equalsIgnoreCase(t) || "mariadb".equalsIgnoreCase(t)) return "mysql";
+                if ("postgres".equalsIgnoreCase(t) || "postgresql".equalsIgnoreCase(t)) return "postgres";
             }
         } catch (Exception ignored) {}
         return "sqlite";
@@ -332,15 +334,26 @@ public class SetupService {
         String url;
         String user = "";
         String pass = "";
-        if ("mysql".equals(type)) {
+        if ("mysql".equals(type) || "mariadb".equals(type)) {
             String host = str(db.get("host"), "localhost");
             String port = str(db.get("port"), "3306");
             String database = str(db.get("database"), "sports");
             user = str(db.get("username"), "root");
             pass = str(db.get("password"), "");
-            url = "jdbc:mysql://" + host + ":" + port + "/" + database
-                    + "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true";
-            Class.forName("com.mysql.cj.jdbc.Driver");
+            String scheme = "mariadb".equals(type) ? "jdbc:mariadb://" : "jdbc:mysql://";
+            url = scheme + host + ":" + port + "/" + database
+                    + "?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci"
+                    + "&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true";
+            Class.forName("mariadb".equals(type)
+                    ? "org.mariadb.jdbc.Driver" : "com.mysql.cj.jdbc.Driver");
+        } else if ("postgres".equals(type) || "postgresql".equals(type)) {
+            String host = str(db.get("host"), "localhost");
+            String port = str(db.get("port"), "5432");
+            String database = str(db.get("database"), "sports_meet");
+            user = str(db.get("username"), "postgres");
+            pass = str(db.get("password"), "");
+            url = "jdbc:postgresql://" + host + ":" + port + "/" + database + "?stringtype=unspecified";
+            Class.forName("org.postgresql.Driver");
         } else {
             String file = str(db.get("file"), "./sports_meet.db");
             url = "jdbc:sqlite:" + file;

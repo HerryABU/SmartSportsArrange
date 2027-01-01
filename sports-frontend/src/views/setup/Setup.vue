@@ -24,18 +24,23 @@
               <div class="db-card-desc">零配置单文件数据库，适合本地与中小规模部署，推荐。</div>
               <el-tag v-if="dbForm.type === 'sqlite'" type="success" size="small">已选择</el-tag>
             </div>
-            <div class="db-card" :class="{ on: dbForm.type === 'mysql' }" @click="dbForm.type = 'mysql'">
-              <div class="db-card-name">MySQL</div>
-              <div class="db-card-desc">生产环境推荐，需提供 MySQL 服务器连接信息。</div>
+            <div class="db-card" :class="{ on: dbForm.type === 'mysql' }" @click="pickDb('mysql')">
+              <div class="db-card-name">MySQL / MariaDB</div>
+              <div class="db-card-desc">生产环境推荐，需提供 MySQL 8+ 或 MariaDB 服务器连接信息。</div>
               <el-tag v-if="dbForm.type === 'mysql'" type="success" size="small">已选择</el-tag>
+            </div>
+            <div class="db-card" :class="{ on: dbForm.type === 'postgres' }" @click="pickDb('postgres')">
+              <div class="db-card-name">PostgreSQL</div>
+              <div class="db-card-desc">生产环境推荐，需提供 PostgreSQL 服务器连接信息。</div>
+              <el-tag v-if="dbForm.type === 'postgres'" type="success" size="small">已选择</el-tag>
             </div>
           </div>
 
-          <el-form v-if="dbForm.type === 'mysql'" :model="dbForm" label-width="100px" class="db-form">
+          <el-form v-if="dbForm.type !== 'sqlite'" :model="dbForm" label-width="100px" class="db-form">
             <el-form-item label="主机地址"><el-input v-model="dbForm.host" placeholder="localhost" /></el-form-item>
-            <el-form-item label="端口"><el-input v-model="dbForm.port" placeholder="3306" /></el-form-item>
-            <el-form-item label="数据库名"><el-input v-model="dbForm.database" placeholder="sports" /></el-form-item>
-            <el-form-item label="用户名"><el-input v-model="dbForm.username" placeholder="root" /></el-form-item>
+            <el-form-item label="端口"><el-input v-model="dbForm.port" :placeholder="dbForm.type === 'postgres' ? '5432' : '3306'" /></el-form-item>
+            <el-form-item label="数据库名"><el-input v-model="dbForm.database" :placeholder="dbForm.type === 'postgres' ? 'sports_meet' : 'sports'" /></el-form-item>
+            <el-form-item label="用户名"><el-input v-model="dbForm.username" :placeholder="dbForm.type === 'postgres' ? 'postgres' : 'root'" /></el-form-item>
             <el-form-item label="密码"><el-input v-model="dbForm.password" type="password" show-password /></el-form-item>
             <el-form-item>
               <el-button :loading="testingDb" @click="testDb">测试连接</el-button>
@@ -157,6 +162,17 @@ const siteForm = reactive({ siteName: '', siteDescription: '' })
 const adminForm = reactive({ adminUsername: 'admin', adminPassword: '', adminPassword2: '' })
 const netForm = reactive({ port: 8080, bindMode: 'all', host: '' })
 
+function pickDb(type) {
+  if (dbForm.type === type) return
+  dbForm.type = type
+  dbTestResult.value = null
+  if (type === 'postgres') {
+    dbForm.port = '5432'; dbForm.database = 'sports_meet'; dbForm.username = 'postgres'
+  } else if (type === 'mysql') {
+    dbForm.port = '3306'; dbForm.database = 'sports'; dbForm.username = 'root'
+  }
+}
+
 onMounted(async () => {
   try {
     const res = await request.get('/setup/status')
@@ -184,7 +200,7 @@ async function doInstall() {
   if (adminForm.adminUsername.length < 3) { ElMessage.warning('用户名至少 3 个字符'); return }
   if (adminForm.adminPassword.length < 6) { ElMessage.warning('密码至少 6 位'); return }
   if (adminForm.adminPassword !== adminForm.adminPassword2) { ElMessage.warning('两次密码不一致'); return }
-  if (dbForm.type === 'mysql' && !dbTestResult.value?.ok) {
+  if (dbForm.type !== 'sqlite' && !dbTestResult.value?.ok) {
     ElMessage.warning('请先测试数据库连接'); return
   }
 

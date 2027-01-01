@@ -318,15 +318,29 @@ public class SportsApplication {
             String username = str(c.get("username"), "root");
             String password = str(c.get("password"), "");
 
-            if ("mysql".equals(type)) {
-                System.setProperty("spring.datasource.url", "jdbc:mysql://" + host + ":" + port + "/" + database
-                        + "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true");
-                System.setProperty("spring.datasource.driver-class-name", "com.mysql.cj.jdbc.Driver");
+            if ("mysql".equals(type) || "mariadb".equals(type)) {
+                String scheme = "mariadb".equals(type) ? "jdbc:mariadb://" : "jdbc:mysql://";
+                System.setProperty("spring.datasource.url", scheme + host + ":" + port + "/" + database
+                        + "?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci"
+                        + "&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true");
+                System.setProperty("spring.datasource.driver-class-name", "mariadb".equals(type)
+                        ? "org.mariadb.jdbc.Driver" : "com.mysql.cj.jdbc.Driver");
                 System.setProperty("spring.datasource.username", username);
                 System.setProperty("spring.datasource.password", password);
-                System.setProperty("spring.jpa.database-platform", "org.hibernate.dialect.MySQLDialect");
-                System.setProperty("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.MySQLDialect");
-                System.out.println("[db-config] 使用外部 MySQL 数据源: " + host + ":" + port + "/" + database);
+                String dialect = "mariadb".equals(type)
+                        ? "org.hibernate.dialect.MariaDBDialect" : "org.hibernate.dialect.MySQLDialect";
+                System.setProperty("spring.jpa.database-platform", dialect);
+                System.setProperty("spring.jpa.properties.hibernate.dialect", dialect);
+                System.out.println("[db-config] 使用外部 MySQL/MariaDB 数据源: " + host + ":" + port + "/" + database);
+            } else if ("postgres".equals(type) || "postgresql".equals(type)) {
+                System.setProperty("spring.datasource.url", "jdbc:postgresql://" + host + ":" + port + "/" + database
+                        + "?stringtype=unspecified");
+                System.setProperty("spring.datasource.driver-class-name", "org.postgresql.Driver");
+                System.setProperty("spring.datasource.username", username);
+                System.setProperty("spring.datasource.password", password);
+                System.setProperty("spring.jpa.database-platform", "org.hibernate.dialect.PostgreSQLDialect");
+                System.setProperty("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
+                System.out.println("[db-config] 使用外部 PostgreSQL 数据源: " + host + ":" + port + "/" + database);
             } else if ("sqlite".equals(type)) {
                 String file = str(c.get("file"), "./sports_meet.db");
                 String sqliteUrl = "jdbc:sqlite:" + file;
