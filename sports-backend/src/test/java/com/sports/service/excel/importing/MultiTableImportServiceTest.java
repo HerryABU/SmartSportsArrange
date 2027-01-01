@@ -40,6 +40,13 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import com.sports.service.excel.exporting.ExcelExportService;
+import com.sports.service.excel.importing.ExcelLegacyImportService;
+import com.sports.service.excel.importing.ExcelPreviewService;
+import com.sports.service.excel.importing.ExcelTemplateService;
+import com.sports.service.excel.importing.rows.AthleteRowsProcessor;
+import com.sports.service.excel.importing.rows.EventRowsProcessor;
+import com.sports.service.excel.importing.rows.ScoreRowsProcessor;
 import com.sports.service.excel.sheet.ExcelSheetReader;
 
 /**
@@ -68,13 +75,21 @@ class MultiTableImportServiceTest {
     @Mock private VenueService venueService;
     @Mock private GradeService gradeService;
 
-    /** 用 Spy 包住真实 ExcelService：既能执行真实行处理，又能验证「按依赖顺序调用」。 */
-    @Spy @InjectMocks private ExcelService excelService;
-
+    /** 用 Spy 包住真实 ExcelService：既能执行真实行处理，又能验证「按依赖顺序调用」。
+     *  行处理器已拆分到 rows/ 包，这里手动装配（与生产 @RequiredArgsConstructor 字段一致）。 */
+    private ExcelService excelService;
     private MultiTableImportService service;
 
     @BeforeEach
     void setUp() {
+        // 行处理器已拆分到 rows/ 包，这里手动装配（与生产 @RequiredArgsConstructor 字段一致）；
+        // 必须在 @Mock 注入之后构造，故不能再用字段初始化器。
+        excelService = spy(new ExcelService(
+                new AthleteRowsProcessor(athleteRepository, classInfoRepository, eventRepository, registrationRepository),
+                new EventRowsProcessor(eventRepository, venueRepository, venueService, gradeService),
+                new ScoreRowsProcessor(resultRepository, registrationRepository, eventRepository, athleteRepository, arrangementRepository),
+                mock(ExcelLegacyImportService.class), mock(ExcelTemplateService.class),
+                mock(ExcelPreviewService.class), mock(ExcelExportService.class)));
         service = new MultiTableImportService(excelService);
         // 基础数据桩：班级不存在（走自动创建）、运动员不存在（走新建）、年级列表为空（无重复）
         when(classInfoRepository.findByGradeAndName(any(), any())).thenReturn(Optional.empty());
