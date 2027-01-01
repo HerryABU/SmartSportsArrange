@@ -51,6 +51,13 @@ public class User {
     @Builder.Default
     private String status = "active";
 
+    /** SaaS 组织 ID；单机构模式下为 null */
+    private Long orgId;
+
+    /** SaaS 组织代码（冗余便于查询与展示） */
+    @Column(length = 64)
+    private String orgCode;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

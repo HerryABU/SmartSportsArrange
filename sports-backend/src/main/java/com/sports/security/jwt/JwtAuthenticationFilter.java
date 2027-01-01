@@ -63,10 +63,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                // 构建认证对象
-                List<SimpleGrantedAuthority> authorities = List.of(
-                        new SimpleGrantedAuthority(role)
-                );
+                // 构建认证对象：租户管理员（地区/单位）在 SaaS 模式下继承体育老师的业务权限，
+                // 真实 role 仍保留在 JwtUserDetails 中用于前端菜单与 SaaS 专属接口鉴权
+                List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
+                authorities.add(new SimpleGrantedAuthority(role));
+                if ("ROLE_REGION_ADMIN".equals(role) || "ROLE_UNIT_ADMIN".equals(role)) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_TEACHER"));
+                }
 
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(

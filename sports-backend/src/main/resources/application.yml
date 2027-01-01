@@ -99,6 +99,23 @@ sports:
   log-path: ./data/logs
   backup-path: ./data/backup
 
+  # ======================== SaaS 三级租户（默认关闭）========================
+  # 单位部署或个人使用时保持 enabled=false，直接进入原版单机构登录入口。
+  # 服务器级部署（MySQL / PostgreSQL / 分布式服务器）可设为 true 开启：
+  #   服务器管理员 / 地区管理员 / 单位管理员 + 地区导出审核 + 入驻上传。
+  saas:
+    enabled: false
+    server-code: SERVER
+    export-ttl-days: 14
+    export-dir: ./data/saas/exports
+    upload-dir: ./data/saas/uploads
+    log-archive-dir: ./data/saas/logs
+    upload-max-bytes: 104857600
+    unpack-max-bytes: 314572800
+    max-entries: 2000
+    antivirus-command: ""
+    onboarding-db-types: mysql,postgres
+
   # ======================== GitHub Release 自动更新 ========================
   # 启动时由 start.ps1 按 data/app-config.json 的 autoUpdate 自动检查并拉取最新正式版；
   # 界面「系统设置 → 检查更新」可手动检查 / 下载 / 安装并重启（仅超管可下载安装）。
