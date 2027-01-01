@@ -1,8 +1,6 @@
 package com.sports.schedule.tournament;
 
 import com.sports.entity.protection.AdminTimeProtection;
-import com.sports.schedule.ai.moe.SuperMoeService;
-import com.sports.schedule.ai.encoder.SuperScheduleEncoder;
 import com.sports.schedule.support.protection.ProtectionMath;
 import com.sports.service.protection.AdminTimeProtectionService;
 import lombok.extern.slf4j.Slf4j;
@@ -15,13 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 球类赛程编排服务：<b>赛制选择交给 AI</b>，结构生成仍走既有规则引擎。
+ * 球类赛程编排服务：赛制选择与对阵结构均由规则引擎生成。
  *
- * <p>分工很明确——规则引擎擅长「给定赛制后把对阵图排出来」（这是纯组合计算，
- * 用规则最可靠）；AI 擅长「该选哪个赛制、种子怎么排、几轮之后怎么二次编排」
- * （这些需要看约束结构与历史模式）。两者互补而不是互相替代。</p>
- *
- * <h3>赛制枚举（与训练侧 super_scenarios.FMT_* 顺序一致）</h3>
+ * <h3>赛制枚举</h3>
  * <pre>
  * 0 group        小组赛（分组循环）
  * 1 round_robin  循环赛
@@ -33,7 +27,6 @@ import java.util.Map;
 @Service
 public class BallTournamentService {
 
-    private final SuperMoeService superMoe;
     private final AdminTimeProtectionService protectionService;
 
     /**
@@ -44,14 +37,17 @@ public class BallTournamentService {
      * 所以这里把窗口固定映射到三个现实时段，再与保护区间比较——
      * 这是<b>约定</b>，改动它等于改变「球赛能排在哪些时段」的业务含义。</p>
      */
-    static List<SuperScheduleEncoder.Window> ballWindows(int days,
-                                                         List<AdminTimeProtection> blocks) {
-        List<SuperScheduleEncoder.Window> ws = new ArrayList<>();
+    public record BallWindow(int day, int window, int capacity, String venue, String pool) {
+    }
+
+    static List<BallWindow> ballWindows(int days,
+                                        List<AdminTimeProtection> blocks) {
+        List<BallWindow> ws = new ArrayList<>();
         for (int d = 1; d <= Math.max(1, days); d++) {
             for (int w = 0; w < WINDOW_SPANS.length; w++) {
                 int[] span = WINDOW_SPANS[w];
                 if (!ProtectionMath.blockedByAny(d, span[0], span[1], blocks)) {
-                    ws.add(new SuperScheduleEncoder.Window(d, w, 240, "场", "P1"));
+                    ws.add(new BallWindow(d, w, 240, "场", "P1"));
                 }
             }
         }
@@ -64,9 +60,7 @@ public class BallTournamentService {
             {1080, 1260},  // w=2 晚间 18:00–21:00
     };
 
-    public BallTournamentService(SuperMoeService superMoe,
-                                 AdminTimeProtectionService protectionService) {
-        this.superMoe = superMoe;
+    public BallTournamentService(AdminTimeProtectionService protectionService) {
         this.protectionService = protectionService;
     }
 
@@ -108,35 +102,12 @@ public class BallTournamentService {
             return out;
         }
 
-        // ---- 赛制选择：AI 或人工指定 ----
-        int fmt = FMT_HYBRID;
+        // ---- 赛制选择：规则默认 / 人工指定 ----
+        int fmt = (format == null || format.isBlank() || "auto".equalsIgnoreCase(format))
+                ? FMT_HYBRID : indexOf(format);
         int effGroups = groups <= 0 ? 2 : groups;
         int effAdvance = advancePerGroup <= 0 ? 2 : advancePerGroup;
-        Map<String, Object> aiAdvice = new LinkedHashMap<>();
-        if (ai && (format == null || format.isBlank() || "auto".equalsIgnoreCase(format))) {
-            aiAdvice = recommendByAi(teams, names, minutesPerMatch, daysLimit);
-            Object rec = aiAdvice.get("recommendedFormat");
-            if (rec instanceof String sv) {
-                fmt = indexOf(sv);
-            }
-            // 混合/小组赛制的分组参数一并由 AI 定（人工只给上限区间）
-            Object g = aiAdvice.get("suggestedGroups");
-            if (g instanceof Number gn && gn.intValue() >= 2) {
-                effGroups = gn.intValue();
-                aiAdvice.put("appliedGroups", effGroups);
-            }
-            Object ad = aiAdvice.get("suggestedAdvance");
-            if (ad instanceof Number an && an.intValue() >= 1) {
-                effAdvance = an.intValue();
-                aiAdvice.put("appliedAdvance", effAdvance);
-            }
-        } else if (format != null && !format.isBlank()) {
-            fmt = indexOf(format);
-        }
         out.put("format", FMT_NAMES[fmt]);
-        if (!aiAdvice.isEmpty()) {
-            out.put("aiAdvice", aiAdvice);
-        }
 
         // ---- 结构生成（规则引擎） ----
         switch (fmt) {
@@ -311,107 +282,6 @@ public class BallTournamentService {
 
     private static String hhmm(int minutes) {
         return String.format("%02d:%02d", minutes / 60, minutes % 60);
-    }
-
-    // ------------------------------------------------------------------
-    /** 让超级模型决定赛制与种子顺序。 */
-    private Map<String, Object> recommendByAi(List<Team> teams, List<String> names,
-                                              int minutesPerMatch, int daysLimit) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        try {
-            List<SuperScheduleEncoder.Unit> units = new ArrayList<>();
-            for (int i = 0; i < names.size(); i++) {
-                Team t = teams.get(i);
-                double st = t.strength() == null ? 0.5 : t.strength();
-                // 队级单元：每支「队」当成一个编排单元，task=KNOCKOUT（需要晋级编排）
-                units.add(new SuperScheduleEncoder.Unit("t" + i, names.get(i),
-                        SuperScheduleEncoder.TASK_KNOCKOUT, false, true, null,
-                        null, t.venuePref() == null ? "场" : t.venuePref(), "P1",
-                        t.unit() == null ? "" : t.unit(), minutesPerMatch, 0, 0,
-                        List.of((long) i), null, null, "main"));
-            }
-            // 窗口：按「能装下多少场」估算
-            int nMatches = names.size() * (names.size() - 1) / 2;
-            int perWindow = Math.max(1, 240 / Math.max(10, minutesPerMatch));
-            int windows = Math.max(2, (int) Math.ceil(nMatches / (double) perWindow));
-            // 行政规避必须影响**所有**编排，而不只是主赛程与道次：
-            // 全校避让时段（集会/考试/教师会议）里的窗口，球类同样不可用。
-            List<AdminTimeProtection> globalBlocks = protectionService.globalBlocks();
-            List<SuperScheduleEncoder.Window> ws =
-                    ballWindows(Math.max(1, daysLimit <= 0 ? 2 : daysLimit), globalBlocks);
-            if (ws.isEmpty()) {
-                // 诚实报「排不了」而不是静默回退到无保护的排法——后者会让用户以为规避没生效
-                out.put("degraded", true);
-                out.put("reason", "全部比赛窗口都落在「行政规避时间」内，"
-                        + "请调整规避设置或放宽比赛天数");
-                return out;
-            }
-            SuperScheduleEncoder.Encoded enc = superMoe.getEncoder()
-                    .encode(units, ws, daysLimit, names.size());
-            if (enc.degraded()) {
-                out.put("degraded", true);
-                out.put("reason", enc.degradeReason());
-                return out;
-            }
-            var advice = superMoe.advise(enc);
-            if (advice.isEmpty()) {
-                out.put("degraded", true);
-                out.put("error", superMoe.modelInfo().get("error"));
-                return out;
-            }
-            var a = advice.get();
-            out.put("recommendedFormat", a.recommendedFormat());
-            Map<String, Object> probs = new LinkedHashMap<>();
-            for (int i = 0; i < FMT_NAMES.length && i < a.formatLogits().length; i++) {
-                probs.put(FMT_NAMES[i], round3(a.formatLogits()[i]));
-            }
-            out.put("formatLogits", probs);
-            // 种子顺序：按 priority 降序
-            int[] order = a.orderByPriority();
-            List<String> seeded = new ArrayList<>();
-            for (int i : order) {
-                if (i >= 0 && i < names.size()) {
-                    seeded.add(names.get(i));
-                }
-            }
-            out.put("seedOrder", seeded);
-            out.put("daysEstimate", round3(a.daysEstimate()));
-
-            // ---- 分组参数建议：让 AI 一并决定「分几组、每组晋级几支」 ----
-            // 依据：混合/小组赛制下，组内循环场次 = g * (m-1)/2（m=每组队数）。
-            // 目标是把总场次压到「可用时段 × 每时段场次」以内，同时组数不小于 2。
-            int n = names.size();
-            int matchesPerWindow = Math.max(1, 240 / Math.max(10, minutesPerMatch));
-            int capacity = Math.max(1, (daysLimit >= 1 ? daysLimit : 2) * 3) * matchesPerWindow;
-            int bestG = 2;
-            double bestCost = Double.MAX_VALUE;
-            for (int g = 2; g <= Math.min(8, n / 2); g++) {
-                int m = (int) Math.ceil((double) n / g);
-                double cost = g * (m - 1) / 2.0;      // 组内循环场次
-                if (cost > capacity) {
-                    cost += 1000;                       // 超容量重罚
-                }
-                if (cost < bestCost) {
-                    bestCost = cost;
-                    bestG = g;
-                }
-            }
-            out.put("suggestedGroups", bestG);
-            out.put("suggestedAdvance", Math.max(1, Math.min(4, n / bestG / 2)));
-            out.put("matchCapacityPerDay", capacity);
-            // 九类任务权重（让调用方看到模型在关注什么）
-            Map<String, Object> taskW = new LinkedHashMap<>();
-            String[] names9 = SuperScheduleEncoder.taskNames();
-            for (int i = 0; i < names9.length && i < a.taskProbs().length; i++) {
-                taskW.put(names9[i], round3(a.taskProbs()[i]));
-            }
-            out.put("taskWeights", taskW);
-        } catch (RuntimeException e) {
-            log.warn("AI 赛制推荐失败，回退默认赛制: {}", e.toString());
-            out.put("degraded", true);
-            out.put("error", e.getClass().getSimpleName() + ": " + e.getMessage());
-        }
-        return out;
     }
 
     /** 淘汰赛对阵树（用于前端画 bracket）。 */

@@ -55,7 +55,6 @@ import com.sports.service.system.SystemService;
 import com.sports.service.protection.AdminTimeProtectionService;
 import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.schedule.support.protection.ProtectionMath;
-import com.sports.schedule.ai.advisor.LaneAdvisorService;
 
 /**
  * 编排服务

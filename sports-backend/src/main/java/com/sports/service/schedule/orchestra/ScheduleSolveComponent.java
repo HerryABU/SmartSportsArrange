@@ -1,9 +1,5 @@
 package com.sports.service.schedule.orchestra;
 
-import com.sports.schedule.ai.moe.AdversarialSchemeService;
-import com.sports.schedule.ai.moe.PrimaryMoeBridge;
-import com.sports.schedule.ai.moe.SuperMoeService;
-import com.sports.schedule.ai.encoder.SuperScheduleEncoder;
 import com.sports.schedule.core.primitive.Pool;
 import com.sports.schedule.core.primitive.Unit;
 import com.sports.schedule.core.primitive.Window;
@@ -88,8 +84,7 @@ public class ScheduleSolveComponent {
                                   AlnsImprover alnsImprover,
                                   FixAndOptimizer fixAndOptimizer,
                                   ScheduleBuildComponent buildComponent,
-                                  java.util.function.Supplier<ScheduleTuning> tuningSupplier,
-                                  java.util.function.Supplier<AdversarialSchemeService> adversarialSupplier) {
+                                  java.util.function.Supplier<ScheduleTuning> tuningSupplier) {
         this.scheduleOptimizer = scheduleOptimizer;
         this.ruleBasedScheduler = ruleBasedScheduler;
         this.geneticAlgorithm = geneticAlgorithm;
@@ -99,100 +94,18 @@ public class ScheduleSolveComponent {
         this.fixAndOptimizer = fixAndOptimizer;
         this.buildComponent = buildComponent;
         this.tuningSupplier = tuningSupplier;
-        this.adversarialSupplier = adversarialSupplier;
     }
-
-    /**
-     * AI 模式专属的推理时自对抗服务（G↔D 在推理时继续博弈），可为 null = 未接入，自动跳过。
-     *
-     * <p>用 supplier 而非构造参数，是为了让求解链仍然可独立构造（单测传 {@code () -> null}）；
-     * 生产侧由 facade 传 {@link com.sports.schedule.ai.moe.AdversarialSchemeService#current()}。</p>
-     *
-     * <p>⚠️ 同样不能缓存静态入口的<b>当时</b>返回值：{@code AdversarialSchemeService} 在自身构造器里
-     * 写 {@code CURRENT}，与 facade 的创建先后由 Spring 决定——谁先谁后都可能。缓存一次就可能永久拿到
-     * null，于是「AI 模式的自对抗」静默变成 unavailable。改成用时取值后与顺序无关。</p>
-     */
-    private final java.util.function.Supplier<AdversarialSchemeService> adversarialSupplier;
 
     /** 当前生效的精修链调参（每次读取都取最新值；求解链与启动期日志共用同一口径）。 */
     public ScheduleTuning tuning() {
         return tuningSupplier.get();
     }
 
-    /**
-     * 容器里的推理时自对抗服务；未创建（单测 / 未启用 AI）返回 null，调用方必须判空。
-     * package-private 而非 private：装配自检测试要验证它确实是「用时取值」（见 ScheduleServiceWiringTest）。
-     */
-    AdversarialSchemeService adversarial() {
-        return adversarialSupplier.get();
-    }
-
     /** 精修链是否至少有一环被启用——装配自检用，见 {@link ScheduleTuning#refineChainEnabled()}。 */
     public boolean refineChainEnabled() {
         return tuning().refineChainEnabled();
     }
-    /** 自对抗择优的冲突惩罚权重：越大越偏向「真零冲突」而非「像真解」 */
-    private static final double ADVERSARIAL_LAMBDA = 0.5;
-
     // ==================== 以下方法由 scripts/refactor_extract_solve_component.py 从 ScheduleService 迁入 ====================
-
-    /**
-     * AI 模式专属：跑一遍**推理时自对抗**（G 采样 → 精修器精修 → D 评判 → 择优），
-     * 把「模型来源 / 博弈轮数 / 判别器评分 / 候选方案的残余冲突」结构化输出。
-     *
-     * <p>只做观测与上报，不覆盖主方案（主方案由求解器决定并落库）：自对抗候选的解空间
-     * 与求解器输出不同粒度（槽着色 vs 并发位时段），直接替换会破坏既有落库语义。
-     * 报告里 {@code improved=true} 表示「多轮博弈确实把候选方案的冲突压得比单次生成更低」。</p>
-     */
-    private Map<String, Object> adversarialSelfCheck(RuleScheduleConfig cfg, List<ScheduleUnit> optUnits) {
-        Map<String, Object> rep = new LinkedHashMap<>();
-        rep.put("laneStyle", cfg.aiLaneStyle());
-        rep.put("rounds", Math.max(0, cfg.aiAdversarialRounds()));
-        AdversarialSchemeService adv = adversarial();
-        if (adv == null) {
-            rep.put("adversarial", "unavailable");
-            rep.put("note", "推理时自对抗服务未接入（AI 增强组件未创建），本次 AI 模式仅启用 AI 派遣款型与 AI 可解性诊断");
-            return rep;
-        }
-        if (!adv.isAvailable()) {
-            rep.put("adversarial", "unavailable");
-            rep.put("note", "ONNX 模型不可用（缺失或加载失败），AI 模式已自动降级为优化模式");
-            return rep;
-        }
-        try {
-            Optional<AdversarialSchemeService.SchemeResult> r =
-                    adv.generateAdversarially(optUnits, cfg.aiAdversarialRounds(), ADVERSARIAL_LAMBDA);
-            if (r.isEmpty()) {
-                rep.put("adversarial", "skipped");
-                rep.put("note", "无可用单元参与对抗（单元列表为空）");
-                return rep;
-            }
-            AdversarialSchemeService.SchemeResult s = r.get();
-            rep.put("adversarial", "enabled");
-            rep.put("dScore", r3(s.dScore()));
-            rep.put("conflict", r4(s.conflict()));
-            rep.put("conflictBefore", r4(s.conflictBefore()));
-            rep.put("score", r3(s.score(ADVERSARIAL_LAMBDA)));
-            rep.put("refined", s.refined());
-            rep.put("roundsUsed", s.rounds());
-            // 与 LnsImprover.Report 同口径：执行轮数 / 采纳轮数分开报，
-            // 否则「没跑」与「跑了但没改进」无法区分。
-            rep.put("roundsRun", s.roundsRun());
-            rep.put("improved", s.conflict() < s.conflictBefore() - 1e-9);
-            rep.put("note", "候选方案与求解器主方案独立评估、互不覆盖；主方案仍为落库结果");
-            log.info("AI 自对抗: 执行 {} 轮/采纳自第 {} 轮, D分 {}, 候选冲突 {}（单次生成基线 {}），择优改进={}",
-                    s.roundsRun(), s.rounds(), r3(s.dScore()), r4(s.conflict()), r4(s.conflictBefore()),
-                    s.conflict() < s.conflictBefore() - 1e-9);
-        } catch (Exception ex) {
-            rep.put("adversarial", "error");
-            rep.put("note", "自对抗执行失败（不影响编排）：" + (ex.getMessage() == null ? ex.toString() : ex.getMessage()));
-            log.warn("推理时自对抗失败（不影响编排）: {}", ex.toString());
-        }
-        return rep;
-    }
-
-    private static double r3(double v) { return Math.round(v * 1000.0) / 1000.0; }
-    private static double r4(double v) { return Math.round(v * 10000.0) / 10000.0; }
 
     /**
      * 规则模式编排（U39/B36）：把单元适配成 {@link RuleUnit}，交给确定性规则编排器出方案。
@@ -399,76 +312,6 @@ public class ScheduleSolveComponent {
             }
         }
 
-        // ④-0b **AI 模式专属：推理时自对抗自检**（G 采样 → 精修器 → D 评判 → 择优）。
-        //     只在 AI 模式跑：把「模型从哪来、博弈了几轮、相比单次生成是否更优」结构化输出，
-        //     让「AI 模式」不只是换个按钮——它真的跑了一遍生成对抗，且把过程写进编排响应。
-        //     主方案仍以上面求解器的结果为准（自对抗不覆盖已落库的赛程），只作观测与建议。
-        if (ruleConfig != null && ruleConfig.aiMode() && portfolioInfo != null) {
-            portfolioInfo.put("aiReport", adversarialSelfCheck(ruleConfig, optUnits));
-        }
-
-        // ④-0c **第一次编排用主 MoE**（2026-10-05）。
-        //
-        //     为什么放在求解**之前**：Timefold 的构造启发式从「实体集合顺序」出发，
-        //     初始顺序直接决定它先给谁找位置 —— 冲突簇中心的单元越早被安排，
-        //     后续单元越容易在其剩余空间里落位。主 MoE 的 priority 就是学出来的
-        //     「谁该先排」，把它作为初始顺序，是「第一次编排用主模型」的落地。
-        //
-        //     与 ④-0b 的自对抗自检的区别：那个只输出观测报告、不改变求解；
-        //     这里的重排**真的改变求解起点**。所以必须显式写进 portfolioInfo，
-        //     否则「AI 到底有没有影响结果」在编排响应里看不出来。
-        //
-        //     ⚠️ 三条边界：
-        //     ① 只**重排**，不增删单元（`optUnits` 集合不变）—— 否则会改变可解性结论；
-        //     ② 顺序按 priority 降序、等值时保持原相对顺序（稳定排序），
-        //        避免「同样好的两个单元每次跑出来顺序都不同」这种不可复现；
-        //     ③ 模型不可用/推理失败 → 原样返回，求解照常进行。
-        if (portfolioInfo != null) {
-            try {
-                List<SuperScheduleEncoder.Unit> encUnits = toEncoderUnits(units);
-                SuperScheduleEncoder.Encoded enc = PRIMARY_ENCODER.encode(
-                        encUnits, toEncoderWindows(windows, units), 0, units.size());
-                java.util.Optional<SuperMoeService.Advice> adv =
-                        PrimaryMoeBridge.advise(enc);
-                if (adv.isPresent()) {
-                    double[] priority = adv.get().priority();
-                    Map<String, Object> info = new LinkedHashMap<>();
-                    info.put("model", "super_moe");
-                    info.put("mode", "主 MoE 优先级作为求解初始顺序");
-                    info.put("n", priority == null ? 0 : priority.length);
-                    info.put("style", adv.get().nextStepName());
-                    if (priority != null && priority.length > 0) {
-                        int before = optUnits.size();
-                        List<ScheduleUnit> reordered = new ArrayList<>(optUnits);
-                        // id 形如 "u<i>"，i 就是 units 的下标 —— 用它取对应优先级。
-                        // 稳定排序：Java 的 List.sort 是归并排序（稳定），等值保持原序。
-                        reordered.sort(java.util.Comparator.comparingDouble(
-                                (ScheduleUnit u) -> -priorityOf(u, priority)));
-                        optUnits = reordered;
-                        info.put("applied", true);
-                        info.put("units", before);
-                        log.info("第一次编排: 应用主 MoE 优先级重排 {} 个单元的求解初始顺序"
-                                + "（模型建议下一步: {}）", before, adv.get().nextStepName());
-                    } else {
-                        info.put("applied", false);
-                        info.put("reason", "主 MoE 未给出优先级");
-                    }
-                    portfolioInfo.put("primaryMoe", info);
-                } else {
-                    portfolioInfo.put("primaryMoe", Map.of(
-                            "applied", false,
-                            "reason", PrimaryMoeBridge.bound()
-                                    ? "主 MoE 不可用或推理失败（已回退原顺序）"
-                                    : "主 MoE 未装配（静态桥未绑定）"));
-                }
-            } catch (Exception ex) {
-                // 主 MoE 是增强项：失败必须只降级、不影响求解
-                log.warn("主 MoE 初始顺序建议失败（不影响求解）: {}", ex.toString());
-                portfolioInfo.put("primaryMoe", Map.of("applied", false,
-                        "reason", ex.getClass().getSimpleName()));
-            }
-        }
-
         AlgorithmPortfolio.Features features = AlgorithmPortfolio.extract(optUnits, allPlacements);
         if (portfolioInfo != null) {
             portfolioInfo.put("features", features.toMap());
@@ -480,10 +323,6 @@ public class ScheduleSolveComponent {
         SchedulePlan solvedPlan = scheduleOptimizer
                 .solveWithPortfolio(problem, features, portfolioInfo).orElse(null);
         if (solvedPlan == null) {
-            // 求解失败也要给出 AI 自对抗的报告（否则 AI 模式下除错报告缺失，运维无从判断）
-            if (ruleConfig != null && ruleConfig.aiMode() && portfolioInfo != null) {
-                portfolioInfo.put("aiReport", adversarialSelfCheck(ruleConfig, optUnits));
-            }
             return;
         }
 
@@ -672,125 +511,4 @@ public class ScheduleSolveComponent {
         return m;
     }
 
-    // ==================== 主 MoE（第一次编排）====================
-
-    /**
-     * 主 MoE 编码器。
-     *
-     * <p>无状态、无外部依赖（不读库、不注容器），字段直持有即可 ——
-     * 刻意<b>不进构造签名</b>：本组件是手工 assembly 的，
-     * 加构造参数会连带改 4 个 {@code @InjectMocks} 测试类，收益不抵风险。
-     * 与 {@code ScheduleFeasibilityService} 同一处理方式。</p>
-     */
-    private static final SuperScheduleEncoder PRIMARY_ENCODER = new SuperScheduleEncoder();
-
-    /**
-     * 取某单元对应的主 MoE 优先级。
-     *
-     * <p>{@code ScheduleUnit.id} 形如 {@code "u<i>"}（见 ③ 处的组装），
-     * {@code i} 就是 {@code units} 的下标，而主 MoE 的 {@code priority[]}
-     * 与 {@code units} <b>同序</b> —— 所以按下标直接取，不需要额外映射表。</p>
-     *
-     * <p>越界（单元数超过 {@code MAX_NODES} 被编码器截断）时返回
-     * {@code -INFINITY}，让这些单元**稳定地排在末尾**，
-     * 而不是抛异常或随机插入（后者会让同一份输入每次跑出不同顺序，不可复现）。</p>
-     */
-    private static double priorityOf(ScheduleUnit u, double[] priority) {
-        String id = u.getKey();
-        int i = -1;
-        if (id != null && id.length() > 1 && id.charAt(0) == 'u') {
-            try {
-                i = Integer.parseInt(id.substring(1));
-            } catch (NumberFormatException ignored) {
-                i = -1;
-            }
-        }
-        return (i >= 0 && i < priority.length) ? priority[i] : Double.NEGATIVE_INFINITY;
-    }
-
-    /**
-     * 把编排原语 {@code core.primitive.Unit} 转成主 MoE 编码器要的
-     * {@link SuperScheduleEncoder.Unit}。
-     *
-     * <p>⚠️ 两个类**同名不同类**，直接传会报
-     * 「List&lt;core.primitive.Unit&gt; 无法转换为 List&lt;SuperScheduleEncoder.Unit&gt;」——
-     * 这类编译错误还算友好，真正危险的是「名字像就以为能混用」。</p>
-     *
-     * <p>字段映射原则：<b>只搬编码器真正读的那些</b>，不臆造。
-     * {@code task} 取「有无并道/组次语义」推得的三档（与数据侧 TASK_* 的
-     * 前几位语义一致）；{@code athletes} 用 {@code athleteIds}（兼项边的依据）。</p>
-     */
-    private static List<SuperScheduleEncoder.Unit> toEncoderUnits(List<Unit> units) {
-        List<SuperScheduleEncoder.Unit> out = new ArrayList<>(units.size());
-        for (int i = 0; i < units.size(); i++) {
-            Unit u = units.get(i);
-            out.add(new SuperScheduleEncoder.Unit(
-                    "u" + i,
-                    u.event == null ? "" : u.event.getName(),
-                    taskOf(u),
-                    u.track,
-                    u.event != null && Boolean.TRUE.equals(u.event.getTeam()),
-                    null,
-                    null,
-                    u.event == null ? null : u.event.getDefaultVenueCode(),
-                    null,
-                    u.grade,
-                    Math.max(1, u.duration),
-                    0,
-                    u.heats,
-                    new ArrayList<>(u.athleteIds),
-                    null,
-                    null,
-                    "main"));
-        }
-        return out;
-    }
-
-    /** 由单元语义推出任务位（与 {@code super_scenarios.TASK_*} 的前几位对齐）。 */
-    private static int taskOf(Unit u) {
-        if (u.event != null && Boolean.TRUE.equals(u.event.getTeam())) {
-            return 2;      // TASK_BALL：球类赛制
-        }
-        return u.track ? 1 : 0;   // 径赛 → 道次编排；其余 → 项目编排
-    }
-
-    /**
-     * 把编排窗口转成编码器窗口。
-     *
-     * <p>⚠️ 两个 {@code Window} **同名不同类**，且字段集不同：
-     * 编排原语的 {@code core.primitive.Window} 是
-     * {@code (day, date, slotName, startMinute, capacity)}——<b>没有场地</b>
-     * （场地信息在 {@code Pool.venueOf} 里，按并发位给）；
-     * 而编码器的 {@code Window} 是 {@code (day, windowIdx, capacity, venue, pool)}。</p>
-     *
-     * <p>场地不能瞎填：编码器拿 {@code w.venue()} 与 {@code u.venue()} 配对算
-     * 「该场地在该时段的容量」，并对不上就退回默认容量 1 —— 那会让
-     * {@code E_TIME} 边全按容量 1 计算，AI 看到的装箱压力完全失真。
-     * 所以这里按「**核心窗口 × 单元场地**」展开：同一时段每个场地各开一条窗口、
-     * 容量取核心窗口的值。语义上也对 —— 某时段的容量本就对该时段的每个场地成立。</p>
-     */
-    private static List<SuperScheduleEncoder.Window> toEncoderWindows(
-            List<Window> windows, List<Unit> units) {
-        List<SuperScheduleEncoder.Window> out = new ArrayList<>();
-        if (windows == null || windows.isEmpty()) {
-            return out;
-        }
-        // 场地集合取自单元（编码器就是这样与 u.venue() 配对的）
-        java.util.LinkedHashSet<String> venues = new java.util.LinkedHashSet<>();
-        for (Unit u : units) {
-            if (u.event != null && u.event.getDefaultVenueCode() != null) {
-                venues.add(u.event.getDefaultVenueCode());
-            }
-        }
-        if (venues.isEmpty()) {
-            venues.add(null);          // 无场地信息时保留单条，交由编码器走默认容量
-        }
-        int idx = 0;
-        for (Window w : windows) {
-            for (String v : venues) {
-                out.add(new SuperScheduleEncoder.Window(w.day, idx++, w.capacity, v, null));
-            }
-        }
-        return out;
-    }
 }

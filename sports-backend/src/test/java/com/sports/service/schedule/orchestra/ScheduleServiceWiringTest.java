@@ -8,7 +8,6 @@ import com.sports.repository.event.EventRepository;
 import com.sports.repository.event.EventScheduleRepository;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.venue.VenueRepository;
-import com.sports.schedule.ai.moe.AdversarialSchemeService;
 import com.sports.schedule.analysis.LowerBoundEstimator;
 import com.sports.schedule.opt.alns.AlnsImprover;
 import com.sports.schedule.opt.fixopt.FixAndOptimizer;
@@ -30,8 +29,6 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Field;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import com.sports.service.schedule.result.ScheduleBuildComponent;
@@ -144,24 +141,4 @@ class ScheduleServiceWiringTest {
         assertTrue(t.describe().contains("GA=关"), "关闭态也要如实打印: " + t.describe());
     }
 
-    @Test
-    @DisplayName("自对抗服务用时取值：构造期为空时不缓存，后续绑定必须可见")
-    void adversarialServiceIsReadAtUseTime() {
-        AdversarialSchemeService[] holder = new AdversarialSchemeService[1];
-        ScheduleSolveComponent component = new ScheduleSolveComponent(
-                mock(ScheduleOptimizer.class), mock(RuleBasedScheduler.class), mock(GeneticAlgorithm.class),
-                mock(LnsImprover.class), mock(MultiNeighborhoodAnnealer.class), mock(AlnsImprover.class),
-                mock(FixAndOptimizer.class), new ScheduleBuildComponent(null, null, null),
-                () -> new ScheduleTuning(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-                () -> holder[0]);
-
-        // 构造期静态入口还没绑定（AdversarialSchemeService 的创建顺序由 Spring 决定）
-        assertNull(component.adversarial(), "未绑定时应返回 null，由调用方判空降级");
-
-        // 之后容器才创建出自对抗服务
-        AdversarialSchemeService later = mock(AdversarialSchemeService.class);
-        holder[0] = later;
-        assertSame(later, component.adversarial(),
-                "用时取值 ⇒ 后续绑定必须可见；若在此处缓存构造期的 null，AI 自对抗会永久静默降级");
-    }
 }

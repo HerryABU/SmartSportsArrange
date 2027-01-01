@@ -60,14 +60,13 @@ public class ArrangementPoolService {
                                   ResultRepository resultRepository,
                                   RuleInjectionService ruleInjectionService,
                                   ScheduleCollaborationService collaborationService,
-                                  ArrangementRefereeService refereeService,
-                                  com.sports.schedule.ai.advisor.LaneAdvisorService laneAdvisorService) {
+                                  ArrangementRefereeService refereeService) {
         this.arrangementRepository = arrangementRepository;
         this.refereeService = refereeService;
         this.ruleInjectionService = ruleInjectionService;
         this.collaborationService = collaborationService;
         this.ruleScorer = new RuleInjectionScorer(ruleInjectionService);
-        this.seedRankCalculator = new SeedRankCalculator(resultRepository, registrationRepository, laneAdvisorService);
+        this.seedRankCalculator = new SeedRankCalculator(resultRepository, registrationRepository);
         this.allocator = new ArrangementAllocator(ruleScorer);
     }
 
@@ -113,7 +112,7 @@ public class ArrangementPoolService {
         //   SNAKE_SEEDED → 按成绩/预赛名次；AI → 按模型输出的派遣优先级（失败自动回退成绩种子）。
         Map<Long, Integer> seedRank;
         if (ArrangeStyle.AI.id.equals(styleRule)) {
-            seedRank = seedRankCalculator.buildAiSeedRank(event, pool, lanes);
+            seedRank = seedRankCalculator.buildSeedRank(event, null);
         } else if (ArrangeStyle.SNAKE_SEEDED.id.equals(styleRule)) {
             seedRank = seedRankCalculator.buildSeedRank(event, qualifierRefs);
         } else {

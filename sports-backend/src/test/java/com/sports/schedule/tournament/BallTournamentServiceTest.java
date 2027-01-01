@@ -1,7 +1,6 @@
 package com.sports.schedule.tournament;
 
 import com.sports.entity.protection.AdminTimeProtection;
-import com.sports.schedule.ai.moe.SuperMoeService;
 import com.sports.service.protection.AdminTimeProtectionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,16 +28,11 @@ class BallTournamentServiceTest {
         return serviceWith(List.of());
     }
 
-    /**
-     * SuperMoeService 走真实构造；模型不在 classpath 时 advise 返回空 → 回退默认赛制，
-     * 正好覆盖「AI 不可用」的降级路径。保护服务用 mock：默认无避让时段，
-     * 与「未配置行政规避」的线上默认口径一致。
-     */
+    /** 保护服务用 mock：默认无避让时段，与「未配置行政规避」的线上默认口径一致。 */
     private BallTournamentService serviceWith(List<AdminTimeProtection> blocks) {
         AdminTimeProtectionService protection = mock(AdminTimeProtectionService.class);
         when(protection.globalBlocks()).thenReturn(blocks);
-        return new BallTournamentService(
-                new SuperMoeService(true, "classpath:/models", "super_moe.onnx"), protection);
+        return new BallTournamentService(protection);
     }
 
     /** 构造一条全校（GLOBAL）避让记录；day=null 表示对所有比赛日生效。 */
@@ -166,28 +160,11 @@ class BallTournamentServiceTest {
     }
 
     @Test
-    @DisplayName("AI 决策：format=auto 时走 AI 路径（模型缺失则回退并带 degraded 标记）")
-    void autoFormatGoesThroughAi() {
+    @DisplayName("format=auto 时采用默认混合赛制")
+    void autoFormatUsesDefault() {
         var out = service().arrange(teams(6), "auto", 2, 2, false, 40, 0, true);
-        assertNotNull(out.get("format"));
-        @SuppressWarnings("unchecked")
-        Map<String, Object> advice = (Map<String, Object>) out.get("aiAdvice");
-        assertNotNull(advice, "auto 模式应带 aiAdvice");
-        // 模型不在 classpath 时必然 degraded；有模型时必须有 recommendedFormat
-        if (Boolean.TRUE.equals(advice.get("degraded"))) {
-            assertNotNull(advice.get("reason") != null ? advice.get("reason") : advice.get("error"),
-                    "降级必须说明原因");
-        } else {
-            assertNotNull(advice.get("recommendedFormat"));
-        }
-    }
-
-    @Test
-    @DisplayName("显式指定赛制时不走 AI（ai=false）")
-    void explicitFormatSkipsAi() {
-        var out = service().arrange(teams(6), "knockout", 2, 2, false, 40, 0, false);
-        assertEquals("knockout", out.get("format"));
-        assertFalse(out.containsKey("aiAdvice"), "ai=false 时不应有 aiAdvice");
+        assertEquals("hybrid", out.get("format"));
+        assertFalse(out.containsKey("aiAdvice"));
     }
 
     @Test

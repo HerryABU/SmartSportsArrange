@@ -77,7 +77,7 @@ class ArrangementServiceTest {
                 eventRepository, arrangementRepository, arrangementReservationRepository);
         ArrangementPoolService poolService = new ArrangementPoolService(
                 arrangementRepository, registrationRepository, resultRepository, ruleInjectionService,
-                collaborationService, refereeService, null);
+                collaborationService, refereeService);
         ArrangementQualifierService qualifierService = new ArrangementQualifierService(
                 eventRepository, arrangementRepository, eventScheduleRepository, registrationRepository,
                 systemService, poolService);

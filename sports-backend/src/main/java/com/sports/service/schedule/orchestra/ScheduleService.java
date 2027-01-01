@@ -54,7 +54,6 @@ import java.util.stream.Collectors;
 import static com.sports.schedule.support.ScheduleSupport.*;
 
 import com.sports.controller.arrange.ArrangementController;
-import com.sports.schedule.ai.moe.AdversarialSchemeService;
 import com.sports.schedule.core.math.ScheduleAnalysisMath;
 import com.sports.schedule.core.math.SchedulePlacementMath;
 import com.sports.schedule.core.primitive.Pool;
@@ -69,7 +68,6 @@ import com.sports.schedule.support.protection.ProtectionMath;
 import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.service.system.SetupService;
 import com.sports.service.system.SystemService;
-import com.sports.schedule.ai.advisor.LaneAdvisorService;
 import com.sports.service.schedule.placement.AutoScheduleContext;
 import com.sports.service.schedule.placement.AutoSchedulePreparer;
 import com.sports.service.schedule.placement.MultiStartPlacementRunner;
@@ -158,15 +156,11 @@ public class ScheduleService {
         // 准备阶段（配置合并 / 场地池 / 时间窗 / 行政保护 / 可行性）独立成组件，见 AutoSchedulePreparer
         this.preparer = new AutoSchedulePreparer(buildComponent, systemService, venueRepository, protectionService);
         this.selfCheckComponent = new ScheduleSelfCheckComponent(lowerBoundEstimator, buildComponent);
-        // ⚠️ 精修链调参与自对抗服务都必须**延迟读取**（传 supplier，不传值）：
-        //    · @Value 字段在构造器执行时还没注入（全是 0），而精修链以「>0 才启用」为开关
-        //      ⇒ 直接传值会让 GA/LNS/MNSA/ALNS/Fix-opt 在生产环境静默全部关闭；
-        //    · AdversarialSchemeService 在自身构造器里写静态 CURRENT，与本体谁先创建由 Spring 决定
-        //      ⇒ 直接传值可能永久拿到 null，AI 模式的自对抗静默降级。
-        //    这一处曾同时踩中两条（见 ScheduleTuning 类注释与 ScheduleServiceWiringTest）。
+        // ⚠️ 精修链调参必须**延迟读取**（传 supplier，不传值）：
+        //    @Value 字段在构造器执行时还没注入（全是 0），而精修链以「>0 才启用」为开关
+        //    ⇒ 直接传值会让 GA/LNS/MNSA/ALNS/Fix-opt 在生产环境静默全部关闭。
         this.solveComponent = new ScheduleSolveComponent(scheduleOptimizer, ruleBasedScheduler, geneticAlgorithm, lnsImprover,
-                mnsaAnnealer, alnsImprover, fixAndOptimizer, buildComponent,
-                this::tuning, AdversarialSchemeService::current);
+                mnsaAnnealer, alnsImprover, fixAndOptimizer, buildComponent, this::tuning);
         this.placementComponent = new SchedulePlacementComponent(arrangementService, arrangementRepository, scheduleRepository, buildComponent);
         // 多趟放置择优 + 真实冲突精修（原 autoSchedule 内 180 行内联逻辑，已独立成组件）
         this.placementRunner = new MultiStartPlacementRunner(scheduleRepository, arrangementService,
@@ -396,15 +390,11 @@ public class ScheduleService {
                 }
             }
         }
-        // AI 模式专属：道次款型（默认「ai」由模型输出派遣优先级）自本次编排起贯穿整条放置链，
-        // 一路传到 ArrangementService.arrange → LaneAdvisorService；非 AI 模式传 null = 既有口径。
-        // 规则模式：把 ruleLanePolicy 真正落到分道实现（REGISTRATION=1..n 道 / PERFORMANCE=中间向两翼），
-        // 不再只是 portfolioInfo 里的一个装饰性字段。
-        String laneStyleRule = ruleConfig.aiMode() ? ruleConfig.aiLaneStyle()
-                : (ruleConfig.ruleMode()
-                    ? (ruleConfig.lanePolicy() == FixedLaneAssignment.Policy.PERFORMANCE
-                        ? ArrangeStyle.RULE_PERFORMANCE.id : ArrangeStyle.RULE_REGISTRATION.id)
-                    : null);
+        // 规则模式：把 ruleLanePolicy 落到分道实现（REGISTRATION=1..n 道 / PERFORMANCE=中间向两翼）
+        String laneStyleRule = ruleConfig.ruleMode()
+                ? (ruleConfig.lanePolicy() == FixedLaneAssignment.Policy.PERFORMANCE
+                    ? ArrangeStyle.RULE_PERFORMANCE.id : ArrangeStyle.RULE_REGISTRATION.id)
+                : null;
 
         // ===== U28/B25：约束求解（Timefold）=====
         // 在落库之前先把「谁排在哪个并发位的哪一刻、每个项目分到多少分钟」整体求出来。
@@ -412,13 +402,12 @@ public class ScheduleService {
         // 接口在任何情况下都能给出方案。
         // 进度打点：求解是整条链路最耗时的一段（构造启发式 + 算法组合波次），
         // 前端据此能区分「在算」还是「卡住了」。
-        ScheduleProgressTracker.mark("求解", 35, "约束求解：构造启发式 + 算法组合波次（含 AI 建议）");
+        ScheduleProgressTracker.mark("求解", 35, "约束求解：构造启发式 + 算法组合波次");
         Map<Unit, Placement> solvedPlacement = new IdentityHashMap<>();
         int[] solverStat = {0, 0};   // {采用求解结果的项目数, 求解后的残余兼项冲突数}
         Map<String, Object> portfolioInfo = new LinkedHashMap<>();   // 算法选择的可观测信息
-        // 三态：rule=规则模式；ai=AI 模式（求解链 + AI 派遣 + 推理时自对抗）；optimize=优化模式（既有行为）
-        portfolioInfo.put("mode", ruleConfig.aiMode() ? RuleScheduleConfig.MODE_AI
-                : (ruleConfig.ruleMode() ? RuleScheduleConfig.MODE_RULE : RuleScheduleConfig.MODE_OPTIMIZE));
+        portfolioInfo.put("mode", ruleConfig.ruleMode()
+                ? RuleScheduleConfig.MODE_RULE : RuleScheduleConfig.MODE_OPTIMIZE);
         // days==-1（尽可能减少）时放大跨天惩罚。求解器由 Timefold 反射实例化、
         // 不在 Spring 容器里，拿不到请求级配置 → 走静态桥（同 RuleInjectionHolder 模式）。
         // 必须 finally 复位：静态状态会跨请求存活，忘了复位会污染后续所有编排。
@@ -631,13 +620,9 @@ public class ScheduleService {
 
         Map<String, Object> result = queryExportComponent.buildResultMap();
         result.put("warnings", warnings);
-        // U39/B36：本次编排使用的模式（rule=规则模式 / ai=AI 模式 / optimize=优化模式），供前端展示与核对
-        result.put("mode", ruleConfig.aiMode() ? RuleScheduleConfig.MODE_AI
-                : (ruleConfig.ruleMode() ? RuleScheduleConfig.MODE_RULE : RuleScheduleConfig.MODE_OPTIMIZE));
-        // AI 模式专属：推理时自对抗自检报告（模型来源 / 轮数 / 判别器评分 / 候选残余冲突 / 是否建议采纳）
-        if (ruleConfig.aiMode()) {
-            result.put("aiReport", aiSelfCheckReport(units, ruleConfig, conflictStat[1]));
-        }
+        // U39/B36：本次编排使用的模式（rule=规则模式 / optimize=优化模式），供前端展示与核对
+        result.put("mode", ruleConfig.ruleMode()
+                ? RuleScheduleConfig.MODE_RULE : RuleScheduleConfig.MODE_OPTIMIZE);
         // B06/U05：完整兼项冲突清单（warnings 里只放汇总，避免上百条告警淹没现场）
         result.put("conflicts", conflicts);
         // 组次错开报告：换组了几个人次、每人从第几组换到第几组、间隔改善多少
@@ -725,37 +710,6 @@ public class ScheduleService {
 
     // ==================== 兼项冲突规避：多策略自适应放置 ====================
 
-
-    /** AI 模式专属自检报告（整次编排的汇总口径，随编排结果一并返回给前端）。
-     *
-     * <p>回答三件事：① 本次是否真的按 AI 派遣款型生成道次（{@code laneStyle}）；
-     * ② 推理时自对抗有没有跑起来（模型缺失/加载失败会如实报 {@code unavailable} = 已降级，
-     * 绝不静默）；③ 落库后还剩多少兼项冲突。</p>
-     *
-     * <p>求解阶段的自对抗明细（D 分 / 候选冲突 / 择优前后对比）在
-     * {@code algorithmPortfolio.aiReport} 里，此处只做汇总，不做第二次模型推理。</p>
-     */
-    private Map<String, Object> aiSelfCheckReport(List<Unit> units, RuleScheduleConfig cfg, int residualConflicts) {
-        Map<String, Object> rep = new LinkedHashMap<>();
-        rep.put("laneStyle", cfg.aiLaneStyle());
-        rep.put("rounds", Math.max(0, cfg.aiAdversarialRounds()));
-        rep.put("units", units == null ? 0 : units.size());
-        rep.put("residualConflicts", residualConflicts);
-        AdversarialSchemeService adv = AdversarialSchemeService.current();
-        if (adv == null) {
-            rep.put("adversarial", "unavailable");
-            rep.put("note", "推理时自对抗服务未接入（AI 编排组件未在容器内创建），"
-                    + "本次 AI 模式仅启用 AI 派遣款型与 AI 可解性诊断");
-        } else if (!adv.isAvailable()) {
-            rep.put("adversarial", "unavailable");
-            rep.put("note", "ONNX 模型不可用（缺失或加载失败），AI 模式已自动降级为优化模式");
-        } else {
-            rep.put("adversarial", "enabled");
-            rep.put("modelInfo", adv.modelInfo());
-            rep.put("note", "推理时自对抗已在求解阶段执行（明细见 algorithmPortfolio.aiReport），本表为整次编排的汇总口径");
-        }
-        return rep;
-    }
 
     /** 两趟放置结果比较：残余冲突更少优先；其次零冲突单元更多；最后放置失败更少 */
 
