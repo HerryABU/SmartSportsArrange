@@ -44,6 +44,7 @@ flowchart TB
         F3["裁判工作台"]
         F4["学生端"]
         F5["Pinia 状态 · Axios 拦截器 · Hash 路由"]
+        F6["composables（schedule / settings）<br/>按域拆分的视图子面板"]
     end
 
     subgraph SEC["安全层（Spring Security）"]
@@ -61,6 +62,7 @@ flowchart TB
         B5["导入导出：EasyExcel + 原生 OOXML Word"]
         B6["数据访问：Spring Data JPA"]
         B7["AOP：操作日志 / 审计"]
+        B8["DTO 视图对象<br/>arrange / schedule / result"]
     end
 
     subgraph AIL["AI 离线训练层（不参与后端构建）"]
@@ -143,16 +145,22 @@ sports/
 ├── sports-backend/           # Spring Boot 4.2 后端（Java 21）
 │   └── src/main/java/com/sports/
 │       ├── controller/       # 37 个 REST 控制器（按业务域分包）
-│       ├── service/          # 业务服务（arrange / schedule / excel / meet / ...）
+│       ├── service/          # 业务服务（按域分包；arrange / schedule / excel / event 再分职责子包）
+│       ├── dto/              # 强类型查询视图对象（arrange / schedule / result）
 │       ├── schedule/         # 调度算法域：opt（Timefold/GA/LNS/MNSA/ALNS/FixOpt/bandit）
-│       │                     #   / rule / core / ai（ONNX）/ analysis / plan / verify / tournament / exact
+│       │                     #   / rule / core / ai（encoder/inference/moe/advisor）/ analysis / plan / verify / tournament
 │       ├── entity/           # JPA 实体（按域分包，共 25 张表）
 │       ├── repository/       # Spring Data 仓库接口
 │       ├── security/         # Spring Security、JWT、Cookie
-│       ├── config/           # 启动初始化与迁移器
+│       ├── config/           # migration / init / web 子包
 │       ├── collab/           # 实时协作轮询
 │       └── common/           # 统一响应、异常处理、工具
 ├── sports-frontend/          # Vue 3 + Vite 前端（按角色分 Layout 与视图）
+│   └── src/
+│       ├── views/teacher/    # schedule / result / setup / system 四域，域内 components/ 放子面板
+│       ├── components/       # common / guide / security / update / markdown / excel / orderbook
+│       ├── composables/      # schedule / settings 领域逻辑
+│       └── help/             # 程序内说明书 Markdown 源文件（Cherry Markdown 渲染）
 ├── sports-ai/                # 训练侧 Python + PyTorch（不进 jar 构建）
 ├── docs/                     # 文档（含 DIAGRAMS.md 图表集）
 ├── release/                  # 便携发布包模板
@@ -182,5 +190,7 @@ flowchart LR
     K["PredictivePlannerService<br/>只读预演"] --> H
     L["ScheduleVerifier<br/>硬约束校验"] --> I
 ```
+
+**编排域职责边界**：`ArrangementService` 是对外门面，内部按职责委派 `ArrangementPoolService`（池化落位）、`ArrangementQualifierService`（预赛晋级与决赛重排）、`ArrangementRefereeService`（裁判分配与裁判视图）、`ArrangementReservationService`（预留模拟空位），入组/分道算法收敛在 `alloc/`。`ScheduleService` 按 `orchestra`（编排入口与进度）、`placement`（前置准备与多趟落位）、`result`（构建、自检、查询导出）分包，编排与求解组件解耦。
 
 > 核心编排算法抽象图（输入 → 建模 → 四档求解 → 统一代价 → 公共下游 → 诊断闭环）见 [DIAGRAMS.md §2](DIAGRAMS.md#2-核心编排算法抽象图)。
