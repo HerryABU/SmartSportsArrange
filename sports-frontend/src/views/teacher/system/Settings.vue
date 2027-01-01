@@ -362,6 +362,11 @@
         </el-card>
       </el-tab-pane>
 
+      <!-- 大语言模型助手（仅超管） -->
+      <el-tab-pane v-if="authStore.isAdmin" label="AI 助手" name="llm">
+        <SettingsLlmAssistant />
+      </el-tab-pane>
+
       <!-- GitHub Release 自动更新（仅超管） -->
       <el-tab-pane v-if="authStore.isAdmin" label="检查更新" name="update">
         <UpdatePanel />
@@ -436,6 +441,7 @@ import SettingsNumberRule from './components/SettingsNumberRule.vue'
 import SettingsArrangeRules from './components/SettingsArrangeRules.vue'
 import SettingsDatabaseMigration from './components/SettingsDatabaseMigration.vue'
 import SettingsDatabaseBackup from './components/SettingsDatabaseBackup.vue'
+import SettingsLlmAssistant from './components/SettingsLlmAssistant.vue'
 
 const authStore = useAuthStore()
 const loading = ref(false)
