@@ -2,12 +2,10 @@ package com.sports.saas.controller;
 
 import com.sports.common.web.ApiResponse;
 import com.sports.common.web.BusinessException;
-import com.sports.entity.user.User;
-import com.sports.repository.user.UserRepository;
 import com.sports.saas.entity.SaasAsyncTask;
 import com.sports.saas.service.SaasAsyncTaskService;
 import com.sports.saas.service.SaasExportArchiveService;
-import com.sports.security.jwt.JwtUserDetails;
+import com.sports.saas.service.SaasScopeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +26,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 地区组织导出申请、审核、生成与下载接口（管理模式独立页面使用）。
+ * 地区组织导出（脱托管）申请、审核、生成与下载接口。
+ *
+ * <p>申请/下载严格限定自己的组织范围；服务器管理员仅负责审核与按申请组织范围生成，
+ * 不得代申请，也不得下载任何地区的数据库包。</p>
  */
 @RestController
 @RequestMapping("/api/saas/exports")
@@ -38,26 +39,23 @@ public class SaasExportController {
 
     private final SaasExportArchiveService exportService;
     private final SaasAsyncTaskService taskService;
-    private final UserRepository userRepository;
+    private final SaasScopeService scopeService;
 
     @GetMapping
-    @Operation(summary = "查询导出申请列表（超管看全部，地区看本组织）")
+    @Operation(summary = "查询导出申请列表（超管审核列表，地区仅本组织）")
     public ApiResponse<List<Map<String, Object>>> list() {
-        return ApiResponse.success(exportService.list(currentOrgId(), isServerAdmin()));
+        return ApiResponse.success(exportService.list(scopeService.resolve(auth())));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN','ROLE_REGION_ADMIN')")
-    @Operation(summary = "地区组织申请导出全部内容")
+    @PreAuthorize("hasAuthority('ROLE_REGION_ADMIN')")
+    @Operation(summary = "地区组织申请导出自己的数据库与日志")
     public ApiResponse<Map<String, Object>> request(@RequestBody Map<String, Object> body) {
-        Long orgId = currentOrgId();
-        if (orgId == null && isServerAdmin()) {
-            Object o = body.get("organizationId");
-            orgId = o == null ? null : Long.valueOf(String.valueOf(o));
-        }
-        if (orgId == null) throw BusinessException.badRequest("请先绑定地区组织");
+        SaasScopeService.Scope scope = scopeService.resolve(auth());
+        if (scope.organizationId() == null) throw BusinessException.forbidden("请先绑定地区组织");
+        // 忽略 body 中可能伪造的 organizationId，只能申请自己组织
         return ApiResponse.success("导出申请已提交，等待服务器管理员审核",
-                exportService.requestExport(orgId, (String) body.get("format"), currentUsername()));
+                exportService.requestExport(scope.organizationId(), (String) body.get("format"), currentUsername()));
     }
 
     @PostMapping("/{id}/review")
@@ -71,25 +69,27 @@ public class SaasExportController {
 
     @PostMapping("/{id}/generate")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
-    @Operation(summary = "审核通过后生成数据库与日志压缩包（同步）")
+    @Operation(summary = "审核通过后按申请组织范围生成数据库与日志压缩包")
     public ApiResponse<Map<String, Object>> generate(@PathVariable Long id) {
-        return ApiResponse.success("导出包已生成", exportService.generate(id));
+        SaasScopeService.Scope scope = scopeService.scopeOfOrganization(exportService.assertApproved(id));
+        return ApiResponse.success("导出包已生成", exportService.generate(id, scope));
     }
 
     @PostMapping("/{id}/generate-async")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
-    @Operation(summary = "审核通过后异步生成导出包，返回任务 ID 供轮询")
+    @Operation(summary = "审核通过后异步生成组织范围导出包，返回任务 ID 供轮询")
     public ApiResponse<Map<String, Object>> generateAsync(@PathVariable Long id) {
         String orgCode = exportService.assertApproved(id);
+        SaasScopeService.Scope scope = scopeService.scopeOfOrganization(orgCode);
         Map<String, Object> task = taskService.submit(SaasAsyncTask.TYPE_EXPORT_GENERATE,
-                id, orgCode, currentUsername(), () -> exportService.doGenerate(id));
+                id, orgCode, currentUsername(), () -> exportService.doGenerate(id, scope));
         return ApiResponse.success("异步导出任务已提交", task);
     }
 
     @GetMapping("/{id}/download")
-    @Operation(summary = "下载未过期的导出压缩包")
+    @Operation(summary = "下载未过期的本组织导出压缩包")
     public ResponseEntity<InputStreamResource> download(@PathVariable Long id) throws Exception {
-        Path path = exportService.download(id, currentOrgId(), isServerAdmin());
+        Path path = exportService.download(id, scopeService.resolve(auth()));
         String enc = URLEncoder.encode(path.getFileName().toString(), StandardCharsets.UTF_8).replace("+", "%20");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment;filename=" + enc + ";filename*=UTF-8''" + enc)
@@ -99,30 +99,16 @@ public class SaasExportController {
     }
 
     @GetMapping("/logs")
-    @Operation(summary = "查询日志目录与分层归档清单")
+    @Operation(summary = "查询日志目录与分层归档清单（超管全量，地区仅本组织）")
     public ApiResponse<Map<String, Object>> logs() {
-        return ApiResponse.success(exportService.logManifest(isServerAdmin()));
+        return ApiResponse.success(exportService.logManifest(scopeService.resolve(auth())));
     }
 
     private Authentication auth() {
         return SecurityContextHolder.getContext().getAuthentication();
     }
 
-    private boolean isServerAdmin() {
-        Authentication a = auth();
-        return a != null && a.getAuthorities().stream()
-                .anyMatch(x -> "ROLE_SUPER_ADMIN".equals(x.getAuthority()));
-    }
-
     private String currentUsername() {
-        Authentication a = auth();
-        if (a != null && a.getPrincipal() instanceof JwtUserDetails u) return u.getUsername();
-        return "system";
-    }
-
-    private Long currentOrgId() {
-        Authentication a = auth();
-        if (a == null || !(a.getPrincipal() instanceof JwtUserDetails u)) return null;
-        return userRepository.findByUsername(u.getUsername()).map(User::getOrgId).orElse(null);
+        return SaasScopeService.usernameOf(auth());
     }
 }

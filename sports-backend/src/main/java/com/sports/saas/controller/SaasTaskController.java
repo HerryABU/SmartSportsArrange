@@ -1,21 +1,19 @@
 package com.sports.saas.controller;
 
 import com.sports.common.web.ApiResponse;
-import com.sports.entity.user.User;
-import com.sports.repository.user.UserRepository;
+import com.sports.common.web.BusinessException;
 import com.sports.saas.service.SaasAsyncTaskService;
-import com.sports.security.jwt.JwtUserDetails;
+import com.sports.saas.service.SaasScopeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 
-/** SaaS 异步任务状态查询（服务器管理员与地区管理员可查看相关任务）。 */
+/** SaaS 异步任务状态查询（超管监控全部，地区仅见本组织任务）。 */
 @RestController
 @RequestMapping("/api/saas/tasks")
 @RequiredArgsConstructor
@@ -23,29 +21,27 @@ import java.util.Map;
 public class SaasTaskController {
 
     private final SaasAsyncTaskService taskService;
-    private final UserRepository userRepository;
+    private final SaasScopeService scopeService;
 
     @GetMapping
     @Operation(summary = "查询异步任务列表（超管看全部，地区看本组织）")
     public ApiResponse<List<Map<String, Object>>> list() {
-        return ApiResponse.success(taskService.list(currentOrgCode(), isAdmin()));
+        SaasScopeService.Scope scope = scopeService.resolve(
+                SecurityContextHolder.getContext().getAuthentication());
+        if (scope.serverAdmin()) return ApiResponse.success(taskService.list(null, true));
+        if (scope.organizationCode() == null) return ApiResponse.success(List.of());
+        return ApiResponse.success(taskService.list(scope.organizationCode(), false));
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "查询单个异步任务进度")
+    @Operation(summary = "查询单个异步任务进度（仅本组织）")
     public ApiResponse<Map<String, Object>> get(@PathVariable Long id) {
-        return ApiResponse.success(taskService.get(id));
-    }
-
-    private boolean isAdmin() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        return a != null && a.getAuthorities().stream()
-                .anyMatch(x -> "ROLE_SUPER_ADMIN".equals(x.getAuthority()));
-    }
-
-    private String currentOrgCode() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        if (a == null || !(a.getPrincipal() instanceof JwtUserDetails u)) return null;
-        return userRepository.findByUsername(u.getUsername()).map(User::getOrgCode).orElse(null);
+        SaasScopeService.Scope scope = scopeService.resolve(
+                SecurityContextHolder.getContext().getAuthentication());
+        Map<String, Object> task = taskService.get(id);
+        if (!scope.serverAdmin() && !scope.owns((String) task.get("organizationCode"))) {
+            throw BusinessException.forbidden("只能查看自己组织范围的异步任务");
+        }
+        return ApiResponse.success(task);
     }
 }

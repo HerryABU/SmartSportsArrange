@@ -80,9 +80,9 @@ public class SaasExportArchiveService {
         return toMap(req);
     }
 
-    /** 同步导出入口（兼容既有调用方）；异步入口见 generateAsync 与 SaasTaskController。 */
-    public Map<String, Object> generate(Long id) {
-        return doGenerate(id);
+    /** 同步导出入口（按申请组织范围）；异步入口见 generateAsync 与 SaasTaskController。 */
+    public Map<String, Object> generate(Long id, SaasScopeService.Scope scope) {
+        return doGenerate(id, scope);
     }
 
     /** 校验申请已审核通过并可提交异步生成任务，返回所属组织代码。 */
@@ -95,10 +95,13 @@ public class SaasExportArchiveService {
         return req.getOrganizationCode();
     }
 
-    /** 审核通过后执行导出：生成数据库快照 + 日志分层归档，打包 zip，设置有效期。 */
-    public Map<String, Object> doGenerate(Long id) {
+    /** 审核通过后执行导出：仅生成申请组织自身范围的数据库快照与日志，打包 zip，设置有效期。 */
+    public Map<String, Object> doGenerate(Long id, SaasScopeService.Scope scope) {
         requireEnabled();
         SaasExportRequest req = find(id);
+        if (scope == null || !scope.owns(req.getOrganizationCode())) {
+            throw BusinessException.forbidden("只能生成自己组织范围的导出包");
+        }
         if (!SaasExportRequest.STATUS_APPROVED.equals(req.getStatus())) {
             throw BusinessException.badRequest("仅审核通过后可生成导出包，当前状态：" + req.getStatus());
         }
@@ -109,25 +112,28 @@ public class SaasExportArchiveService {
             Path workDir = base.resolve("work_" + id + "_" + System.currentTimeMillis());
             Files.createDirectories(workDir);
 
-            List<String> produced = archiveLogService.archive();
-            SaasDatabaseDumpService.DumpResult dump = dumpService.dump(req.getFormat(), workDir);
+            SaasDatabaseDumpService.DumpResult dump = dumpService.dump(req.getFormat(), workDir, scope);
             String zipName = "saas_" + req.getOrganizationCode() + "_" + req.getFormat().toLowerCase()
                     + "_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".zip";
             Path zipPath = base.resolve(zipName);
             Files.createDirectories(base);
 
+            List<String> scopedLogs = archiveLogService.scopedLogLines(req.getOrganizationCode());
             Map<String, Object> manifest = new LinkedHashMap<>();
             manifest.put("organization", req.getOrganizationCode());
             manifest.put("organizationName", req.getOrganizationName());
+            manifest.put("regionCode", scope.regionCode());
             manifest.put("format", req.getFormat());
             manifest.put("dumpKind", dump.kind());
             manifest.put("dumpFile", "database/" + dump.fileName());
             manifest.put("generatedAt", LocalDateTime.now().toString());
             manifest.put("expiresAt", LocalDateTime.now().plusDays(properties.getExportTtlDays()).toString());
-            manifest.put("logArchives", produced);
-            manifest.put("logSources", archiveLogService.sourceTree());
+            manifest.put("scopedOnly", true);
+            manifest.put("scopeOrganizationCodes", scope.orgCodes());
+            manifest.put("scopeMeetIds", scope.meetIds());
+            manifest.put("scopedLogLines", scopedLogs.size());
             writeZip(zipPath, dump.file(), "database/" + dump.fileName(),
-                    objectMapper.writeValueAsString(manifest), produced, archiveLogService.sourceTree(), archiveRoot());
+                    objectMapper.writeValueAsString(manifest), req.getOrganizationCode(), scopedLogs);
 
             req.setArchivePath(zipPath.toAbsolutePath().toString());
             req.setArchiveName(zipName);
@@ -149,12 +155,12 @@ public class SaasExportArchiveService {
         return toMap(req);
     }
 
-    public Path download(Long id, Long requesterOrgId, boolean serverAdmin) {
+    public Path download(Long id, SaasScopeService.Scope scope) {
         requireEnabled();
         SaasExportRequest req = find(id);
-        // 服务器管理员可下载全部；地区管理员仅可下载本地区
-        if (!serverAdmin && !Objects.equals(req.getOrganizationId(), requesterOrgId)) {
-            throw BusinessException.forbidden("只能下载本地区组织的导出包");
+        // 托管/脱托管：仅申请组织自身可下载；服务器管理员只审核与生成，不持有地区数据
+        if (scope == null || !scope.owns(req.getOrganizationCode())) {
+            throw BusinessException.forbidden("只能下载自己组织范围的导出包");
         }
         if (!SaasExportRequest.STATUS_READY.equals(req.getStatus())) {
             throw BusinessException.badRequest("导出包尚未就绪，请等待审核与生成完成");
@@ -174,11 +180,11 @@ public class SaasExportArchiveService {
         return path;
     }
 
-    public List<Map<String, Object>> list(Long organizationId, boolean serverAdmin) {
+    public List<Map<String, Object>> list(SaasScopeService.Scope scope) {
         requireEnabled();
-        List<SaasExportRequest> rows = serverAdmin
+        List<SaasExportRequest> rows = scope.serverAdmin()
                 ? requestRepository.findAllByOrderByCreatedAtDesc()
-                : requestRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId);
+                : requestRepository.findByOrganizationIdOrderByCreatedAtDesc(scope.organizationId());
         LocalDateTime now = LocalDateTime.now();
         List<Map<String, Object>> out = new ArrayList<>();
         for (SaasExportRequest r : rows) {
@@ -191,11 +197,27 @@ public class SaasExportArchiveService {
         return out;
     }
 
+    /** 内部总览兼容重载：超管看全部，地区按组织 ID 过滤。 */
+    public List<Map<String, Object>> list(Long organizationId, boolean serverAdmin) {
+        return list(new SaasScopeService.Scope(serverAdmin, organizationId, null, null,
+                Set.of(), organizationId == null ? Set.of() : Set.of(organizationId), Set.of(), Set.of()));
+    }
+
     public Map<String, Object> logManifest(boolean serverAdmin) {
+        return logManifest(new SaasScopeService.Scope(serverAdmin, null, null, null,
+                Set.of(), Set.of(), Set.of(), Set.of()));
+    }
+
+    public Map<String, Object> logManifest(SaasScopeService.Scope scope) {
         requireEnabled();
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("archives", archiveLogService.manifest());
-        out.put("sources", archiveLogService.sourceTree());
+        if (scope.serverAdmin()) {
+            out.put("archives", archiveLogService.manifest());
+            out.put("sources", archiveLogService.sourceTree());
+        } else {
+            out.put("archives", archiveLogService.scopedManifest(scope.organizationCode()));
+            out.put("sources", List.of());
+        }
         out.put("ttlDays", properties.getExportTtlDays());
         return out;
     }
@@ -225,30 +247,16 @@ public class SaasExportArchiveService {
         archiveLogService.record("export", "过期清理 id=" + req.getId());
     }
 
-    private Path archiveRoot() {
-        return Paths.get(properties.getLogArchiveDir()).resolve("archive").normalize();
-    }
-
     private void writeZip(Path target, Path dumpFile, String dumpEntry, String manifestJson,
-                          List<String> produced, List<Map<String, Object>> logSources, Path archiveRoot) throws Exception {
+                          String orgCode, List<String> scopedLogs) throws Exception {
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(target))) {
             addEntry(zos, dumpFile, dumpEntry);
             zos.putNextEntry(new ZipEntry("manifest.json"));
             zos.write(manifestJson.getBytes(StandardCharsets.UTF_8));
             zos.closeEntry();
-            for (String rel : produced) {
-                Path p = archiveRoot.resolve(rel).normalize();
-                if (Files.isRegularFile(p) && p.startsWith(archiveRoot)) {
-                    addEntry(zos, p, "logs/" + rel);
-                }
-            }
-            for (Map<String, Object> src : logSources) {
-                Path p = Paths.get(properties.getLogArchiveDir()).resolve("log")
-                        .resolve((String) src.get("path")).normalize();
-                if (Files.isRegularFile(p)) {
-                    addEntry(zos, p, "logs/source/" + src.get("path"));
-                }
-            }
+            zos.putNextEntry(new ZipEntry("logs/scope_" + orgCode + ".log"));
+            zos.write(String.join(System.lineSeparator(), scopedLogs).getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
         }
     }
 
@@ -258,10 +266,6 @@ public class SaasExportArchiveService {
             in.transferTo((OutputStream) zos);
         }
         zos.closeEntry();
-    }
-
-    private SaasOrganization orgOf(Long id) {
-        return id == null ? null : orgRepository.findById(id).orElse(null);
     }
 
     private SaasExportRequest find(Long id) {

@@ -15,9 +15,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
- * 地区导出用数据库快照：SQLite 直接产出 .db 文件，其余组合产出目标方言 SQL 脚本。
+ * 脱托管数据库快照：严格按组织范围导出本组织（含下属单位）数据，绝不导出整库。
  *
- * <p>只读源库，不改业务数据；SQLite 源先做 WAL checkpoint 保证快照包含最新已提交事务。</p>
+ * <p>只产出目标方言 SQL 脚本（CREATE TABLE + 过滤后的 INSERT），不复制 SQLite 整库文件；
+ * 全局系统表仅保留建表语句，不携带任何行数据，避免跨组织泄露。</p>
  */
 @Slf4j
 @Service
@@ -26,32 +27,33 @@ public class SaasDatabaseDumpService {
 
     private final DataSource dataSource;
 
-    /** 导出为指定格式的文件，返回生成文件与包内建议文件名 */
-    public DumpResult dump(String format, Path workDir) {
+    /** 导出指定组织范围的数据库脚本，返回生成文件与包内建议文件名 */
+    public DumpResult dump(String format, Path workDir, SaasScopeService.Scope scope) {
+        if (scope == null || scope.serverAdmin() || scope.organizationCode() == null) {
+            throw BusinessException.forbidden("缺少有效的组织范围，禁止导出数据库");
+        }
         try (Connection con = dataSource.getConnection()) {
             String srcType = detect(con.getMetaData().getURL());
             Files.createDirectories(workDir);
-            String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-            if ("SQLITE".equals(format) && "sqlite".equals(srcType)) {
-                Path target = workDir.resolve("sports_meet_" + ts + ".db");
+            if ("sqlite".equals(srcType)) {
                 try (Statement st = con.createStatement()) {
                     st.execute("PRAGMA wal_checkpoint(TRUNCATE)");
                 }
-                Path src = sqliteFile(con.getMetaData().getURL());
-                Files.copy(src, target, StandardCopyOption.REPLACE_EXISTING);
-                return new DumpResult(target, target.getFileName().toString(), "sqlite-db");
             }
             String dstType = "MYSQL".equals(format) ? "mysql" : "sqlite";
-            Path target = workDir.resolve("sports_meet_" + ts + "_" + dstType + ".sql");
-            exportSql(con, srcType, dstType, target);
-            return new DumpResult(target, target.getFileName().toString(), "sql-script");
+            String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+            String fileName = "sports_meet_" + scope.organizationCode() + "_" + ts + "_" + dstType + ".sql";
+            Path target = workDir.resolve(fileName);
+            exportSql(con, srcType, dstType, target, scope);
+            return new DumpResult(target, fileName, "scope-sql");
         } catch (Exception e) {
-            log.warn("地区导出数据库快照失败: {}", e.toString());
+            log.warn("组织范围数据库快照失败 scope={}: {}", scope.organizationCode(), e.toString());
             throw BusinessException.badRequest("数据库快照生成失败: " + e.getMessage());
         }
     }
 
-    private void exportSql(Connection con, String srcType, String dstType, Path out) throws Exception {
+    private void exportSql(Connection con, String srcType, String dstType, Path out,
+                           SaasScopeService.Scope scope) throws Exception {
         DatabaseMetaData md = con.getMetaData();
         String catalog = con.getCatalog();
         String schema = "postgres".equals(srcType) ? con.getSchema() : null;
@@ -66,41 +68,110 @@ public class SaasDatabaseDumpService {
         }
         Collections.sort(tables);
         try (PrintWriter pw = new PrintWriter(Files.newBufferedWriter(out, StandardCharsets.UTF_8))) {
-            pw.println("-- SmartSportsArrange export " + LocalDateTime.now() + " target=" + dstType);
+            pw.println("-- SmartSportsArrange scoped export " + LocalDateTime.now());
+            pw.println("-- target=" + dstType + " organization=" + scope.organizationCode()
+                    + " region=" + scope.regionCode() + " scopedOnly=true");
             if ("mysql".equals(dstType)) {
                 pw.println("SET NAMES utf8mb4;");
                 pw.println("SET FOREIGN_KEY_CHECKS=0;");
             }
             for (String table : tables) {
                 List<String> lines = new ArrayList<>();
+                Set<String> columns = new LinkedHashSet<>();
                 try (ResultSet cols = md.getColumns(catalog, schema, table, "%")) {
                     while (cols.next()) {
                         String cname = cols.getString("COLUMN_NAME");
                         int jdbc = cols.getInt("DATA_TYPE");
                         int size = cols.getInt("COLUMN_SIZE");
                         lines.add("  " + quote(dstType, cname) + " " + mapType(dstType, jdbc, size));
+                        columns.add(cname.toLowerCase(Locale.ROOT));
                     }
                 }
                 if (lines.isEmpty()) continue;
                 pw.println("DROP TABLE IF EXISTS " + quote(dstType, table) + ";");
                 pw.println("CREATE TABLE " + quote(dstType, table) + " (" + String.join(", ", lines) + ");");
-                try (Statement st = con.createStatement();
-                     ResultSet rs = st.executeQuery("SELECT * FROM " + quote(srcType, table))) {
-                    int n = rs.getMetaData().getColumnCount();
-                    while (rs.next()) {
-                        StringBuilder sb = new StringBuilder("INSERT INTO ")
-                                .append(quote(dstType, table)).append(" VALUES (");
-                        for (int i = 1; i <= n; i++) {
-                            if (i > 1) sb.append(", ");
-                            sb.append(literal(rs.getObject(i), dstType));
+
+                ScopeWhere where = buildWhere(table, columns, scope);
+                if (where == null) continue; // 无归属列的全局表：仅结构，不导出行
+                String sql = "SELECT * FROM " + quote(srcType, table) + " WHERE " + where.clause();
+                try (PreparedStatement ps = con.prepareStatement(sql)) {
+                    for (int i = 0; i < where.params().size(); i++) {
+                        ps.setObject(i + 1, where.params().get(i));
+                    }
+                    try (ResultSet rs = ps.executeQuery()) {
+                        int n = rs.getMetaData().getColumnCount();
+                        while (rs.next()) {
+                            StringBuilder sb = new StringBuilder("INSERT INTO ")
+                                    .append(quote(dstType, table)).append(" VALUES (");
+                            for (int i = 1; i <= n; i++) {
+                                if (i > 1) sb.append(", ");
+                                sb.append(literal(rs.getObject(i), dstType));
+                            }
+                            pw.println(sb.append(");"));
                         }
-                        pw.println(sb.append(");"));
                     }
                 }
             }
             if ("mysql".equals(dstType)) pw.println("SET FOREIGN_KEY_CHECKS=1;");
         }
     }
+
+    /** 按表归属列构造范围条件；返回 null 表示该表无组织/届归属，不得导出行。 */
+    private static ScopeWhere buildWhere(String table, Set<String> columns, SaasScopeService.Scope scope) {
+        List<Object> params = new ArrayList<>();
+        String t = table.toLowerCase(Locale.ROOT);
+        if ("saas_organization".equals(t)) {
+            String inCodes = in(scope.orgCodes(), params);
+            String regionEq = regionEq(scope.regionCode(), params);
+            String inParents = in(scope.orgCodes(), params);
+            return new ScopeWhere("code IN (" + inCodes + ")"
+                    + " OR " + regionEq + " OR parent_code IN (" + inParents + ")", params);
+        }
+        if ("sys_user".equals(t)) {
+            String inCodes = in(scope.orgCodes(), params);
+            String regionEq = regionEq(scope.regionCode(), params);
+            return new ScopeWhere("org_code IN (" + inCodes + ")"
+                    + " OR " + regionEq, params);
+        }
+        if ("sports_meet".equals(t)) {
+            return new ScopeWhere("id IN (" + in(scope.meetIds(), params) + ")", params);
+        }
+        if (columns.contains("meet_id")) {
+            return new ScopeWhere("meet_id IN (" + in(scope.meetIds(), params) + ")", params);
+        }
+        if ("saas_export_request".equals(t) || "saas_onboarding_request".equals(t)
+                || "saas_async_task".equals(t)) {
+            return new ScopeWhere("organization_code IN (" + in(scope.orgCodes(), params) + ")", params);
+        }
+        if ("login_log".equals(t)) {
+            return new ScopeWhere("username IN (" + in(scope.usernames(), params) + ")", params);
+        }
+        if (columns.contains("org_code")) {
+            return new ScopeWhere("org_code IN (" + in(scope.orgCodes(), params) + ")", params);
+        }
+        if (columns.contains("region_code")) {
+            return new ScopeWhere(regionEq(scope.regionCode(), params), params);
+        }
+        if (columns.contains("unit_code")) {
+            return new ScopeWhere("unit_code IN (" + in(scope.orgCodes(), params) + ")", params);
+        }
+        return null;
+    }
+
+    /** 按参数集合生成 IN 占位符；空集合用 1=0 保证不返回任何行。 */
+    private static String in(Collection<?> values, List<Object> params) {
+        if (values == null || values.isEmpty()) return "1=0";
+        params.addAll(values);
+        return String.join(",", Collections.nCopies(values.size(), "?"));
+    }
+
+    private static String regionEq(String regionCode, List<Object> params) {
+        if (regionCode == null || regionCode.isBlank()) return "1=0";
+        params.add(regionCode);
+        return "region_code = ?";
+    }
+
+    private record ScopeWhere(String clause, List<Object> params) {}
 
     private static String mapType(String dst, int jdbc, int size) {
         if ("mysql".equals(dst)) {
@@ -147,13 +218,6 @@ public class SaasDatabaseDumpService {
         if (u.contains("mysql") || u.contains("mariadb")) return "mysql";
         if (u.contains("postgresql")) return "postgres";
         return "other";
-    }
-
-    private static Path sqliteFile(String url) throws IOException {
-        String path = url.replaceFirst("(?i)^jdbc:sqlite:", "").split("\\?")[0];
-        Path p = Paths.get(path).toAbsolutePath().normalize();
-        if (!Files.isRegularFile(p)) throw new IOException("SQLite 数据库文件不存在: " + p);
-        return p;
     }
 
     public record DumpResult(Path file, String fileName, String kind) {}

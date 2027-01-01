@@ -87,7 +87,7 @@ public class SaasLeagueService {
         out.put("leagueName", meet.getLeagueName());
         out.put("unitCount", units.size());
         out.put("units", units.stream().map(u -> Map.of("code", u.getCode(), "name", u.getName())).toList());
-        out.put("arrangeUrl", "/teacher/schedule");
+        out.put("arrangeUrl", "/region/leagues");
         out.put("arrangeApi", "/api/schedule/auto");
         return out;
     }

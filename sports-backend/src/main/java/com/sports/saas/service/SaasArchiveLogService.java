@@ -153,6 +153,34 @@ public class SaasArchiveLogService {
         return out;
     }
 
+    /** 仅提取与指定组织代码相关的日志行（托管/脱托管边界：绝不打包其他组织日志） */
+    public List<String> scopedLogLines(String orgCode) {
+        List<String> out = new ArrayList<>();
+        if (orgCode == null || orgCode.isBlank()) return out;
+        Path root = sourceRoot();
+        if (!Files.isDirectory(root)) return out;
+        try (var walk = Files.walk(root)) {
+            for (Path p : walk.filter(Files::isRegularFile).toList()) {
+                if (!p.getFileName().toString().endsWith(".log")) continue;
+                for (String line : Files.readAllLines(p, StandardCharsets.UTF_8)) {
+                    if (line.contains(orgCode) || line.contains("org=" + orgCode)) out.add(line);
+                }
+            }
+        } catch (IOException ignored) { /* 跳过不可读文件 */ }
+        return out;
+    }
+
+    /** 地区管理员可见的日志清单：仅本组织相关行，不含服务器全量归档路径 */
+    public List<Map<String, Object>> scopedManifest(String orgCode) {
+        List<String> lines = scopedLogLines(orgCode);
+        if (lines.isEmpty()) return List.of();
+        return List.of(Map.of(
+                "level", "scope",
+                "name", "organization_" + orgCode + ".log",
+                "lines", lines.size(),
+                "note", "仅包含本组织相关日志行"));
+    }
+
     private Path sourceRoot() { return Paths.get(properties.getLogArchiveDir()).resolve("log").normalize(); }
     private Path archiveRoot() { return Paths.get(properties.getLogArchiveDir()).resolve("archive").normalize(); }
 
