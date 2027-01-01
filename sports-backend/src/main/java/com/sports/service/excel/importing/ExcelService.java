@@ -240,6 +240,7 @@ public class ExcelService {
     }
 
     /** 导出道次表（委托 {@link ExcelExportService}） */
+    @Transactional(readOnly = true)
     public void exportArrangement(Long eventId, HttpServletResponse response) {
         exportService.exportArrangement(eventId, response);
     }
