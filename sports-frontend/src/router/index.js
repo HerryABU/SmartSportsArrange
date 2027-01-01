@@ -319,6 +319,12 @@ const routes = [
         component: () => import('@/views/teacher/schedule/RefereeBoard.vue'),
         // 全体裁判安排为管理端视图，裁判本人只看看板（自己的安排）
         meta: { title: '全体裁判安排', role: ['TEACHER', 'SUPER_ADMIN'] }
+      },
+      {
+        path: 'help',
+        name: 'RefereeHelp',
+        component: () => import('@/views/teacher/system/Help.vue'),
+        meta: { title: '说明书' }
       }
     ]
   },

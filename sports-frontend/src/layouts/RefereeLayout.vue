@@ -10,7 +10,7 @@
       <el-menu :default-active="activeMenu" router class="sidebar-menu">
         <el-menu-item index="/referee/dashboard"><el-icon><HomeFilled /></el-icon><span>我的执裁安排</span></el-menu-item>
         <el-menu-item v-if="!isReferee" index="/referee/board"><el-icon><Medal /></el-icon><span>全体裁判安排</span></el-menu-item>
-        <el-menu-item index="/teacher/help"><el-icon><Reading /></el-icon><span>说明书</span></el-menu-item>
+        <el-menu-item index="/referee/help"><el-icon><Reading /></el-icon><span>说明书</span></el-menu-item>
       </el-menu>
       <div class="sidebar-foot">
         <el-button v-if="!isReferee" class="foot-btn" @click="backToConsole">← 返回主控端</el-button>
@@ -27,7 +27,7 @@
       <el-menu :default-active="activeMenu" router class="sidebar-menu" @select="drawerVisible = false">
         <el-menu-item index="/referee/dashboard"><el-icon><HomeFilled /></el-icon><span>我的执裁安排</span></el-menu-item>
         <el-menu-item v-if="!isReferee" index="/referee/board"><el-icon><Medal /></el-icon><span>全体裁判安排</span></el-menu-item>
-        <el-menu-item index="/teacher/help"><el-icon><Reading /></el-icon><span>说明书</span></el-menu-item>
+        <el-menu-item index="/referee/help"><el-icon><Reading /></el-icon><span>说明书</span></el-menu-item>
       </el-menu>
       <div class="sidebar-foot">
         <el-button v-if="!isReferee" class="foot-btn" @click="backToConsole">← 返回主控端</el-button>

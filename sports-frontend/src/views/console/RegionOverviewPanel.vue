@@ -35,11 +35,11 @@
     <el-card shadow="never" header="联赛与编排入口">
       <div class="league-row">
         <div>
-          <p>是否举办本地区跨单位联赛？开启后自动建立并激活联赛届，即可进入分组分道与赛程编排。</p>
+          <p>是否举办本地区跨单位联赛？开启后自动建立并激活联赛届，可在「地区联赛编排」中统筹联赛配置与编排入口。</p>
           <p class="sub">当前联赛届：{{ ov.region?.leagueMeetId ? '#' + ov.region.leagueMeetId : '尚未创建' }}</p>
         </div>
         <div class="actions">
-          <el-button type="primary" @click="startLeague">开启联赛并进入编排</el-button>
+          <el-button type="primary" @click="startLeague">开启联赛并配置</el-button>
           <el-button @click="router.push('/region/leagues')">联赛配置</el-button>
         </div>
       </div>
@@ -87,7 +87,7 @@ async function startLeague () {
     const res = await request.post('/saas/leagues/start', { regionOrgId: ov.value.region?.id })
     ElMessage.success(`联赛届「${res?.meetName || ''}」已就绪`)
     await load()
-    router.push('/unit/schedule')
+    router.push('/region/leagues')
   } catch (e) { ElMessage.error(e.message || '开启联赛失败') }
 }
 onMounted(load)
