@@ -170,7 +170,11 @@ public class WordOrderBookService {
 
     /** 拼一本秩序册的 docx 字节（内容来自文档构建器，这里只做包装）。 */
     private byte[] buildOrderBook(String gradeScope) {
-        OrderBookDoc doc = documentBuilder.build(gradeScope);
+        return buildFromDoc(documentBuilder.build(gradeScope));
+    }
+
+    /** 把任意 OrderBookDoc（如 Markdown 解析结果）打包为 docx，共用同一份 OOXML 装配。 */
+    public byte[] buildFromDoc(OrderBookDoc doc) {
         String bodyXml = wordRenderer.renderBody(doc);
         return buildPackage(wrapDocument(bodyXml), doc.meta().meetName());
     }
