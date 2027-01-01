@@ -25,6 +25,7 @@
 | 路由 / 状态管理 | Vue Router / Pinia | 5.5.x / 4.1.x |
 | HTTP | Axios（动态 baseURL，支持反代前缀） | 1.21.x |
 | 动画 | 原生 CSS / Web Animations API | — |
+| 文档渲染 | Cherry Markdown（腾讯开源，懒加载）+ mermaid 插件 | 0.11.17 / 12.4.1 |
 
 ---
 
