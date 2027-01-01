@@ -20,6 +20,7 @@ import com.sports.schedule.rule.inject.RuleContext;
 import com.sports.schedule.rule.inject.RuleInjectionService;
 import com.sports.schedule.rule.inject.RuleOutcome;
 import com.sports.schedule.rule.style.ArrangeStyle;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,6 +34,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import com.sports.service.arrange.ArrangementService;
+import com.sports.service.arrange.ArrangementPoolService;
+import com.sports.service.arrange.ArrangementQualifierService;
+import com.sports.service.arrange.ArrangementRefereeService;
+import com.sports.service.arrange.ArrangementReservationService;
 import com.sports.service.export.WordOrderBookService;
 import com.sports.service.system.SystemService;
 import com.sports.service.protection.AdminTimeProtectionService;
@@ -61,7 +66,25 @@ class ArrangementServiceTest {
     @Mock private RuleInjectionService ruleInjectionService;
     @Mock private AdminTimeProtectionService protectionService;
 
-    @InjectMocks private ArrangementService arrangementService;
+    private ArrangementService arrangementService;
+
+    @BeforeEach
+    void wireArrangementServices() {
+        ArrangementRefereeService refereeService = new ArrangementRefereeService(
+                eventRepository, refereeRepository, eventRefereeRepository, eventScheduleRepository,
+                systemService, protectionService);
+        ArrangementReservationService reservationService = new ArrangementReservationService(
+                eventRepository, arrangementRepository, arrangementReservationRepository);
+        ArrangementPoolService poolService = new ArrangementPoolService(
+                arrangementRepository, registrationRepository, resultRepository, ruleInjectionService,
+                collaborationService, refereeService, null);
+        ArrangementQualifierService qualifierService = new ArrangementQualifierService(
+                eventRepository, arrangementRepository, eventScheduleRepository, registrationRepository,
+                systemService, poolService);
+        arrangementService = new ArrangementService(
+                arrangementRepository, registrationRepository, eventRepository, systemService,
+                wordOrderBookService, poolService, refereeService, reservationService, qualifierService);
+    }
 
     private Athlete athlete(Long id, String name, Long classId, String className) {
         ClassInfo ci = ClassInfo.builder().id(classId).name(className).build();

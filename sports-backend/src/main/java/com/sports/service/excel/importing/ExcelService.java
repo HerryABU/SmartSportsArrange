@@ -135,7 +135,7 @@ public class ExcelService {
      * 证明不了「用户下载到的模板能被正确解析」。改成直接调用本方法后，
      * 模板列序一改，单测立刻跟着红 —— 这正是我们要的信号。</p>
      */
-    static void writeMultiWorkbook(OutputStream out) {
+    public static void writeMultiWorkbook(OutputStream out) {
         // 成绩表内置（仅表头、不附示例行）：成绩在编排/比赛之后录入，示例行必然因引用不存在的号码/学号而失败；
         // 故只给表头，由用户自行填写。多表导入按「Sheet 名 + 表头」自动识别为 score 类型。
         String[][] sheets = {
@@ -177,14 +177,14 @@ public class ExcelService {
     }
 
     /** 模板规格：文件名 + 行（第 0 行为表头）。包级可见以便单测直接校验模板结构。 */
-    record TemplateSpec(String fileName, List<List<String>> rows) {
+    public static record TemplateSpec(String fileName, List<List<String>> rows) {
     }
 
     /**
      * 各类型的模板行定义（<b>唯一来源</b>）：单表下载与多表工作簿模板都从这里取，
      * 保证两种模板的列序/示例永远一致——否则「照多表模板填的」会按单表模板的列序被读错。
      */
-    static TemplateSpec buildTemplate(String t) {
+    public static TemplateSpec buildTemplate(String t) {
         String fileName;
         List<List<String>> sheet = new ArrayList<>();
 
@@ -291,7 +291,7 @@ public class ExcelService {
     }
 
     /** 各模板的「填写说明」（B14/U19）：解释字段取值与系统自动生成项（纯函数，不依赖服务状态） */
-    static List<List<String>> templateNotes(String type) {
+    public static List<List<String>> templateNotes(String type) {
         List<List<String>> notes = new ArrayList<>();
         switch (type == null ? "" : type.toLowerCase()) {
             case "athlete" -> {

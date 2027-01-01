@@ -18,6 +18,7 @@ import com.sports.service.system.SystemService;
 import com.sports.service.protection.AdminTimeProtectionService;
 import com.sports.collab.ScheduleCollaborationService;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,6 +44,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,9 +72,14 @@ class ArrangementRearrangeTest {
     @Mock private AdminTimeProtectionService protectionService;
 
     /** spy：真实执行 rearrangeByGrade，短路重型的 arrange（道次编排本身由 ArrangementServiceTest 覆盖） */
-    @Spy
-    @InjectMocks
     private ArrangementService service;
+
+    @BeforeEach
+    void wireSpy() {
+        service = spy(new ArrangementService(
+                arrangementRepository, registrationRepository, eventRepository, systemService,
+                wordOrderBookService, null, null, null, null));
+    }
 
     private Event event() {
         return Event.builder().id(1L).name("100米").code("T1")

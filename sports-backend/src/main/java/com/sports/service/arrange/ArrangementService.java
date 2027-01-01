@@ -73,89 +73,35 @@ import com.sports.schedule.ai.advisor.LaneAdvisorService;
 @Transactional
 public class ArrangementService {
 
-    /** 入组 / 分道算法（2026-10-06 从本类抽出）。 */
-    private final ArrangementAllocator allocator;
-    /** 种子名次 / 派遣顺序（2026-10-06 抽出）。 */
-    private final SeedRankCalculator seedRankCalculator;
-    /** 规则注入打分（2026-10-06 抽出）。 */
-    private final RuleInjectionScorer ruleScorer;
-
 
     private final ArrangementRepository arrangementRepository;
     private final RegistrationRepository registrationRepository;
-    /** 成绩来源：「种子蛇形」款型按成绩/种子排序时需要 */
-    private final ResultRepository resultRepository;
     private final EventRepository eventRepository;
-    private final EventScheduleRepository eventScheduleRepository;
-    private final RefereeRepository refereeRepository;
-    private final EventRefereeRepository eventRefereeRepository;
-    private final ArrangementReservationRepository arrangementReservationRepository;
     private final SystemService systemService;
     private final WordOrderBookService wordOrderBookService;
-    private final ScheduleCollaborationService collaborationService;
-    /** 规则注入（形态一）：用户规则片段 → 额外硬否决/软惩罚，编排后如实上报 */
-    private final RuleInjectionService ruleInjectionService;
-    /** 行政时间保护：裁判编排时跳过落在受保护时段内的裁判（裁判既是约束对象也是需求者） */
-    private final AdminTimeProtectionService protectionService;
+    private final ArrangementPoolService poolService;
+    private final ArrangementRefereeService refereeService;
+    private final ArrangementReservationService reservationService;
+    private final ArrangementQualifierService qualifierService;
 
-    /**
-     * 道次编排 AI（派遣顺序建议）。可选依赖：模型缺失或组件未装配（单测）时为 null，
-     * 代码内一律判空后回退既有排序 —— 新增能力不得让既有路径变脆。
-     */
-    private final com.sports.schedule.ai.advisor.LaneAdvisorService laneAdvisorService;
-
-    private static final ObjectMapper REF_MAPPER = new ObjectMapper();
-
-    // 默认算法参数（可被 arrange_rule.algorithm_params 覆盖）
-    private static final int OPTIMIZATION_ROUNDS = 3;
-    private static final int TIMEOUT_SECONDS = 20;
-
-    /** 对抗式自检最大重排轮数：编排完成后若独立校验发现硬约束违反，则换随机种子重排，最多尝试此次数。
-     *  默认值取自 application.yml sports.schedule.adversarial-max-rounds，可被编排请求 config.adversarialRounds 覆盖。 */
-    @Value("${sports.schedule.adversarial-max-rounds:5}")
-    private int adversarialMaxRounds;
-
-    /**
-     * 显式构造：三个算法协作对象由本类<b>内部装配</b>，不进入 Spring 构造注入。
-     *
-     * <p>理由：它们是<b>纯算法对象</b>（无事务、无代理需求、无生命周期），而本类的
-     * 构造签名被两个 {@code @InjectMocks} 测试依赖着 —— 让它们进构造函数就等于
-     * 「为了搬 900 行算法，先逼两个测试各补三个 @Mock」，而 @Mock 出来的
-     * SeedRankCalculator 会返回 null，反而把「空成绩表」的真实行为换成「null 成绩表」，
-     * 属于<b>测试替身掩盖真实语义</b>。内部 new 则两个测试一行都不用改、行为逐位不变。</p>
-     */
     public ArrangementService(ArrangementRepository arrangementRepository,
                               RegistrationRepository registrationRepository,
-                              ResultRepository resultRepository,
                               EventRepository eventRepository,
-                              EventScheduleRepository eventScheduleRepository,
-                              RefereeRepository refereeRepository,
-                              EventRefereeRepository eventRefereeRepository,
-                              ArrangementReservationRepository arrangementReservationRepository,
                               SystemService systemService,
                               WordOrderBookService wordOrderBookService,
-                              ScheduleCollaborationService collaborationService,
-                              RuleInjectionService ruleInjectionService,
-                              AdminTimeProtectionService protectionService,
-                              com.sports.schedule.ai.advisor.LaneAdvisorService laneAdvisorService) {
+                              ArrangementPoolService poolService,
+                              ArrangementRefereeService refereeService,
+                              ArrangementReservationService reservationService,
+                              ArrangementQualifierService qualifierService) {
         this.arrangementRepository = arrangementRepository;
         this.registrationRepository = registrationRepository;
-        this.resultRepository = resultRepository;
         this.eventRepository = eventRepository;
-        this.eventScheduleRepository = eventScheduleRepository;
-        this.refereeRepository = refereeRepository;
-        this.eventRefereeRepository = eventRefereeRepository;
-        this.arrangementReservationRepository = arrangementReservationRepository;
         this.systemService = systemService;
         this.wordOrderBookService = wordOrderBookService;
-        this.collaborationService = collaborationService;
-        this.ruleInjectionService = ruleInjectionService;
-        this.protectionService = protectionService;
-        this.laneAdvisorService = laneAdvisorService;
-        this.seedRankCalculator = new SeedRankCalculator(resultRepository, registrationRepository,
-                laneAdvisorService);
-        this.ruleScorer = new RuleInjectionScorer(ruleInjectionService);
-        this.allocator = new ArrangementAllocator(ruleScorer);
+        this.poolService = poolService;
+        this.refereeService = refereeService;
+        this.reservationService = reservationService;
+        this.qualifierService = qualifierService;
     }
 
     public static final String ROUND_PRELIM = "preliminary";
@@ -178,7 +124,7 @@ public class ArrangementService {
                 ? String.valueOf(config.get("round")) : null;
 
         // 对抗重排轮数：前端编排表单可逐次覆盖；缺省用配置值，钳制到 [1, 50] 防止误配。
-        int adversarialRounds = adversarialMaxRounds;
+        int adversarialRounds = poolService.defaultAdversarialRounds();
         if (config.containsKey("adversarialRounds") && config.get("adversarialRounds") != null) {
             try {
                 int r = ((Number) config.get("adversarialRounds")).intValue();
@@ -395,487 +341,37 @@ public class ArrangementService {
         return result;
     }
 
-    /**
-     * 录入预赛成绩（写入编排行的 prelim 字段，不打成绩表）。
-     * items: [{athleteId, time}]，time 形如 "12.34" / "1:02.5"。
-     */
+
+    // ==================== 委托：预赛晋级（ArrangementQualifierService） ====================
+
+    /** 录入预赛成绩（委托预赛晋级服务） */
     public Map<String, Object> savePrelimResults(Long eventId, String grade, String gender,
-                                                  List<Map<String, Object>> items) {
-        List<Arrangement> prelims = arrangementRepository
-                .findByEventRoundGradeGender(eventId, ROUND_PRELIM, grade, gender);
-        if (prelims.isEmpty()) {
-            throw new RuntimeException("该项目尚未生成预赛编排，请先执行「生成预赛」");
-        }
-
-        Map<Long, Arrangement> byAthlete = prelims.stream()
-                .collect(Collectors.toMap(a -> a.getAthlete().getId(), a -> a, (x, y) -> x));
-
-        List<String> errors = new ArrayList<>();
-        for (Map<String, Object> item : items) {
-            Long athleteId = item.get("athleteId") instanceof Number n
-                    ? n.longValue() : Long.parseLong(String.valueOf(item.get("athleteId")));
-            String time = String.valueOf(item.get("time")).trim();
-            Arrangement arr = byAthlete.get(athleteId);
-            if (arr == null) {
-                errors.add("运动员ID=" + athleteId + " 不在预赛名单中");
-                continue;
-            }
-            arr.setPrelimTime(time);
-            arr.setPrelimTimeSeconds(parseTime(time));
-            arr.setUpdatedAt(LocalDateTime.now());
-            arrangementRepository.save(arr);
-        }
-
-        // 组内名次（heatRank 语义：同组按成绩排）——方向同样取自项目表的排名顺序（筛选链口径）。
-        // 田赛成绩是距离/高度（越大越好），原先写死升序会把组内名次整体排反。
-        boolean prelimDesc = QualifyPolicy.isDesc(eventRepository.findById(eventId)
-                .map(Event::getRankOrder).orElse(null));
-        Map<Integer, List<Arrangement>> byHeat = prelims.stream()
-                .filter(a -> a.getPrelimTimeSeconds() != null)
-                .collect(Collectors.groupingBy(Arrangement::getHeat, TreeMap::new, Collectors.toList()));
-        for (Map.Entry<Integer, List<Arrangement>> e : byHeat.entrySet()) {
-            List<Arrangement> sorted = e.getValue().stream()
-                    .sorted(QualifyPolicy.byResult(prelimDesc, Arrangement::getPrelimTimeSeconds))
-                    .collect(Collectors.toList());
-            int r = 1;
-            for (Arrangement a : sorted) {
-                a.setPrelimRank(r++);
-                arrangementRepository.save(a);
-            }
-        }
-
-        log.info("保存预赛成绩: eventId={}, grade={}, gender={}, {}条, 失败{}条",
-                eventId, grade, gender, items.size() - errors.size(), errors.size());
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("total", items.size());
-        result.put("saved", items.size() - errors.size());
-        result.put("errors", errors);
-        return result;
+                                                 List<Map<String, Object>> items) {
+        return qualifierService.savePrelimResults(eventId, grade, gender, items);
     }
 
-    /**
-     * 预赛淘汰「立刻计算」：按预赛成绩全场取前 advanceCount 名晋级，
-     * 标记 qualified/prelimRank 后自动生成决赛编排（round=final）。
-     */
     /** 兼容重载：不指定百分比折算基数（默认按「实际参与人数」）。 */
     public Map<String, Object> computeQualifiers(Long eventId, String grade, String gender, Integer advanceCount) {
-        return computeQualifiers(eventId, grade, gender, advanceCount, null);
-    }
-
-    /** 从预赛赛程行 remark 读取规则编排写入的晋级名额（ruleAdvanceCount=N）。 */
-    private Integer resolveRuleAdvanceCount(Long eventId, String grade) {
-        List<com.sports.entity.event.EventSchedule> rows = eventScheduleRepository.findByEventId(eventId);
-        for (com.sports.entity.event.EventSchedule s : rows) {
-            if (grade != null && !grade.equals(s.getGrade())) continue;
-            String rm = s.getRemark();
-            if (rm == null) continue;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("ruleAdvanceCount=(\\d+)").matcher(rm);
-            if (m.find()) {
-                try { return Integer.parseInt(m.group(1)); }
-                catch (NumberFormatException ignored) { }
-            }
-        }
-        return null;
+        return qualifierService.computeQualifiers(eventId, grade, gender, advanceCount);
     }
 
     public Map<String, Object> computeQualifiers(Long eventId, String grade, String gender, Integer advanceCount,
                                                  String base) {
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("项目不存在: " + eventId));
-
-        List<Arrangement> prelims = arrangementRepository
-                .findByEventRoundGradeGender(eventId, ROUND_PRELIM, grade, gender);
-        if (prelims.isEmpty()) {
-            throw new RuntimeException("该项目没有预赛编排，无需淘汰计算");
-        }
-
-        // 名额与排序方向都取自项目表配置（筛选链口径，见 QualifyPolicy）：
-        // 径赛是时间（越小越好 → 升序）、田赛是距离/高度（越大越好 → 降序）。
-        // 方向原先写死为升序，于是田赛会把成绩最差的先"晋级"。
-        // 百分比折算基数由调用方指定（实际参与人数 / 最大报名人数）——两者不等时结果不同，必须显式选。
-        QualifyPolicy.BaseMode baseMode = "max".equalsIgnoreCase(String.valueOf(base))
-                ? QualifyPolicy.BaseMode.MAX : QualifyPolicy.BaseMode.ACTUAL;
-        int baseCount = QualifyPolicy.resolveBase(baseMode, prelims.size(), event.getMaxParticipants());
-        // 规则编排参数 ruleAdvanceCount 落在预赛赛程行 remark 上（不污染 Event 主数据）；
-        // 优先级：本次接口显式传入 advanceCount > 规则模式参数 > 项目表自身配置。
-        Integer ruleQuota = resolveRuleAdvanceCount(eventId, grade);
-        QualifyPolicy.Quota quota = QualifyPolicy.resolveQuota(
-                advanceCount != null ? advanceCount : ruleQuota,
-                event.getAdvanceCount(), event.getAdvancePercent(),
-                prelims.size(), event.getMaxParticipants(), baseMode);
-        boolean desc = QualifyPolicy.isDesc(event.getRankOrder());
-        // 方向与「成绩缺失排最后」都由策略统一提供：reversed() 会把 nullsLast 一起反转，
-        // 那种写法会让没录成绩的人反而排进晋级区（见 QualifyPolicy.byResult）。
-        Comparator<Arrangement> byResult = QualifyPolicy.byResult(desc, Arrangement::getPrelimTimeSeconds);
-        List<Arrangement> timed = prelims.stream()
-                .filter(a -> a.getPrelimTimeSeconds() != null)
-                .sorted(byResult)
-                .collect(Collectors.toList());
-
-        List<Arrangement> untimed = prelims.stream()
-                .filter(a -> a.getPrelimTimeSeconds() == null)
-                .collect(Collectors.toList());
-
-        List<Arrangement> qualifiers = new ArrayList<>();
-        // 全场名次：有成绩的按成绩排序，未录成绩的排最后（成绩缺失默认淘汰，除非名额富余）
-        int globalRank = 1;
-        List<Arrangement> ordered = new ArrayList<>(timed);
-        ordered.addAll(untimed);
-
-        for (Arrangement a : ordered) {
-            a.setQualified(false);
-            if (globalRank <= quota.count()) {
-                a.setQualified(true);
-                qualifiers.add(a);
-            }
-            if (a.getPrelimRank() == null) {
-                a.setPrelimRank(globalRank);
-            }
-            arrangementRepository.save(a);
-            globalRank++;
-        }
-
-        // 立刻生成决赛编排（仅晋级者）
-        List<Athlete> finalPool = qualifiers.stream()
-                .map(Arrangement::getAthlete)
-                .collect(Collectors.toList());
-
-        // U12/B18 + P0：二次编排重建决赛时，必须保留人工锁定的决赛道次。
-        // 旧实现用 deleteByEventRoundGradeGender 无差别删掉该轮全部行——人工锁定的决赛道次
-        // 会被二次编排直接抹掉，锁定形同虚设。这里改为「只删非锁定行」，并把被锁定的运动员
-        // 从自动池剔除（其道次已由人工固定）。
-        //
-        // 注意：锁定行必须用 SQL 层过滤的查询取（findManualByEventRoundGradeGender），
-        // 不能先查整轮再在 Java 里 filter——否则待删行会以托管实体留在 session 里，
-        // 而 SQLite 主键会复用被删掉的最大 id，新插入行撞上「已删除但仍托管」的同 id 实例，
-        // 直接抛 Hibernate identifier 冲突（实测 /qualify 500）。
-        List<Arrangement> lockedFinals = arrangementRepository
-                .findManualByEventRoundGradeGender(eventId, ROUND_FINAL, grade, gender);
-        arrangementRepository.deleteNonManualByEventRoundGradeGender(eventId, ROUND_FINAL, grade, gender);
-        if (!lockedFinals.isEmpty()) {
-            Set<Long> lockedIds = lockedFinals.stream()
-                    .map(a -> a.getAthlete() != null ? a.getAthlete().getId() : null)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            finalPool = finalPool.stream()
-                    .filter(a -> !lockedIds.contains(a.getId()))
-                    .collect(Collectors.toList());
-            log.info("二次编排保留人工锁定决赛道次 {} 条（不参与自动重排）: eventId={}, grade={}, gender={}",
-                    lockedFinals.size(), eventId, grade, gender);
-        }
-
-        Map<String, Object> finalResult = arrangePool(event, finalPool, grade, gender,
-                Math.max(1, ArrangementAllocator.resolveLanes(event)), null, ROUND_FINAL, qualifiers, lockedFinals, adversarialMaxRounds);
-
-        // 正式赛二次编排：把决赛作为独立赛程条目排入赛程表（预赛条目之后顺延），秩序册时间表随之体现
-        EventSchedule finalRow = appendFinalScheduleRow(event, grade, gender, qualifiers.size(), qualifiers);
-
-        log.info("预赛淘汰计算完成: eventId={}, grade={}, gender={}, 报名{}人, 晋级{}人 (取前{})",
-                eventId, grade, gender, prelims.size(), qualifiers.size(), quota.count());
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("eventId", eventId);
-        result.put("eventName", event.getName());
-        result.put("grade", grade);
-        result.put("gender", gender);
-        result.put("participants", prelims.size());
-        // 名额口径回显：让「按人数还是按百分比生效」可见——否则「填了百分比却按人数走」
-        // 这类配了不生效的静默失效，在页面上与「跑对了」无法区分。
-        result.put("advanceCount", quota.count());
-        result.put("quotaSource", quota.source().name());
-        result.put("quotaSourceText", QualifyPolicy.describeQuotaSource(quota.source(), event.getAdvancePercent()));
-        // 基数回显：百分比折算用的分母是「实际参与人数」还是「最大报名人数」——两者不等时结果不同，
-        // 不写出来就无法核对"表里算的名额"与"这里真正用的名额"为什么不一样。
-        result.put("baseMode", baseMode.name());
-        result.put("baseCount", baseCount);
-        result.put("participants", prelims.size());
-        result.put("maxParticipants", event.getMaxParticipants());
-        result.put("rankOrder", QualifyPolicy.normalizeRankOrder(event.getRankOrder()));
-        result.put("rankOrderText", QualifyPolicy.describeRankOrder(event.getRankOrder()));
-        result.put("qualifierCount", qualifiers.size());
-        result.put("qualifiers", qualifierView(qualifiers));
-        result.put("final", finalResult);
-        if (finalRow != null) {
-            Map<String, Object> fs = new LinkedHashMap<>();
-            fs.put("day", finalRow.getDay());
-            fs.put("timeSlot", finalRow.getTimeSlot());
-            fs.put("startTime", finalRow.getStartTime());
-            fs.put("endTime", finalRow.getEndTime());
-            fs.put("venue", finalRow.getVenue());
-            result.put("finalSchedule", fs);
-        }
-        return result;
+        return qualifierService.computeQualifiers(eventId, grade, gender, advanceCount, base);
     }
 
-    /**
-     * 正式赛二次编排：为 事件×年级×性别 追加一条独立的决赛赛程条目（round=final）。
-     *
-     * <p>排槽规则：day/timeSlot/venue 沿用该项目×年级的预赛条目，起点 = 预赛结束时刻
-     * （或同事件同年级已有其他性别决赛条目的结束时刻）+ 默认间隔；时长按晋级人数折算
-     * 组次（ceil(晋级人数/道次) × heatMinutes）并受 maxDurationMinutes 封顶。</p>
-     *
-     * <p>幂等：重算同一性别时先删该性别旧的决赛条目再重建；不同性别顺延不重叠。
-     * 找不到预赛赛程条目（未跑第一次编排）时跳过并返回 null。</p>
-     */
-    /**
-     * 把决赛起点顺延到「该场地该天」第一个放得下的空隙。
-     *
-     * <p>旧实现只保证「不与自己项目的预赛、另一性别决赛重叠」，完全没有看同场地其它项目的占用，
-     * 于是决赛常被钉在「预赛结束 + 间隔」这个点上、撞进别人正在进行的时段
-     * （实测一天内产生 4 处真实重叠）。</p>
-     *
-     * <p>算法是「迭代顺延」：反复把所有冲突行的结束时刻抬成新起点，直到不再冲突。
-     * 单天单场地只有几十行，O(n²) 代价可忽略；比一次性扫描更不容易漏掉连锁冲突。</p>
-     *
-     * @return 调整后的起点（自 00:00 起的分钟）
-     */
-    /** 兼项赶场缓冲（分钟）：与 ConflictService、ScheduleConstraintProvider 保持同口径 */
-    private static final int ATHLETE_BUFFER_MIN = 15;
-
-    private int avoidVenueClash(int startMin, int duration, EventSchedule prelim, int interval,
-                                Set<Long> qualifierIds) {
-        if (prelim.getDay() == null) return startMin;
-        List<EventSchedule> sameDayRows;
-        try {
-            sameDayRows = eventScheduleRepository.findByDayOrderBySortOrderAscStartTimeAsc(prelim.getDay());
-        } catch (Exception ex) {
-            log.warn("查询同日赛程失败，决赛可能与既有项目重叠: {}", ex.getMessage());
-            return startMin;
-        }
-        // 预取「同一天每一行」的参赛者集合（按 项目|年级 缓存，避免反复查报名表）
-        Map<String, Set<Long>> athletesOfRow = new HashMap<>();
-        for (EventSchedule r : sameDayRows) {
-            if (r.getEvent() == null || r.getEvent().getId() == null) continue;
-            athletesOfRow.put(rowAthleteKey(r), athletesOfEvent(r.getEvent().getId(), r.getGrade()));
-        }
-        int cursor = startMin;
-        boolean moved = true;
-        while (moved) {
-            moved = false;
-            for (EventSchedule r : sameDayRows) {
-                if (r == prelim) continue;
-                int s = ScheduleSupport.parseHhMm(r.getStartTime());
-                int e = ScheduleSupport.parseHhMm(r.getEndTime());
-                if (s <= 0 || e <= s) continue;
-
-                // ① 场地冲突：同场地且区间（含段前间隔）相交
-                boolean venueClash = prelim.getVenue() != null
-                        && Objects.equals(prelim.getVenue(), r.getVenue())
-                        && cursor < e + interval && s < cursor + duration + interval;
-
-                // ② 运动员冲突：晋级者在这一行的项目里也有人兼报，且两场之间赶不上。
-                //    这是 U29/B26 补的第二刀——第一刀只避场地，实测仍留下 7 处兼项冲突
-                //    （例如「高一女子组跳远 14:00-17:30」与「高一女子组100米决赛 16:23-16:33」）。
-                boolean athleteClash = false;
-                if (!qualifierIds.isEmpty()) {
-                    Set<Long> other = athletesOfRow.get(rowAthleteKey(r));
-                    if (other != null && sharesAny(qualifierIds, other)
-                            && cursor < e + ATHLETE_BUFFER_MIN && s < cursor + duration + ATHLETE_BUFFER_MIN) {
-                        athleteClash = true;
-                    }
-                }
-
-                if (venueClash || athleteClash) {
-                    cursor = Math.max(cursor, e + interval);
-                    moved = true;
-                }
-            }
-        }
-        return cursor;
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> viewQualifiers(Long eventId, String grade, String gender) {
+        return qualifierService.viewQualifiers(eventId, grade, gender);
     }
 
-    private static String rowAthleteKey(EventSchedule r) {
-        Long eid = r.getEvent() == null ? null : r.getEvent().getId();
-        return eid + "|" + (r.getGrade() == null ? "" : r.getGrade());
-    }
-
-    /** 两个运动员集合是否有交集（小集合驱动） */
-    private static boolean sharesAny(Set<Long> a, Set<Long> b) {
-        if (a.isEmpty() || b.isEmpty()) return false;
-        Set<Long> small = a.size() <= b.size() ? a : b;
-        Set<Long> big = small == a ? b : a;
-        for (Long id : small) {
-            if (big.contains(id)) return true;
-        }
-        return false;
-    }
-
-    /** 某项目某年级已审核报名的运动员 id 集合（决赛顺延时的兼项避让依据） */
-    private Set<Long> athletesOfEvent(Long eventId, String grade) {
-        Set<Long> ids = new LinkedHashSet<>();
-        try {
-            for (Registration reg : registrationRepository.findApprovedByEventId(eventId)) {
-                if (reg.getAthlete() == null || reg.getAthlete().getId() == null) continue;
-                // 年级必须用 Grades.same 比较：库里存「高一」、赛程行里可能是「高一年级」，
-                // 直接用 equals 会让过滤条件永远成立 → 一个人都查不到 → 避让逻辑静默失效
-                // （实测表现：决赛仍撞进跳远时段，兼项冲突不降反增）。
-                if (grade != null && !grade.isBlank() && reg.getAthlete().getGrade() != null
-                        && !Grades.same(grade, reg.getAthlete().getGrade())) {
-                    continue;
-                }
-                ids.add(reg.getAthlete().getId());
-            }
-        } catch (Exception ignored) {
-            // 查不到报名就退化为「只避场地」——总比整个补回失败要好
-        }
-        return ids;
-    }
-
-    private EventSchedule appendFinalScheduleRow(Event event, String grade, String gender, int qualifierCount,
-                                                 List<Arrangement> group) {
-        try {
-            List<EventSchedule> rows = eventScheduleRepository.findByEventIdAndGrade(event.getId(), grade);
-            EventSchedule prelim = rows.stream()
-                    .filter(r -> ROUND_PRELIM.equals(r.getRound()))
-                    .findFirst().orElse(null);
-            if (prelim == null) {
-                log.warn("追加决赛赛程条目跳过（无预赛条目）: eventId={}, grade={}", event.getId(), grade);
-                return null;
-            }
-            String genderLabel = "F".equals(gender) ? "女子" : "男子";
-            String marker = "二次编排决赛·" + genderLabel;
-            // 幂等：删掉本性别旧的决赛条目（其余性别的决赛条目保留，用于顺延起点）。
-            // ★ 必须把「被删掉的这一批」记下来，并在下面算顺延基准时排除它们：
-            //   rows 是删除前抓的快照，删除后这些实体仍可读（endTime 还在），
-            //   若让它们参与 max()，本性别自己上一轮的决赛结束时刻会把新起点一再往后顶，
-            //   于是「重复计算晋级 / 重跑自动编排补回决赛」不再是幂等的——
-            //   每调用一次，决赛就比上一次更晚（08:55 → 10:35 → …），赛程表越滚越离谱。
-            List<EventSchedule> stale = rows.stream()
-                    .filter(r -> ROUND_FINAL.equals(r.getRound()))
-                    .filter(r -> r.getRemark() != null && r.getRemark().contains(marker))
-                    .collect(Collectors.toList());
-            stale.forEach(eventScheduleRepository::delete);
-
-            Map<String, Object> cfg = systemService.getMeetSchedule();
-            // B07/U06：预赛→决赛最小间隔（finalMinGapMinutes，默认 45 分钟，落在建议的 45~60 区间）
-            // ——给成绩确认、晋级公布、决赛检录留出时间；取 max(默认间隔, 最小间隔)
-            int minGap = Math.max(1, intVal(cfg.get("finalMinGapMinutes"), 45));
-            int interval = Math.max(intVal(cfg.get("defaultIntervalMinutes"), 5), minGap);
-            int heatMinutes = intVal(cfg.get("heatMinutes"), 6);
-            int lanes = Math.max(1, ArrangementAllocator.resolveLanes(event));
-            int rounds = Math.max(1, (int) Math.ceil((double) qualifierCount / lanes));
-            int duration = Math.max(10, rounds * heatMinutes);
-            int cap = event.getMaxDurationMinutes() != null && event.getMaxDurationMinutes() > 0
-                    ? event.getMaxDurationMinutes()
-                    : intVal(cfg.get("defaultDurationMinutes"), 30);
-            if (cap > 0) duration = Math.min(duration, cap);
-
-            // 起点 = 预赛结束 与「本项目本年级其他性别的决赛」结束 二者的最大值 + 间隔
-            int startMin = ScheduleSupport.parseHhMm(prelim.getEndTime()) + interval;
-            for (EventSchedule r : rows) {
-                if (r == prelim || !ROUND_FINAL.equals(r.getRound())) continue;
-                if (stale.contains(r)) continue;   // 本性别旧条目已删，不得作为顺延基准
-                startMin = Math.max(startMin, ScheduleSupport.parseHhMm(r.getEndTime()) + interval);
-            }
-            // U29/B26：还必须避开「同场地同一天」其它项目的占用。
-            // 旧实现只保证「不与自己项目的预赛、另一性别决赛重叠」，完全没看同场地其它项目，
-            // 于是决赛被钉死在「预赛结束 + 间隔」这个点上，直接撞进别人的比赛时段——
-            // 实测一天内产生 4 处真实的场地时间重叠（由独立校验器 ScheduleVerifier 抓出）。
-            // 晋级者的 id 集合：顺延时不仅不能撞场地，也不能让这些运动员撞上自己的其它项目
-            Set<Long> qualifierIds = new LinkedHashSet<>();
-            for (Arrangement a : group) {
-                if (a.getAthlete() != null && a.getAthlete().getId() != null) {
-                    qualifierIds.add(a.getAthlete().getId());
-                }
-            }
-            startMin = avoidVenueClash(startMin, duration, prelim, interval, qualifierIds);
-
-            EventSchedule fin = EventSchedule.builder()
-                    .event(event)
-                    .day(prelim.getDay())
-                    .scheduleDate(prelim.getScheduleDate())
-                    .grade(grade)
-                    .timeSlot(prelim.getTimeSlot())
-                    .startTime(ScheduleSupport.fmt(startMin))
-                    .endTime(ScheduleSupport.fmt(startMin + duration))
-                    .venue(prelim.getVenue())
-                    .sortOrder((prelim.getSortOrder() != null ? prelim.getSortOrder() : 0) + 1000)
-                    .durationMinutes(duration)
-                    .round(ROUND_FINAL)
-                    .remark(String.format("%s：晋级%d人，预赛结束后间隔%d分钟顺延", marker, qualifierCount, interval))
-                    .createdAt(LocalDateTime.now())
-                    .updatedAt(LocalDateTime.now())
-                    .build();
-            EventSchedule saved = eventScheduleRepository.save(fin);
-            log.info("决赛赛程条目已排入: event={}, grade={}, gender={}, {} {}-{} @{}",
-                    event.getName(), grade, genderLabel, prelim.getScheduleDate(),
-                    saved.getStartTime(), saved.getEndTime(), saved.getVenue());
-            return saved;
-        } catch (Exception ex) {
-            log.warn("追加决赛赛程条目失败: eventId={}, grade={}, gender={} - {}",
-                    event.getId(), grade, gender, ex.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * B01 / U01 / B17：把「已二次编排」的决赛口径补回赛程表，保证多出口一致。
-     *
-     * <p>自动编排会 {@code deleteAllSchedules()} 重建整张赛程表，而且只为「无预赛的项目」
-     * 直接落一条 round=final 的条目；「有预赛的项目」的决赛条目是二次编排
-     * （{@link #computeQualifiers}）时才追加的。因此**在二次编排之后重跑自动编排**，
-     * 径赛决赛条目会被整体抹掉——编排表/道次表/秩序册里仍有决赛，赛程表却没了，
-     * 出口之间对不上，现场无法统一（重跑自动编排曾导致 36 条决赛条目掉到 12 条）。</p>
-     *
-     * <p>本方法在自动编排收尾时调用：对「编排表里已有 final 行、且赛程表里存在预赛条目」
-     * 的项目×年级×性别，按同一排槽规则（预赛结束 + {@code finalMinGapMinutes}）补回决赛条目。
-     * {@link #appendFinalScheduleRow} 自身按性别幂等，重复调用不会产生重复条目。</p>
-     *
-     * @return 补回的决赛赛程条目数
-     */
     @Transactional
     public int restoreFinalScheduleRows() {
-        Set<Long> prelimEventIds = eventScheduleRepository.findAll().stream()
-                .filter(s -> ROUND_PRELIM.equals(s.getRound()))
-                .map(s -> s.getEvent() != null ? s.getEvent().getId() : null)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        if (prelimEventIds.isEmpty()) return 0;
-
-        // 项目×年级×性别 -> 决赛编排行
-        Map<String, List<Arrangement>> groups = new LinkedHashMap<>();
-        for (Arrangement a : arrangementRepository.findAll()) {
-            if (!ROUND_FINAL.equals(a.getRound())) continue;
-            if (a.getEvent() == null || a.getAthlete() == null) continue;
-            // 仅处理「有预赛的项目」：无预赛项目（田赛）的决赛条目由自动编排自己落，无需补
-            if (!prelimEventIds.contains(a.getEvent().getId())) continue;
-            String key = a.getEvent().getId() + "|" + (a.getGrade() == null ? "" : a.getGrade())
-                    + "|" + (a.getGender() == null ? "" : a.getGender());
-            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(a);
-        }
-
-        int restored = 0;
-        for (List<Arrangement> g : groups.values()) {
-            Arrangement head = g.get(0);
-            EventSchedule row = appendFinalScheduleRow(head.getEvent(), head.getGrade(),
-                    head.getGender(), g.size(), g);
-            if (row != null) restored++;
-        }
-        if (restored > 0) {
-            log.info("自动编排后补回决赛赛程条目 {} 条（保持赛程表与编排/道次表/秩序册一致）", restored);
-        }
-        return restored;
+        return qualifierService.restoreFinalScheduleRows();
     }
 
-    private static int intVal(Object v, int def) {
-        if (v instanceof Number n) return n.intValue();
-        if (v != null) {
-            try { return Integer.parseInt(String.valueOf(v).trim()); } catch (NumberFormatException ignored) {}
-        }
-        return def;
-    }
-
-
-    /** 查看晋级名单 */
-    public List<Map<String, Object>> viewQualifiers(Long eventId, String grade, String gender) {
-        List<Arrangement> prelims = arrangementRepository
-                .findByEventRoundGradeGender(eventId, ROUND_PRELIM, grade, gender);
-        return prelims.stream()
-                .filter(a -> Boolean.TRUE.equals(a.getQualified()))
-                .sorted(Comparator.comparingInt(a -> a.getPrelimRank() != null ? a.getPrelimRank() : Integer.MAX_VALUE))
-                .map(this::arrangementBrief)
-                .collect(Collectors.toList());
+    public Map<String, Object> rebuildAllFinals() {
+        return qualifierService.rebuildAllFinals();
     }
 
     // ==================== 核心编排算法 ====================
@@ -897,7 +393,7 @@ public class ArrangementService {
      */
     public Map<String, Object> arrange(Long eventId, String grade, String gender,
                                         int lanes, Map<String, Object> ruleConfig, String round) {
-        return arrange(eventId, grade, gender, lanes, ruleConfig, round, adversarialMaxRounds);
+        return arrange(eventId, grade, gender, lanes, ruleConfig, round, poolService.defaultAdversarialRounds());
     }
 
     /**
@@ -985,206 +481,7 @@ public class ArrangementService {
         arrangementRepository.deleteNonManualByEventRoundGradeGender(eventId, targetRound, grade, gender);
 
         // U12/B18：把人工锁定项作为「已占位」传入，自动编排必须在锁定项之外找位置
-        return arrangePool(event, pool, grade, gender, lanes, ruleConfig, targetRound, qualifierRefs, locked, adversarialRounds);
-    }
-
-    /**
-     * 把运动员池排入 (round) 的组与道次，保存并返回视图结果。
-     * 硬约束：同一组不能同班；组数 = max(按道次所需组数, 最大单班人数)。
-     *
-     * @param locked 人工锁定项（isManual=true）。它们作为「已占位」参与分配：
-     *               自动编排必须避开它们所在的组与道次，且组号不会回退重排（U12/B18）。
-     */
-    private Map<String, Object> arrangePool(Event event, List<Athlete> pool,
-                                            String grade, String gender, int lanes,
-                                            Map<String, Object> ruleConfig, String round,
-                                            List<Arrangement> qualifierRefs, List<Arrangement> locked,
-                                            int adversarialRounds) {
-        List<Arrangement> lockedRows = locked == null ? List.of() : locked;
-        log.info("编排: eventId={}, grade={}, gender={}, lanes={}, round={}, pool={}, locked={}",
-                event.getId(), grade, gender, lanes, round, pool.size(), lockedRows.size());
-
-        int athleteCount = pool.size() + lockedRows.size();
-        if (athleteCount == 0) {
-            return Map.of("eventId", event.getId(), "eventName", event.getName(),
-                    "grade", grade, "gender", gender, "round", round,
-                    "heats", List.of(), "statistics", Map.of("totalAthletes", 0, "totalHeats", 0));
-        }
-
-        boolean lottery = Boolean.TRUE.equals(event.getDrawLots());
-        // 「自定义规则」款型：名义上  = 自定义规则，用户可选择是哪一款。
-        // 默认 class（班级均衡）；snake（蛇形排布）；snakeSeed（种子蛇形）。取 ruleConfig.styleRule，兼容旧布尔 snakeGrouping。
-        String styleRule = ArrangementAllocator.resolveArrangeStyle(ruleConfig);
-        boolean snakeMode = ArrangementAllocator.isSnakeRule(styleRule);
-        // 种子名次（驱动蛇形分散的排序口径）：
-        //   SNAKE_SEEDED → 按成绩/预赛名次；AI → 按模型输出的派遣优先级（失败自动回退成绩种子）。
-        Map<Long, Integer> seedRank;
-        if (ArrangeStyle.AI.id.equals(styleRule)) {
-            seedRank = seedRankCalculator.buildAiSeedRank(event, pool, lanes);
-        } else if (ArrangeStyle.SNAKE_SEEDED.id.equals(styleRule)) {
-            seedRank = seedRankCalculator.buildSeedRank(event, qualifierRefs);
-        } else {
-            seedRank = null;
-        }
-        AllocationResult placement;
-        List<String> hardViolations;
-        int rearrange = 0;
-        long baseSeed = System.nanoTime();
-        // 对抗式自检：生成 → 独立校验硬约束 → 若违反则以不同随机种子重排，最多 adversarialRounds 轮
-        // 蛇形款型为确定性算法（无随机），单趟生成即可。
-        do {
-            placement = allocator.allocate(event, pool, lanes, lockedRows,
-                    (snakeMode || rearrange == 0) ? null : (baseSeed + rearrange), lottery, styleRule, seedRank);
-            hardViolations = allocator.validatePlacement(placement, lanes, snakeMode);
-            rearrange++;
-        } while (!hardViolations.isEmpty() && rearrange < adversarialRounds);
-        int heats = placement.heats();
-
-        // 版本号：取该赛次当前最大版本 + 1
-        Integer maxVersion = arrangementRepository.findMaxVersionByEventId(event.getId());
-        int version = maxVersion != null ? maxVersion + 1 : 1;
-
-        Map<Long, Arrangement> qualifierByAthlete = new HashMap<>();
-        if (qualifierRefs != null) {
-            for (Arrangement q : qualifierRefs) {
-                qualifierByAthlete.put(q.getAthlete().getId(), q);
-            }
-        }
-
-        // 田赛（track=false）：resolveLanes 返回工位数（X 人一组），heat 号即出场顺序，
-        // 故 position 落库为 h+1；径赛 position 恒为 null（以 lane 表达道次）。
-        boolean isField = Boolean.FALSE.equals(event.getTrack());
-        List<Arrangement> arrangements = new ArrayList<>();
-        List<Arrangement> toSave = new ArrayList<>();
-        for (int h = 0; h < heats; h++) {
-            for (Arrangement arr : placement.heatsMatrix().get(h)) {
-                // 人工锁定项已在库中（有 id）：直接纳入结果视图，不重复插入，也不覆盖其组次/道次
-                if (arr.getId() != null) {
-                    arrangements.add(arr);
-                    continue;
-                }
-                Athlete athlete = arr.getAthlete();
-                Arrangement qualifier = qualifierByAthlete.get(athlete.getId());
-                Arrangement row = Arrangement.builder()
-                        .event(event)
-                        .athlete(athlete)
-                        .grade(grade)
-                        .gender(gender)
-                        .heat(h + 1)
-                        .lane(arr.getLane())
-                        .position(isField ? (h + 1) : null)
-                        .round(round)
-                        .qualified(qualifier != null && Boolean.TRUE.equals(qualifier.getQualified()))
-                        .prelimRank(qualifier != null ? qualifier.getPrelimRank() : null)
-                        .prelimTime(qualifier != null ? qualifier.getPrelimTime() : null)
-                        .prelimTimeSeconds(qualifier != null ? qualifier.getPrelimTimeSeconds() : null)
-                        .version(version)
-                        .isManual(false)
-                        .createdAt(LocalDateTime.now())
-                        .updatedAt(LocalDateTime.now())
-                        .build();
-                toSave.add(row);
-                arrangements.add(row);
-            }
-        }
-
-        arrangementRepository.saveAll(toSave);
-        log.info("编排保存完成: eventId={}, round={}, 共{}组{}名（含人工锁定{}名）, version={}",
-                event.getId(), round, heats, arrangements.size(), lockedRows.size(), version);
-        // 实时协作：道次编排落库即广播，让开着同一项目页面的他人尽早看到分组/道次变化
-        collaborationService.notify("arrangement", "arranged", "Arrangement", event.getId());
-
-        // 裁判自动分配：按「组次裁判数量」为每组分别安排（专长优先 + 负载均衡 + 并行组次互不抢占）
-        List<String> refereeWarnings = assignReferees(event, grade, gender, round, heats);
-
-        // 构建 (年级|赛次|组次) → 裁判ID 列表 与 裁判ID → 实体 的查找表，供视图挂载
-        Map<String, List<Long>> heatRefIds = new HashMap<>();
-        for (EventReferee er : eventRefereeRepository
-                .findByEventIdAndGradeAndGenderAndRound(event.getId(), grade, gender, round)) {
-            heatRefIds.put(refKey(grade, round, er.getHeat()), parseRefIds(er.getRefereeIds()));
-        }
-        Map<Long, Referee> refMap = refereeRepository.findAll().stream()
-                .collect(Collectors.toMap(Referee::getId, r -> r, (a, b) -> a));
-
-        // 保存后统一生成视图（带数据库回填的 id）
-        List<Map<String, Object>> heatDetails = new ArrayList<>();
-        Map<Integer, List<Arrangement>> byHeat = arrangements.stream()
-                .collect(Collectors.groupingBy(Arrangement::getHeat, TreeMap::new, Collectors.toList()));
-        for (Map.Entry<Integer, List<Arrangement>> e : byHeat.entrySet()) {
-            List<Map<String, Object>> lanesInHeat = new ArrayList<>();
-            List<Arrangement> sortedInHeat = e.getValue().stream()
-                    .sorted(Comparator.comparing(Arrangement::getLane, Comparator.nullsLast(Integer::compareTo)))
-                    .collect(Collectors.toList());
-            for (Arrangement saved : sortedInHeat) {
-                lanesInHeat.add(laneInfo(saved));
-            }
-            Map<String, Object> heatInfo = laneBrief(e.getKey(), grade, lanesInHeat);
-            attachReferees(heatInfo, heatRefIds.getOrDefault(refKey(grade, round, e.getKey()), List.of()), refMap);
-            heatDetails.add(heatInfo);
-        }
-
-        log.info("编排结果视图生成完成: eventId={}, round={}, {}组{}名", event.getId(), round, heats, arrangements.size());
-
-        Map<String, Object> statistics = new LinkedHashMap<>();
-        statistics.put("totalAthletes", athleteCount);
-        statistics.put("totalHeats", heats);
-        statistics.put("lanes", lanes);
-        statistics.put("version", version);
-        statistics.put("avgPerHeat", heats > 0 ? Math.round(athleteCount * 10.0 / heats) / 10.0 : 0);
-        statistics.put("maxPerHeat", heats > 0 ? placement.heatsMatrix().stream()
-                .mapToInt(List::size).max().orElse(0) : 0);
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("eventId", event.getId());
-        result.put("eventName", event.getName());
-        result.put("grade", grade);
-        result.put("gender", gender);
-        result.put("round", round);
-        result.put("styleRule", styleRule);
-        result.put("groupingMode", styleRule);
-        result.put("heats", heatDetails);
-        result.put("statistics", statistics);
-        List<String> allWarnings = new ArrayList<>(placement.warnings());
-        allWarnings.addAll(refereeWarnings);
-
-        // 规则注入（形态一）：对每条落位评估用户规则片段，聚合后如实上报（不粉饰）
-        RuleOutcome injected = RuleOutcome.empty();
-        for (Arrangement arr : arrangements) {
-            if (arr.getAthlete() == null) {
-                continue;
-            }
-            injected.merge(ruleInjectionService.assess(
-                    ruleScorer.ruleContextOf(event, arr.getAthlete(), arr.getHeat(), arr.getLane(), heats)));
-        }
-        Map<String, Object> ruleInjection = new LinkedHashMap<>();
-        ruleInjection.put("hard", injected.hard());
-        ruleInjection.put("medium", injected.medium());
-        ruleInjection.put("soft", injected.soft());
-        ruleInjection.put("veto", injected.veto());
-        ruleInjection.put("hitCount", injected.fired().size());
-        ruleInjection.put("fired", injected.fired().size() > 50
-                ? new ArrayList<>(injected.fired().subList(0, 50)) : injected.fired());
-        if (injected.hasError()) {
-            ruleInjection.put("error", injected.error());
-            allWarnings.add("规则注入异常（已忽略）：" + injected.error());
-        }
-        if (injected.veto() || injected.hard() > 0) {
-            allWarnings.add("规则注入：命中 " + injected.fired().size() + " 条规则（hard=" + injected.hard()
-                    + "，veto=" + injected.veto() + "），请据规则处理");
-        }
-        result.put("ruleInjection", ruleInjection);
-
-        result.put("warnings", allWarnings);
-        // 对抗式自检报告：本次编排是否满足全部硬约束、重排次数
-        Map<String, Object> selfCheck = new LinkedHashMap<>();
-        selfCheck.put("valid", hardViolations.isEmpty());
-        selfCheck.put("violations", hardViolations);
-        selfCheck.put("rearrangeCount", Math.max(0, rearrange - 1));
-        selfCheck.put("maxRounds", adversarialRounds);
-        selfCheck.put("algorithm", "adversarial");
-        result.put("selfCheck", selfCheck);
-        result.put("version", version);
-        return result;
+        return poolService.arrangePool(event, pool, grade, gender, lanes, ruleConfig, targetRound, qualifierRefs, locked, adversarialRounds);
     }
 
     /**
@@ -1219,7 +516,7 @@ public class ArrangementService {
                 .map(Registration::getAthlete)
                 .collect(Collectors.toList());
 
-        AllocationResult placement = allocator.allocate(event, athletes, lanes, null, null, false, ArrangeStyle.CLASS.id, null);
+        AllocationResult placement = poolService.allocatePreview(event, athletes, lanes);
 
         List<Map<String, Object>> heatDetails = new ArrayList<>();
         for (int h = 0; h < placement.heats(); h++) {
@@ -1271,16 +568,8 @@ public class ArrangementService {
         }
 
         // 裁判分配查找表（按 年级|赛次|组次 聚合，跨性别取并集）—— 供分组视图挂载
-        Map<String, List<Long>> heatRefIds = new HashMap<>();
-        for (EventReferee er : eventRefereeRepository.findByEventId(eventId)) {
-            String key = er.getGrade() + "|" + er.getRound() + "|" + er.getHeat();
-            List<Long> ids = heatRefIds.computeIfAbsent(key, k -> new ArrayList<>());
-            for (Long id : parseRefIds(er.getRefereeIds())) {
-                if (!ids.contains(id)) ids.add(id);
-            }
-        }
-        Map<Long, Referee> refMap = refereeRepository.findAll().stream()
-                .collect(Collectors.toMap(Referee::getId, r -> r, (a, b) -> a));
+        Map<String, List<Long>> heatRefIds = refereeService.allHeatRefereeIds(eventId);
+        Map<Long, Referee> refMap = refereeService.refereeMap();
 
         // 按赛次分组（历史 NULL 行视为 final）
         Map<String, List<Arrangement>> byRound = arrangements.stream()
@@ -1311,14 +600,14 @@ public class ArrangementService {
                         total++;
                     }
                     Map<String, Object> heatInfo = laneBrief(he.getKey(), gentry.getKey(), lanesInHeat);
-                    attachReferees(heatInfo,
-                            heatRefIds.getOrDefault(refKey(gentry.getKey(), entry.getKey(), he.getKey()), List.of()),
+                    refereeService.attachReferees(heatInfo,
+                            heatRefIds.getOrDefault(refereeService.refKey(gentry.getKey(), entry.getKey(), he.getKey()), List.of()),
                             refMap);
                     heatDetails.add(heatInfo);
                 }
             }
             // 合并「预留模拟空位」（项目级编排）：把预留道次与时间挂到组次视图上
-            attachReservationsToHeats(heatDetails, eventId, entry.getKey());
+            reservationService.attachReservationsToHeats(heatDetails, eventId, entry.getKey());
 
             Integer version = entry.getValue().stream()
                     .map(Arrangement::getVersion)
@@ -1399,8 +688,8 @@ public class ArrangementService {
      */
     public void clearArrangement(Long eventId) {
         arrangementRepository.deleteByEventId(eventId);
-        eventRefereeRepository.deleteByEventId(eventId);
-        arrangementReservationRepository.deleteByEventId(eventId);
+        refereeService.clearEventReferees(eventId);
+        reservationService.deleteByEventId(eventId);
         log.info("清空编排(含裁判分配/预留空位): eventId={}", eventId);
     }
 
@@ -1496,17 +785,7 @@ public class ArrangementService {
             // Bug4 修复：田赛输出「出场顺序」连续序号，不再出现 组号+道次
 
             // 裁判分配查找表：key=年级|性别|赛次|组次 → 裁判姓名串（道次表挂载用）
-            Map<Long, Referee> refMapAll = refereeRepository.findAll().stream()
-                    .collect(Collectors.toMap(Referee::getId, r -> r, (a, b) -> a));
-            Map<String, String> refNamesByHeat = new HashMap<>();
-            for (EventReferee er : eventRefereeRepository.findByEventId(eventId)) {
-                String names = parseRefIds(er.getRefereeIds()).stream()
-                        .map(id -> refMapAll.get(id) != null ? refMapAll.get(id).getName() : "未知")
-                        .collect(Collectors.joining("、"));
-                String key = er.getGrade() + "|" + (er.getGender() == null ? "" : er.getGender())
-                        + "|" + er.getRound() + "|" + er.getHeat();
-                refNamesByHeat.put(key, names);
-            }
+            Map<String, String> refNamesByHeat = refereeService.refereeNamesByHeat(eventId);
 
             rows.add(isField
                     ? java.util.List.of("赛次", "年级", "出场顺序", "运动员", "号码簿", "班级", "预赛成绩", "晋级", "裁判")
@@ -1564,273 +843,53 @@ public class ArrangementService {
         }
     }
 
-    // ==================== 同组不同班硬约束分配 ====================
-
-    private List<Map<String, Object>> qualifierView(List<Arrangement> qualifiers) {
-        return qualifiers.stream()
-                .sorted(Comparator.comparingInt(a -> a.getPrelimRank() != null ? a.getPrelimRank() : Integer.MAX_VALUE))
-                .map(this::arrangementBrief)
-                .collect(Collectors.toList());
-    }
-
-    private Map<String, Object> arrangementBrief(Arrangement a) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("athleteId", a.getAthlete().getId());
-        m.put("athleteName", a.getAthlete().getName());
-        m.put("number", a.getAthlete().getNumber());
-        m.put("className", a.getAthlete().getClassInfo() != null
-                ? a.getAthlete().getClassInfo().getName() : "未知");
-        m.put("grade", a.getGrade());
-        m.put("gender", a.getGender());
-        m.put("heat", a.getHeat());
-        m.put("prelimRank", a.getPrelimRank());
-        m.put("prelimTime", a.getPrelimTime());
-        m.put("qualified", Boolean.TRUE.equals(a.getQualified()));
-        return m;
-    }
-
     private Map<String, Object> laneInfo(Arrangement arr) {
-        Map<String, Object> laneInfo = new LinkedHashMap<>();
-        laneInfo.put("lane", arr.getLane());
-        // 田赛（track=false）的出场位次，落库于 position；径赛为 null（以 lane 表达道次）
-        laneInfo.put("position", arr.getPosition());
-        laneInfo.put("athleteId", arr.getAthlete().getId());
-        laneInfo.put("athleteName", arr.getAthlete().getName());
-        laneInfo.put("number", arr.getAthlete().getNumber());
-        laneInfo.put("className", arr.getAthlete().getClassInfo() != null
-                ? arr.getAthlete().getClassInfo().getName() : "未知");
-        laneInfo.put("arrangementId", arr.getId());
-        laneInfo.put("locked", Boolean.TRUE.equals(arr.getIsManual()));
-        laneInfo.put("qualified", Boolean.TRUE.equals(arr.getQualified()));
-        laneInfo.put("prelimRank", arr.getPrelimRank());
-        laneInfo.put("prelimTime", arr.getPrelimTime());
-        return laneInfo;
+        return ArrangementViews.laneInfo(arr);
     }
 
     private Map<String, Object> laneBrief(int heat, String grade, List<Map<String, Object>> lanesInHeat) {
-        Map<String, Object> heatInfo = new LinkedHashMap<>();
-        heatInfo.put("heat", heat);
-        heatInfo.put("grade", grade);
-        heatInfo.put("lanes", lanesInHeat);
-        return heatInfo;
+        return ArrangementViews.laneBrief(heat, grade, lanesInHeat);
     }
 
-    // ==================== 裁判自动分配（智能编排） ====================
+    // ==================== 委托：裁判分配与工作安排（ArrangementRefereeService） ====================
 
-    /** 组次标识键：年级|赛次|组次（忽略性别，因 getArrangement 按此聚合） */
-    private static String refKey(String grade, String round, int heat) {
-        return grade + "|" + round + "|" + heat;
-    }
-
-    /**
-     * 为某 (项目×年级×性别×赛次) 切片的每组次分配裁判。
-     * <p>策略：每组需 event.refereesPerGroup 名裁判；专长匹配该项目者优先，
-     * 其次按历史使用次数做负载均衡；同一切片内各组次尽量不重复分配同一裁判
-     * （满足「N 组并行时各组次互不抢占裁判」的隐含要求）；裁判池不足时复用并告警。</p>
-     */
-    private List<String> assignReferees(Event event, String grade, String gender, String round, int heats) {
-        int k = event.getRefereesPerGroup() == null ? 0 : event.getRefereesPerGroup();
-        List<String> warnings = new ArrayList<>();
-        // 全局开关：关闭「裁判编排」时跳过裁判分配（并清理旧分配），不影响其它编排流程
-        if (!systemService.isRefereeArrangeEnabled()) {
-            if (k > 0 && heats > 0) {
-                eventRefereeRepository.deleteByEventIdAndGradeAndGenderAndRound(event.getId(), grade, gender, round);
-                warnings.add("裁判编排已关闭（设置 → 编排规则），本项目未分配裁判");
-            }
-            return warnings;
-        }
-        if (k <= 0 || heats <= 0) return warnings;
-
-        // 重排该切片前，先清除旧分配
-        eventRefereeRepository.deleteByEventIdAndGradeAndGenderAndRound(event.getId(), grade, gender, round);
-
-        // 行政时间保护：受保护裁判在该项目赛程时间窗内不可执裁，先排除（裁判既是约束对象也是需求者）
-        Set<Long> blockedRefereeIds = blockedReferees(event, grade, round);
-        List<Referee> pool = refereeRepository.findByStatus("active").stream()
-                .filter(r -> !blockedRefereeIds.contains(r.getId()))
-                .collect(Collectors.toList());
-        if (!blockedRefereeIds.isEmpty()) {
-            warnings.add("行政时间保护：「" + event.getName() + "」该时段有 " + blockedRefereeIds.size()
-                    + " 名裁判受保护，已跳过不分配");
-        }
-        if (pool.isEmpty()) {
-            warnings.add("未配置任何可用裁判，无法为「" + event.getName() + "」分配裁判（裁判池为空或被行政时间保护全部排除）");
-            return warnings;
-        }
-
-        // 该项目用于专长匹配的键（编码 / 名称，忽略大小写与空白）
-        Set<String> eventKeys = new HashSet<>();
-        if (event.getCode() != null) eventKeys.add(event.getCode().trim().toLowerCase());
-        if (event.getName() != null) eventKeys.add(event.getName().trim().toLowerCase());
-
-        Map<Long, Boolean> specialtyMatch = new HashMap<>();
-        for (Referee r : pool) {
-            boolean match = parseRefereeSpecialties(r.getSpecialties()).stream()
-                    .map(s -> s.trim().toLowerCase())
-                    .anyMatch(eventKeys::contains);
-            specialtyMatch.put(r.getId(), match);
-        }
-
-        Map<Long, Integer> usage = new HashMap<>();
-        Set<Long> assignedThisSlice = new HashSet<>(); // 本切片已分配的裁判（并行组次互不抢占）
-
-        for (int h = 1; h <= heats; h++) {
-            List<Referee> candidates = new ArrayList<>(pool);
-            candidates.sort((a, b) -> {
-                int au = assignedThisSlice.contains(a.getId()) ? 1 : 0;
-                int bu = assignedThisSlice.contains(b.getId()) ? 1 : 0;
-                if (au != bu) return Integer.compare(au, bu);            // 未分配优先
-                int am = specialtyMatch.getOrDefault(a.getId(), false) ? 1 : 0;
-                int bm = specialtyMatch.getOrDefault(b.getId(), false) ? 1 : 0;
-                if (am != bm) return Integer.compare(bm, am);            // 专长优先
-                return Integer.compare(usage.getOrDefault(a.getId(), 0), usage.getOrDefault(b.getId(), 0)); // 负载均衡
-            });
-
-            List<Long> chosen = new ArrayList<>();
-            for (Referee r : candidates) {
-                if (chosen.size() >= k) break;
-                if (!assignedThisSlice.contains(r.getId())) chosen.add(r.getId());
-            }
-            // 裁判池不足以覆盖全部并行组次：放宽复用（仍按专有/负载排序），并告警
-            if (chosen.size() < k) {
-                for (Referee r : candidates) {
-                    if (chosen.size() >= k) break;
-                    if (!chosen.contains(r.getId())) chosen.add(r.getId());
-                }
-            }
-            if (chosen.size() < k) {
-                warnings.add("裁判不足：项目「" + event.getName() + "」" + grade + " " + roundLabel(round)
-                        + " 第" + h + "组次仅分配到 " + chosen.size() + " 名（需 " + k + " 名）");
-            }
-            for (Long id : chosen) {
-                usage.put(id, usage.getOrDefault(id, 0) + 1);
-                assignedThisSlice.add(id);
-            }
-
-            EventReferee er = new EventReferee();
-            er.setEvent(event);
-            er.setGrade(grade);
-            er.setGender(gender);
-            er.setRound(round);
-            er.setHeat(h);
-            er.setRefereeIds(writeRefereeIds(chosen));
-            er.setCreatedAt(LocalDateTime.now());
-            er.setUpdatedAt(LocalDateTime.now());
-            eventRefereeRepository.save(er);
-        }
-        log.info("裁判分配完成: eventId={}, grade={}, gender={}, round={}, 每组{}名×{}组",
-                event.getId(), grade, gender, round, k, heats);
-        return warnings;
-    }
-
-    /**
-     * 行政时间保护 → 本项目 (event×grade×round) 赛程时间窗内「不可执裁」的裁判 id 集合。
-     * 取该事件对应赛程条目的 day + startTime~endTime，逐裁判比对受保护区间。
-     */
-    private Set<Long> blockedReferees(Event event, String grade, String round) {
-        Set<Long> blocked = new HashSet<>();
-        Map<Long, List<AdminTimeProtection>> refereeBlocks = protectionService.refereeBlocks();
-        if (refereeBlocks.isEmpty()) return blocked;
-        List<EventSchedule> scheds = (grade == null || grade.isBlank())
-                ? eventScheduleRepository.findByEventId(event.getId())
-                : eventScheduleRepository.findByEventIdAndGrade(event.getId(), grade);
-        for (EventSchedule s : scheds) {
-            if (round != null && !round.isBlank() && s.getRound() != null && !round.equals(s.getRound())) continue;
-            int day = s.getDay() == null ? 1 : s.getDay();
-            int start = ProtectionMath.toMin(s.getStartTime());
-            int end = ProtectionMath.toMin(s.getEndTime());
-            if (start < 0 || end < 0 || end <= start) continue;
-            for (Map.Entry<Long, List<AdminTimeProtection>> e : refereeBlocks.entrySet()) {
-                for (AdminTimeProtection p : e.getValue()) {
-                    if (ProtectionMath.overlaps(day, start, end, p)) {
-                        blocked.add(e.getKey());
-                        break;
-                    }
-                }
-            }
-        }
-        return blocked;
-    }
-
-    /** 把裁判 ID 列表挂载到组次视图（{id,name}） */
-    private void attachReferees(Map<String, Object> heatInfo, List<Long> ids, Map<Long, Referee> refMap) {
-        List<Map<String, Object>> refs = new ArrayList<>();
-        for (Long id : ids) {
-            Referee r = refMap.get(id);
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", id);
-            m.put("name", r != null ? r.getName() : "未知");
-            refs.add(m);
-        }
-        heatInfo.put("referees", refs);
-        heatInfo.put("refereeCount", refs.size());
-    }
-
-    /** 查询某项目全部裁判分配（含裁判姓名），供前端「裁判安排」面板使用 */
     @Transactional(readOnly = true)
     public Map<String, Object> getRefereeAssignments(Long eventId) {
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("项目不存在: " + eventId));
-        Map<Long, Referee> refMap = refereeRepository.findAll().stream()
-                .collect(Collectors.toMap(Referee::getId, r -> r, (a, b) -> a));
-        List<Map<String, Object>> items = new ArrayList<>();
-        for (EventReferee er : eventRefereeRepository.findByEventId(eventId)) {
-            List<Map<String, Object>> refs = new ArrayList<>();
-            for (Long id : parseRefIds(er.getRefereeIds())) {
-                Referee r = refMap.get(id);
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", id);
-                m.put("name", r != null ? r.getName() : "未知");
-                refs.add(m);
-            }
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("grade", er.getGrade());
-            item.put("gender", er.getGender());
-            item.put("round", er.getRound());
-            item.put("heat", er.getHeat());
-            item.put("referees", refs);
-            items.add(item);
-        }
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("eventId", eventId);
-        result.put("eventName", event.getName());
-        result.put("refereesPerGroup", event.getRefereesPerGroup() == null ? 0 : event.getRefereesPerGroup());
-        result.put("items", items);
-        return result;
+        return refereeService.getRefereeAssignments(eventId);
     }
 
-    /**
-     * 手工调整某组次裁判（如临时换人）。refereeIds 必须为已存在的裁判 ID 列表。
-     */
     public Map<String, Object> updateHeatReferees(Long eventId, String grade, String gender,
                                                   String round, int heat, List<Long> refereeIds) {
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("项目不存在: " + eventId));
-        Map<Long, Referee> refMap = refereeRepository.findAll().stream()
-                .collect(Collectors.toMap(Referee::getId, r -> r, (a, b) -> a));
-        for (Long id : refereeIds) {
-            if (id == null || !refMap.containsKey(id)) throw new RuntimeException("裁判不存在: " + id);
-        }
-        List<EventReferee> existing = eventRefereeRepository
-                .findByEventIdAndGradeAndGenderAndRoundAndHeat(eventId, grade, gender, round, heat);
-        EventReferee er;
-        if (existing.isEmpty()) {
-            er = new EventReferee();
-            er.setEvent(event);
-            er.setGrade(grade);
-            er.setGender(gender);
-            er.setRound(round);
-            er.setHeat(heat);
-        } else {
-            er = existing.get(0);
-        }
-        er.setRefereeIds(writeRefereeIds(refereeIds));
-        er.setUpdatedAt(LocalDateTime.now());
-        if (er.getCreatedAt() == null) er.setCreatedAt(LocalDateTime.now());
-        eventRefereeRepository.save(er);
-        log.info("手工调整裁判: eventId={}, grade={}, gender={}, round={}, heat={}, ids={}",
-                eventId, grade, gender, round, heat, refereeIds);
-        return getRefereeAssignments(eventId);
+        return refereeService.updateHeatReferees(eventId, grade, gender, round, heat, refereeIds);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getRefereeBoard() {
+        return refereeService.getRefereeBoard();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getRefereeBoardForUser(Long userId) {
+        return refereeService.getRefereeBoardForUser(userId);
+    }
+
+    // ==================== 委托：预留模拟空位（ArrangementReservationService） ====================
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listReservations(Long eventId) {
+        return reservationService.listReservations(eventId);
+    }
+
+    public Map<String, Object> addReservation(Long eventId, Map<String, Object> body) {
+        return reservationService.addReservation(eventId, body);
+    }
+
+    public void deleteReservation(Long id) {
+        reservationService.deleteReservation(id);
+    }
+
+    public Map<String, Object> reserveSlots(Long eventId, Map<String, Object> body) {
+        return reservationService.reserveSlots(eventId, body);
     }
 
     /**
@@ -1918,386 +977,16 @@ public class ArrangementService {
         return result;
     }
 
-    // ==================== 裁判工作安排（裁判视图） ====================
+    // ==================== 显示标签 ====================
 
-    /**
-     * 裁判工作安排表：按裁判聚合其在各项目/年级/性别/赛次/组次的分配，
-     * 供「裁判」角色查看各自的工作安排（含未分配的裁判）。
-     */
-    @Transactional(readOnly = true)
-    public Map<String, Object> getRefereeBoard() {
-        List<EventReferee> all = eventRefereeRepository.findAll();
-        Map<Long, Referee> refMap = refereeRepository.findAll().stream()
-                .collect(Collectors.toMap(Referee::getId, r -> r, (a, b) -> a));
-        Map<Long, List<Map<String, Object>>> byRef = new LinkedHashMap<>();
-        int totalAssign = 0;
-        for (EventReferee er : all) {
-            List<Long> ids = parseRefIds(er.getRefereeIds());
-            if (ids.isEmpty()) continue;
-            Event ev = er.getEvent();
-            for (Long id : ids) {
-                Map<String, Object> a = new LinkedHashMap<>();
-                a.put("eventId", ev != null ? ev.getId() : null);
-                a.put("eventName", ev != null ? ev.getName() : null);
-                a.put("category", ev != null ? ev.getCategory() : null);
-                a.put("grade", er.getGrade());
-                a.put("gender", er.getGender());
-                a.put("round", er.getRound());
-                a.put("heat", er.getHeat());
-                byRef.computeIfAbsent(id, k -> new ArrayList<>()).add(a);
-                totalAssign++;
-            }
-        }
-        List<Map<String, Object>> referees = new ArrayList<>();
-        for (Map.Entry<Long, List<Map<String, Object>>> e : byRef.entrySet()) {
-            referees.add(refereeBoardItem(e.getKey(), refMap.get(e.getKey()), e.getValue()));
-        }
-        referees.sort((a, b) -> Integer.compare((int) b.get("count"), (int) a.get("count")));
-
-        List<Map<String, Object>> idle = new ArrayList<>();
-        for (Referee r : refMap.values()) {
-            if (!byRef.containsKey(r.getId())) {
-                idle.add(refereeBoardItem(r.getId(), r, List.of()));
-            }
-        }
-
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("referees", referees);
-        res.put("idle", idle);
-        res.put("refereeCount", refMap.size());
-        res.put("totalAssignments", totalAssign);
-        return res;
-    }
-
-    /**
-     * 裁判端：当前登录裁判自己的执裁安排（裁判花名册按 {@code user_id} 关联登录账号）。
-     * <p>未关联裁判记录时返回 {@code linked=false}，前端提示联系管理员开通/绑定。</p>
-     */
-    @Transactional(readOnly = true)
-    public Map<String, Object> getRefereeBoardForUser(Long userId) {
-        Map<String, Object> res = new LinkedHashMap<>();
-        Optional<Referee> refOpt = refereeRepository.findFirstByUserId(userId);
-        if (refOpt.isEmpty()) {
-            res.put("linked", false);
-            res.put("count", 0);
-            res.put("assignments", List.of());
-            return res;
-        }
-        Referee r = refOpt.get();
-        List<Map<String, Object>> assignments = new ArrayList<>();
-        for (EventReferee er : eventRefereeRepository.findAll()) {
-            if (!parseRefIds(er.getRefereeIds()).contains(r.getId())) continue;
-            Event ev = er.getEvent();
-            Map<String, Object> a = new LinkedHashMap<>();
-            a.put("eventId", ev != null ? ev.getId() : null);
-            a.put("eventName", ev != null ? ev.getName() : null);
-            a.put("category", ev != null ? ev.getCategory() : null);
-            a.put("grade", er.getGrade());
-            a.put("gender", er.getGender());
-            a.put("round", er.getRound());
-            a.put("heat", er.getHeat());
-            assignments.add(a);
-        }
-        res.put("linked", true);
-        res.put("refereeId", r.getId());
-        res.put("refereeName", r.getName());
-        res.put("phone", r.getPhone());
-        res.put("specialties", parseRefereeSpecialties(r.getSpecialties()));
-        res.put("count", assignments.size());
-        res.put("assignments", assignments);
-        return res;
-    }
-
-    private Map<String, Object> refereeBoardItem(Long id, Referee r, List<Map<String, Object>> assignments) {
-        Map<String, Object> item = new LinkedHashMap<>();
-        item.put("refereeId", id);
-        item.put("refereeName", r != null ? r.getName() : "");
-        item.put("phone", r != null ? r.getPhone() : null);
-        item.put("specialties", r != null ? parseRefereeSpecialties(r.getSpecialties()) : List.of());
-        item.put("count", assignments.size());
-        item.put("assignments", assignments);
-        return item;
-    }
-
-    // ==================== 预留模拟空位（项目级编排） ====================
-
-    /** 查询某项目全部预留空位 */
-    @Transactional(readOnly = true)
-    public List<Map<String, Object>> listReservations(Long eventId) {
-        return arrangementReservationRepository.findByEventId(eventId).stream()
-                .sorted(Comparator.comparing(ArrangementReservation::getRound)
-                        .thenComparing(r -> r.getGrade() == null ? "" : r.getGrade())
-                        .thenComparing(r -> r.getHeat() == null ? 0 : r.getHeat())
-                        .thenComparing(r -> r.getLane() == null ? 0 : r.getLane()))
-                .map(this::reservationToMap)
-                .collect(Collectors.toList());
-    }
-
-    /** 新增单个预留空位 */
-    public Map<String, Object> addReservation(Long eventId, Map<String, Object> body) {
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("项目不存在: " + eventId));
-        ArrangementReservation r = ArrangementReservation.builder()
-                .event(event)
-                .grade(str(body, "grade"))
-                .gender(str(body, "gender"))
-                .round(str(body, "round") != null ? str(body, "round") : ROUND_FINAL)
-                .heat(intOrNull(body, "heat"))
-                .lane(intOrNull(body, "lane"))
-                .scheduledTime(parseTime(body.get("scheduledTime")))
-                .kind(str(body, "kind") != null ? str(body, "kind") : "reserved")
-                .note(str(body, "note"))
-                .build();
-        return reservationToMap(arrangementReservationRepository.save(r));
-    }
-
-    public void deleteReservation(Long id) {
-        arrangementReservationRepository.deleteById(id);
-    }
-
-    /** 便捷预留：为某组次自动预留 count 个空道（道次不足则顺延到下一组次） */
-    public Map<String, Object> reserveSlots(Long eventId, Map<String, Object> body) {
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("项目不存在: " + eventId));
-        String grade = str(body, "grade");
-        String gender = str(body, "gender");
-        String round = str(body, "round") != null ? str(body, "round") : ROUND_FINAL;
-        Integer heat = intOrNull(body, "heat");
-        Integer cntObj = intOrNull(body, "count");
-        int count = cntObj != null && cntObj > 0 ? cntObj : 1;
-        LocalDateTime time = parseTime(body.get("scheduledTime"));
-        String note = str(body, "note");
-
-        int lanes = ArrangementAllocator.resolveLanes(event);
-        List<Map<String, Object>> created = new ArrayList<>();
-        int remaining = count;
-        int h = heat != null && heat > 0 ? heat : 1;
-        int guard = 0;
-        while (remaining > 0 && guard++ < 200) {
-            final int curHeat = h;
-            Set<Integer> occupied = new HashSet<>();
-            arrangementRepository.findByEventIdAndRound(eventId, round).stream()
-                    .filter(a -> (grade == null || grade.equals(a.getGrade()))
-                            && (gender == null || gender.equals(a.getGender()))
-                            && Objects.equals(a.getHeat(), curHeat))
-                    .forEach(a -> { if (a.getLane() != null) occupied.add(a.getLane()); });
-            arrangementReservationRepository.findByEventIdAndRound(eventId, round).stream()
-                    .filter(r -> Objects.equals(r.getHeat(), curHeat)
-                            && (grade == null || grade.equals(r.getGrade()))
-                            && (gender == null || gender.equals(r.getGender())))
-                    .forEach(r -> { if (r.getLane() != null) occupied.add(r.getLane()); });
-            for (int lane = 1; lane <= lanes && remaining > 0; lane++) {
-                if (occupied.contains(lane)) continue;
-                ArrangementReservation saved = arrangementReservationRepository.save(
-                        ArrangementReservation.builder()
-                                .event(event).grade(grade).gender(gender).round(round)
-                                .heat(h).lane(lane)
-                                .scheduledTime(time).kind("reserved").note(note)
-                                .build());
-                created.add(reservationToMap(saved));
-                remaining--;
-            }
-            h++;
-        }
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("created", created.size());
-        res.put("reservations", created);
-        return res;
-    }
-
-    /**
-     * 两阶段编排·第二阶段：全部预赛完成（已录入成绩）后，一次性重排全部决赛。
-     * 遍历 needHeats 项目 → 找出已录预赛成绩的 年级×性别 切片 → 逐个重算晋级并生成决赛。
-     */
-    public Map<String, Object> rebuildAllFinals() {
-        List<Event> events = eventRepository.findAll().stream()
-                .filter(e -> Boolean.TRUE.equals(e.getNeedHeats()))
-                .collect(Collectors.toList());
-        List<Map<String, Object>> details = new ArrayList<>();
-        int rebuilt = 0;
-        for (Event e : events) {
-            List<Arrangement> prelim = arrangementRepository.findByEventIdAndRound(e.getId(), ROUND_PRELIM);
-            if (prelim.isEmpty()) continue;
-            Set<String> slices = new LinkedHashSet<>();
-            for (Arrangement a : prelim) {
-                if (a.getPrelimTimeSeconds() != null) {
-                    slices.add((a.getGrade() == null ? "" : a.getGrade()) + "|"
-                            + (a.getGender() == null ? "" : a.getGender()));
-                }
-            }
-            for (String s : slices) {
-                String[] p = s.split("\\|", -1);
-                try {
-                    Object r = computeQualifiers(e.getId(), p[0], p[1], null);
-                    rebuilt++;
-                    Map<String, Object> d = new LinkedHashMap<>();
-                    d.put("eventId", e.getId());
-                    d.put("eventName", e.getName());
-                    d.put("grade", p[0]);
-                    d.put("gender", p[1]);
-                    d.put("ok", true);
-                    int finalsCount = arrangementRepository.findByEventRoundGradeGender(
-                            e.getId(), ROUND_FINAL, p[0], p[1]).size();
-                    d.put("finalHeatRows", finalsCount);
-                    details.add(d);
-                } catch (Exception ex) {
-                    Map<String, Object> d = new LinkedHashMap<>();
-                    d.put("eventId", e.getId());
-                    d.put("eventName", e.getName());
-                    d.put("grade", p[0]);
-                    d.put("gender", p[1]);
-                    d.put("ok", false);
-                    d.put("error", String.valueOf(ex.getMessage()));
-                    details.add(d);
-                }
-            }
-        }
-        Map<String, Object> res = new LinkedHashMap<>();
-        res.put("needHeatsEvents", events.size());
-        res.put("rebuiltSlices", rebuilt);
-        res.put("details", details);
-        return res;
-    }
-
-    private Map<String, Object> reservationToMap(ArrangementReservation r) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", r.getId());
-        m.put("eventId", r.getEvent() != null ? r.getEvent().getId() : null);
-        m.put("grade", r.getGrade());
-        m.put("gender", r.getGender());
-        m.put("round", r.getRound());
-        m.put("heat", r.getHeat());
-        m.put("lane", r.getLane());
-        m.put("scheduledTime", r.getScheduledTime() != null ? r.getScheduledTime().toString() : null);
-        m.put("kind", r.getKind());
-        m.put("note", r.getNote());
-        return m;
-    }
-
-    /** 把某赛次的预留空位合并进组次视图（含「仅预留、无真实编排」的合成组次） */
-    private void attachReservationsToHeats(List<Map<String, Object>> heatDetails, Long eventId, String round) {
-        List<ArrangementReservation> resv = arrangementReservationRepository.findByEventIdAndRound(eventId, round);
-        if (resv.isEmpty()) return;
-        Map<String, Map<String, Object>> idx = new LinkedHashMap<>();
-        for (Map<String, Object> h : heatDetails) {
-            idx.put(String.valueOf(h.get("grade")) + "|" + h.get("heat"), h);
-        }
-        for (ArrangementReservation r : resv) {
-            String key = (r.getGrade() == null ? "" : r.getGrade()) + "|" + r.getHeat();
-            Map<String, Object> h = idx.get(key);
-            if (h == null) {
-                h = laneBrief(r.getHeat() == null ? 1 : r.getHeat(), r.getGrade(), new ArrayList<>());
-                heatDetails.add(h);
-                idx.put(key, h);
-            }
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> lanes = (List<Map<String, Object>>) h.get("lanes");
-            boolean occupied = lanes.stream().anyMatch(l -> Objects.equals(l.get("lane"), r.getLane()));
-            if (!occupied) {
-                Map<String, Object> cell = new LinkedHashMap<>();
-                cell.put("lane", r.getLane());
-                cell.put("reserved", true);
-                cell.put("reservationId", r.getId());
-                cell.put("scheduledTime", r.getScheduledTime() != null ? r.getScheduledTime().toString() : null);
-                cell.put("note", r.getNote());
-                lanes.add(cell);
-                lanes.sort(Comparator.comparingInt(l -> l.get("lane") instanceof Number n ? n.intValue() : 999));
-            }
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> rlist = (List<Map<String, Object>>) h.computeIfAbsent("reservations", k -> new ArrayList<>());
-            rlist.add(reservationToMap(r));
-            h.put("reservationCount", rlist.size());
-        }
-    }
-
-    private static String str(Map<String, Object> m, String k) {
-        Object v = m == null ? null : m.get(k);
-        if (v == null) return null;
-        String s = String.valueOf(v).trim();
-        return s.isEmpty() ? null : s;
-    }
-
-    private static Integer intOrNull(Map<String, Object> m, String k) {
-        Object v = m == null ? null : m.get(k);
-        if (v instanceof Number n) return n.intValue();
-        if (v == null) return null;
-        try {
-            return Integer.parseInt(String.valueOf(v).trim());
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static LocalDateTime parseTime(Object v) {
-        if (v == null) return null;
-        String s = String.valueOf(v).trim();
-        if (s.isEmpty()) return null;
-        try {
-            return LocalDateTime.parse(s.replace(' ', 'T'));
-        } catch (Exception ignore) {
-            // ignore
-        }
-        try {
-            return java.time.LocalDate.parse(s).atStartOfDay();
-        } catch (Exception ignore) {
-            return null;
-        }
-    }
-
-    // ==================== 裁判 ID / 专长 JSON 解析 ====================
-
-    private List<Long> parseRefIds(String json) {
-        if (json == null || json.isBlank()) return new ArrayList<>();
-        try {
-            List<Integer> list = REF_MAPPER.readValue(json, new TypeReference<List<Integer>>() {});
-            return list.stream().map(Long::valueOf).collect(Collectors.toList());
-        } catch (Exception e) {
-            return new ArrayList<>();
-        }
-    }
-
-    private String writeRefereeIds(List<Long> ids) {
-        try {
-            return REF_MAPPER.writeValueAsString(ids);
-        } catch (Exception e) {
-            throw new RuntimeException("序列化裁判分配失败: " + e.getMessage());
-        }
-    }
-
-    private List<String> parseRefereeSpecialties(String json) {
-        if (json == null || json.isBlank()) return new ArrayList<>();
-        try {
-            return REF_MAPPER.readValue(json, new TypeReference<List<String>>() {});
-        } catch (Exception e) {
-            return new ArrayList<>();
-        }
-    }
-
-    private static String roundLabel(String round) {
+    public static String roundLabel(String round) {
         return ROUND_PRELIM.equals(round) ? "预赛" : "决赛";
     }
 
-    private static String genderLabel(String gender) {
+    public static String genderLabel(String gender) {
         if ("F".equals(gender)) return "女子";
         if ("M".equals(gender)) return "男子";
         return gender == null || gender.isBlank() ? "" : gender;
-    }
-
-    /** 解析时间字符串为秒；支持 "12.34"、"1:23.45"、"1:02:03.45" */
-    private static Double parseTime(String rawTime) {
-        if (rawTime == null || rawTime.isBlank()) return null;
-        try {
-            String t = rawTime.trim();
-            if (t.contains(":")) {
-                String[] p = t.split(":");
-                if (p.length == 2) return Integer.parseInt(p[0]) * 60.0 + Double.parseDouble(p[1]);
-                if (p.length == 3) return Integer.parseInt(p[0]) * 3600.0
-                        + Integer.parseInt(p[1]) * 60.0 + Double.parseDouble(p[2]);
-            }
-            return Double.parseDouble(t);
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
 }
