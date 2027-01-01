@@ -106,3 +106,7 @@ release/**/models/
 release/**/*.7z
 release/**/*.zip
 release/**/*.tar.gz
+
+# Python 脚本编译缓存
+__pycache__/
+*.pyc
