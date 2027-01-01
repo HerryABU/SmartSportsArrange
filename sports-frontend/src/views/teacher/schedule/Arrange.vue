@@ -240,199 +240,24 @@
     </div>
 
     <!-- 编排配置对话框 -->
-    <el-dialog v-model="dialogVisible" title="编排配置" width="520px" :close-on-click-modal="false">
-      <el-form :model="arrangeConfig" label-width="110px" label-position="left">
-        <div class="config-section">
-          <div class="section-title">
-            <el-icon><Setting /></el-icon>
-            基本参数
-          </div>
-          <el-form-item label="年级">
-            <el-select v-model="arrangeConfig.grade" style="width: 100%" filterable>
-              <el-option v-for="g in gradeOptions" :key="g" :label="g" :value="g" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="性别">
-            <el-radio-group v-model="arrangeConfig.gender">
-              <el-radio-button value="M">🏃 男子组</el-radio-button>
-              <el-radio-button value="F">🏃‍♀️ 女子组</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="跑道数">
-            <el-input-number v-model="arrangeConfig.lanes" :min="2" :max="10" />
-          </el-form-item>
-          <el-form-item label="对抗重排次数">
-            <el-input-number v-model="arrangeConfig.adversarialRounds" :min="1" :max="20" />
-            <span class="rule-desc">自检不通过时换随机种子重排的最大轮数（默认 5）</span>
-          </el-form-item>
-        </div>
+    <!-- 编排配置 / 裁判调整 / 自检报告 / 预留空位 对话框（逻辑在 composables/arrange/） -->
+    <ArrangeConfigDialog v-model="dialogVisible" :arrange-config="arrangeConfig"
+      :style-rules="styleRules" :style-rule-desc="styleRuleDesc" :ai-style-hint="aiStyleHint"
+      :grade-options="gradeOptions" :arranging="arranging"
+      @use-ai-style="useAiStyle" @execute="executeArrange" />
 
-        <el-divider />
+    <ArrangeRefereeDialog v-model="refereeDialogVisible" :referee-assignments="refereeAssignments"
+      :referee-edit-items="refereeEditItems" :all-referees="allReferees"
+      :referee-adjusting="refereeAdjusting" @save="saveRefereeAdjust" />
 
-        <div class="config-section">
-          <div class="section-title">
-            <el-icon><Switch /></el-icon>
-            编排规则
-          </div>
-          <el-form-item label="分组款型">
-            <el-select v-model="arrangeConfig.ruleConfig.styleRule" style="width: 200px">
-              <el-option v-for="r in styleRules" :key="r.id" :label="r.label" :value="r.id" />
-            </el-select>
-            <el-button size="small" type="danger" plain @click="useAiStyle" style="margin-left: 8px">AI 模式</el-button>
-            <span class="rule-desc">{{ styleRuleDesc }}</span>
-          </el-form-item>
-          <el-alert v-if="aiStyleHint" type="info" show-icon :closable="false"
-                    :title="aiStyleHint" style="margin: -4px 0 12px" />
-          <el-form-item label="同班尽量不同组">
-            <el-switch v-model="arrangeConfig.ruleConfig.preferDiffHeat" active-color="#13ce66"
-              :disabled="arrangeConfig.ruleConfig.styleRule === 'snake'" />
-          </el-form-item>
-          <el-form-item label="同班尽量不同道">
-            <el-switch v-model="arrangeConfig.ruleConfig.preferDiffLane" active-color="#13ce66"
-              :disabled="arrangeConfig.ruleConfig.styleRule === 'snake'" />
-          </el-form-item>
-          <el-form-item label="禁止同班同组">
-            <el-switch v-model="arrangeConfig.ruleConfig.banSameClassSameLane" active-color="#ff4949"
-              :disabled="arrangeConfig.ruleConfig.styleRule === 'snake'" />
-            <span class="rule-desc">严格禁止同一班级在同一组中出现（蛇形排布款型下不适用）</span>
-          </el-form-item>
-        </div>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="executeArrange" :loading="arranging" :icon="MagicStick">
-          {{ arranging ? '编排中...' : '开始编排' }}
-        </el-button>
-      </template>
-    </el-dialog>
+    <ArrangeVerifyDialog v-model="verifyDialogVisible" :verify-result="verifyResult"
+      :verifying="verifying" @recheck="selfCheck" />
 
-    <!-- 裁判调整对话框 -->
-    <el-dialog v-model="refereeDialogVisible" title="组次裁判调整" width="760px" :close-on-click-modal="false">
-      <div v-if="refereeAssignments" class="referee-adjust">
-        <div class="ref-adjust-tip">
-          <el-icon><Medal /></el-icon>
-          <span>本项目每组次需安排 <b>{{ refereeAssignments.refereesPerGroup }}</b> 名裁判。
-          下方逐组次勾选裁判，保存后即时生效；重新「执行编排」会按「组次裁判数量」自动重排并覆盖此处调整。</span>
-        </div>
-        <el-table :data="refereeEditItems" size="small" border max-height="420">
-          <el-table-column label="年级组" prop="grade" width="110" align="center" />
-          <el-table-column label="性别" width="80" align="center">
-            <template #default="{ row }">{{ row.gender === 'M' ? '男' : (row.gender === 'F' ? '女' : row.gender) }}</template>
-          </el-table-column>
-          <el-table-column label="赛次" width="80" align="center">
-            <template #default="{ row }">{{ row.round === 'final' ? '决赛' : (row.round === 'preliminary' ? '预赛' : row.round) }}</template>
-          </el-table-column>
-          <el-table-column label="组次" width="70" align="center" prop="heat" />
-          <el-table-column label="裁判">
-            <template #default="{ row }">
-              <el-select v-model="row.selectedIds" multiple filterable placeholder="选择裁判" style="width:100%">
-                <el-option v-for="r in allReferees" :key="r.id" :label="r.name + (r.specialties?.length ? '（' + r.specialties.join('/') + '）' : '')" :value="r.id" />
-              </el-select>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
-      <el-empty v-else description="暂无可调整的裁判分配（请先执行编排）" />
-      <template #footer>
-        <el-button @click="refereeDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveRefereeAdjust" :loading="refereeAdjusting" :icon="Medal">
-          保存调整
-        </el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 编排自检报告 -->
-    <el-dialog v-model="verifyDialogVisible" title="编排自检报告" width="580px">
-      <div v-if="verifyResult">
-        <el-alert
-          :title="verifyResult.valid ? '编排正确：全部硬约束通过' : ('发现 ' + (verifyResult.violationCount || 0) + ' 处问题')"
-          :type="verifyResult.valid ? 'success' : 'error'"
-          :closable="false"
-          show-icon
-        />
-        <div v-if="verifyResult.violations && verifyResult.violations.length" class="verify-list">
-          <div v-for="(v, i) in verifyResult.violations" :key="i" class="verify-item">
-            <el-tag size="small" type="danger">{{ v.type }}</el-tag>
-            <span class="verify-msg">{{ v.message }}</span>
-          </div>
-        </div>
-        <div class="verify-meta">
-          校验组次：{{ verifyResult.checkedHeats }} · 生成时间：{{ verifyResult.generatedAt }}
-        </div>
-      </div>
-      <el-empty v-else description="点击「自检」开始校验" />
-      <template #footer>
-        <el-button type="primary" @click="selfCheck" :loading="verifying" :icon="CircleCheck">重新自检</el-button>
-        <el-button @click="verifyDialogVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 模拟空位（项目级编排预留）对话框 -->
-    <el-dialog v-model="reservationDialogVisible" title="预留模拟空位（项目级编排）" width="720px">
-      <el-form :inline="true" class="resv-form">
-        <el-form-item label="年级">
-          <el-select v-model="resvForm.grade" style="width: 130px">
-            <el-option v-for="g in gradeOptions" :key="g" :label="g" :value="g" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="性别">
-          <el-select v-model="resvForm.gender" clearable style="width: 100px">
-            <el-option label="男子" value="M" />
-            <el-option label="女子" value="F" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="赛次">
-          <el-select v-model="resvForm.round" style="width: 100px">
-            <el-option label="决赛" value="final" />
-            <el-option label="预赛" value="preliminary" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="起始组次">
-          <el-input-number v-model="resvForm.heat" :min="1" :max="99" style="width: 110px" />
-        </el-form-item>
-        <el-form-item label="预留数">
-          <el-input-number v-model="resvForm.count" :min="1" :max="20" style="width: 110px" />
-        </el-form-item>
-        <el-form-item label="时间">
-          <el-date-picker v-model="resvForm.scheduledTime" type="datetime" placeholder="预留时间"
-            format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DDTHH:mm" style="width: 190px" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="resvForm.note" style="width: 150px" maxlength="50" placeholder="如：决赛待定名额" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="submitReservation" :loading="resvSubmitting" :icon="Grid">预留空位</el-button>
-        </el-form-item>
-      </el-form>
-      <el-divider />
-      <el-table v-if="reservations.length" :data="reservations" size="small" max-height="320">
-        <el-table-column label="年级" prop="grade" width="110" />
-        <el-table-column label="性别" width="70">
-          <template #default="{ row }">{{ row.gender === 'M' ? '男' : (row.gender === 'F' ? '女' : '-') }}</template>
-        </el-table-column>
-        <el-table-column label="赛次" width="70">
-          <template #default="{ row }">{{ row.round === 'preliminary' ? '预赛' : '决赛' }}</template>
-        </el-table-column>
-        <el-table-column label="组次" prop="heat" width="60" align="center" />
-        <el-table-column label="道次" prop="lane" width="60" align="center" />
-        <el-table-column label="时间" min-width="130">
-          <template #default="{ row }">{{ row.scheduledTime ? row.scheduledTime.replace('T', ' ') : '-' }}</template>
-        </el-table-column>
-        <el-table-column label="备注" prop="note" show-overflow-tooltip />
-        <el-table-column label="操作" width="70" align="center">
-          <template #default="{ row }">
-            <el-button size="small" type="danger" link @click="removeReservation(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-empty v-else description="暂无预留空位" />
-      <template #footer>
-        <el-button @click="reservationDialogVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
+    <ArrangeReservationDialog v-model="reservationDialogVisible" :resv-form="resvForm"
+      :reservations="reservations" :resv-submitting="resvSubmitting"
+      :grade-options="gradeOptions" @submit="submitReservation" @remove="removeReservation" />
   </div>
 </template>
-
 <script setup>
 /**
  * 道次编排页：视图装配与项目树。
@@ -446,6 +271,10 @@ import { ElMessage } from 'element-plus'
 import { Search, Trophy, MagicStick, View, Download, Delete, Grid, Setting, Switch, RefreshLeft, Timer, Medal, CircleCheck } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import HeatGrid from './components/HeatGrid.vue'
+import ArrangeConfigDialog from './components/ArrangeConfigDialog.vue'
+import ArrangeRefereeDialog from './components/ArrangeRefereeDialog.vue'
+import ArrangeVerifyDialog from './components/ArrangeVerifyDialog.vue'
+import ArrangeReservationDialog from './components/ArrangeReservationDialog.vue'
 import { useArrangeData } from '@/composables/arrange/useArrangeData'
 import { useArrangeRun } from '@/composables/arrange/useArrangeRun'
 import { usePrelimQualify } from '@/composables/arrange/usePrelimQualify'
@@ -750,123 +579,7 @@ onMounted(async () => {
   padding: 8px 0;
 }
 
-.config-section {
-  margin-bottom: 8px;
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-.rule-desc {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-left: 8px;
-}
-
-/* 编排自检报告 */
-.verify-list {
-  margin: 14px 0 6px;
-  max-height: 320px;
-  overflow-y: auto;
-}
-.verify-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--tint-danger);
-  margin-bottom: 8px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.verify-msg {
-  color: #f56c6c;
-}
-.verify-meta {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 4px;
-}
-
-/* 滚动条美化 */
-.right-panel::-webkit-scrollbar,
-.left-panel::-webkit-scrollbar {
-  width: 6px;
-}
-.right-panel::-webkit-scrollbar-thumb,
-.left-panel::-webkit-scrollbar-thumb {
-  background: #c0c4cc;
-  border-radius: 3px;
-}
-
-/* Mobile responsive */
-.mobile-project-btn { display: none; }
-@media (max-width: 768px) {
-  .arrange-page {
-    flex-direction: column;
-    height: auto;
-    min-height: calc(100vh - 96px);
-  }
-  .left-panel { display: none !important; }
-  .mobile-project-btn { display: inline-flex !important; }
-  .toolbar-content { flex-direction: column; align-items: flex-start !important; }
-  .toolbar-right { width: 100%; }
-  .toolbar-right .el-button-group { display: flex; flex-wrap: wrap; }
-  .toolbar-right .el-button-group .el-button { flex: 1; min-width: 0; }
-}
-
-/* 预赛淘汰面板 */
-.prelim-card {
-  border-radius: 12px;
-  border-top: 3px solid #e6a23c;
-}
-.prelim-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  color: #b88230;
-}
-.prelim-body { display: flex; flex-direction: column; gap: 12px; }
-.prelim-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.prelim-advance-label { font-size: 13px; color: var(--text-secondary); margin-left: 4px; }
-.prelim-times { display: flex; flex-direction: column; gap: 10px; }
-.prelim-heat-row { border: 1px solid var(--border-light); border-radius: 8px; padding: 6px 8px; }
-.prelim-heat-label { font-size: 13px; font-weight: 600; color: var(--text-primary); margin: 2px 0 6px; }
-.prelim-qualifiers {
-  border: 1px solid #67c23a;
-  background: var(--tint-success);
-  border-radius: 8px;
-  padding: 10px 12px;
-}
 .prelim-qualifiers-title { font-size: 13px; font-weight: 600; color: #67c23a; margin-bottom: 8px; }
 .qualifier-tag { margin: 0 6px 6px 0; }
 
-/* 裁判调整对话框 */
-.referee-adjust { display: flex; flex-direction: column; gap: 12px; }
-.ref-adjust-tip {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-  background: var(--tint-primary);
-  border: 1px solid #d0e4f7;
-  border-radius: 8px;
-  padding: 10px 12px;
-}
-.ref-adjust-tip .el-icon { color: #1d6fc4; margin-top: 2px; flex-shrink: 0; }
-.ref-adjust-tip b { color: #1d6fc4; }
 </style>
-

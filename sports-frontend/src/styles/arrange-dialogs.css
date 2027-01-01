@@ -1,0 +1,66 @@
+/* 道次编排对话框共享样式（编排配置 / 裁判调整 / 自检报告 / 预留空位） */
+.config-section {
+  margin-bottom: 8px;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.rule-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: 8px;
+}
+
+
+.verify-list {
+  margin: 14px 0 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.verify-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--tint-danger);
+  margin-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.verify-msg {
+  color: #f56c6c;
+}
+.verify-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+
+.referee-adjust { display: flex; flex-direction: column; gap: 12px; }
+.ref-adjust-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  background: var(--tint-primary);
+  border: 1px solid #d0e4f7;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.ref-adjust-tip .el-icon { color: #1d6fc4; margin-top: 2px; flex-shrink: 0; }
+.ref-adjust-tip b { color: #1d6fc4; }
+.resv-form { row-gap: 4px; }
