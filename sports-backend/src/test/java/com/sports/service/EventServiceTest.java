@@ -5,9 +5,9 @@ import com.sports.entity.event.Event;
 import com.sports.repository.event.EventRepository;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.multipart.MultipartFile;
@@ -26,7 +26,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import com.sports.service.event.EventService;
-import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.event.EventImportExportService;
+import com.sports.service.event.EventPresetService;
 
 /**
  * 项目服务测试。
@@ -39,11 +40,16 @@ import com.sports.service.excel.importing.ExcelService;
 class EventServiceTest {
 
     @Mock private EventRepository eventRepository;
-    @Mock private ExcelService excelService;
     /** 列表回填「已审核报名人数」与双向折算的基数查询要用（缺 @Mock 会注入 null） */
     @Mock private com.sports.repository.registration.RegistrationRepository registrationRepository;
 
-    @InjectMocks private EventService eventService;
+    private EventService eventService;
+
+    @BeforeEach
+    void wireEventServices() {
+        eventService = new EventService(eventRepository, registrationRepository,
+                new EventPresetService(eventRepository), new EventImportExportService(eventRepository));
+    }
 
     private Event fieldEvent() {
         return Event.builder().id(96L).code("SWIM_M").name("50米蛙泳(男子)")
