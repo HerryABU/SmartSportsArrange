@@ -13,6 +13,8 @@ export function useEventForm (props: {
   gradeOptions: string[]
   qualifyBaseMode: QualifyBaseMode
 }, emit: (event: any, ...args: any[]) => void) {
+const formRef = ref<FormInstance>()
+const submitLoading = ref(false)
 const isEdit = ref(false)
 const editingId = ref<number | null>(null)
 

@@ -11,6 +11,11 @@ export function useEventBatchAdd (props: {
   totalCount: number
   qualifyBaseMode: QualifyBaseMode
 }, emit: (event: any, ...args: any[]) => void) {
+const batchAddSubmitting = ref(false)
+const batchAddVisible = computed({
+  get: () => props.modelValue,
+  set: (v: boolean) => emit('update:modelValue', v)
+})
 const batchAddNames = ref('')
 const batchItems = ref<{ name: string; code?: string }[]>([])
 

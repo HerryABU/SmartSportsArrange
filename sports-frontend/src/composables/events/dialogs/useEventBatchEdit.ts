@@ -10,6 +10,10 @@ export function useEventBatchEdit (props: {
   selectedRows: EventItem[]
   qualifyBaseMode: QualifyBaseMode
 }, emit: (event: any, ...args: any[]) => void) {
+const batchEditVisible = computed({
+  get: () => props.modelValue,
+  set: (v: boolean) => emit('update:modelValue', v)
+})
 const batchEditSubmitting = ref(false)
 
 /** 批量修改的空白载荷：留空(null/undefined) = 不修改该属性。集中一处，避免「打开时重置」与
