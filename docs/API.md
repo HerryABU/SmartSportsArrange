@@ -1,12 +1,12 @@
 # 📡 API 接口完整参考
 
-> SmartSportsArrange 全部后端接口（43 个 Controller / 324 个端点），统一前缀 `/api`；公共约定见「通用约定」。
+> SmartSportsArrange 全部后端接口（44 个 Controller / 325 个端点），统一前缀 `/api`；公共约定见「通用约定」。
 >
 > 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ---
 
-后端共 **43 个 Controller、324 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
+后端共 **44 个 Controller、325 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
 
 ### 通用约定
 
@@ -959,7 +959,17 @@ flowchart LR
 
 ---
 
-### 38. SaaS 地区联赛 Leagues
+### 38. SaaS 地区工作台 Region Overview
+
+前缀 `/api/saas/region-overview`，1 个端点，仅 RA/SA；只返回本地区单位、联赛、导出与入驻态，不暴露服务器运行与数据库信息。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/saas/region-overview` | — | RA/SA | 聚合本地区组织代码、下属单位清单、联赛届、导出申请、入驻上传与异步任务 |
+
+---
+
+### 39. SaaS 地区联赛 Leagues
 
 前缀 `/api/saas/leagues`，2 个端点；地区管理员决定是否举办跨单位联赛，开启后建立并激活联赛届，直接进入编排逻辑。
 
