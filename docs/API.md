@@ -2,7 +2,7 @@
 
 > SmartSportsArrange 全部后端接口（37 个 Controller / 298 个端点），统一前缀 `/api`；公共约定见「通用约定」。
 >
-> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
+> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ---
 
@@ -297,7 +297,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
 | GET | `/api/schedule` | — | 已认证 | 查看当前赛程 |
-| POST | `/api/schedule/auto` | Body config?（可覆盖 trackSlots/fieldSlots/eventOrder/fieldGroups 等，不落库）；**`mode`**：`"rule"` 规则模式 / `"optimize"` 优化模式 / `"ai"` AI 模式 / 缺省 `"optimize"` 优化模式；规则模式可选 `ruleLanePolicy` / `ruleAdvanceCount` / `ruleConflictBufferMinutes` / `ruleConflictCheckEnabled`；AI 模式可选 `aiAdversarialRounds` / `aiLaneStyle` | 已认证 | 按「并发位」模型自动编排赛程（三模式详见 [9. 项目编排（赛程编排）](FEATURES.md#9-项目编排赛程编排)）；响应含 `mode`（实际使用的模式）、`aiReport`（AI 模式自对抗汇总）与 `algorithmPortfolio.rule` / `algorithmPortfolio.aiReport`（观测信息） |
+| POST | `/api/schedule/auto` | Body config?（可覆盖 trackSlots/fieldSlots/eventOrder/fieldGroups 等，不落库）；**`mode`**：`"rule"` 规则模式 / `"optimize"` 优化模式 / 缺省 `"optimize"` 优化模式；规则模式可选 `ruleLanePolicy` / `ruleAdvanceCount` / `ruleConflictBufferMinutes` / `ruleConflictCheckEnabled` | 已认证 | 按「并发位」模型自动编排赛程（三模式详见 [9. 项目编排（赛程编排）](FEATURES.md#9-项目编排赛程编排)）；响应含 `mode`（实际使用的模式）与 `algorithmPortfolio.rule`（观测信息） |
 | **POST** | **`/api/schedule/plan`** | Body config?（与 `/auto` 同构）+ `maxBacktracks`（默认 20000）/ `maxRestarts`（默认 3） | 已认证 | **规划层预演（只读、不落库）**：秒级返回 `feasible` / `unplaced` / `unplacedKeys` / `violations`（恒为空）/ `weightedCost` + `costBreakdown` / `diagnostics` / `groupBreaks` / `extraMinutesByDay` / `assignment`。详见 [9.6 规划层预演](FEATURES.md#96-规划层预演秒级回答排不排得下卡在哪) |
 | POST | `/api/schedule/auto/async` | Body config?（同 `/auto`） | 已认证 | **异步编排**：立即返回 `{taskId, progressUrl}`，前端轮询进度（规避网关/代理 30s 超时） |
 | GET | `/api/schedule/progress/{taskId}` | Path taskId | 已认证 | 查询异步任务进度与阶段文案（`stage` / `percent` / `message` / `done` / `failed` / `result`） |
@@ -857,7 +857,6 @@ flowchart LR
 |------|------|------|------|------|
 | GET | `/api/ai/status` | — | 已认证 | 各 AI 模型加载状态：`advisoryAvailable` / `schemeGeneratorAvailable` / `adversarialAvailable` / `laneAdvisorAvailable` / `heatStaggerAdvisorAvailable` 等 |
 
-> 模型缺失或加载异常时对应能力置 `false`，编排自动回退到规则 / 优化链，不阻断使用。详见 [AI.md](AI.md)。
 
 ---
 

@@ -2,7 +2,7 @@
 
 > 用 Mermaid 描述系统的主业务流程、核心编排算法抽象、数据库结构、接口时序与工程协作模型。所有图均为标准 `mermaid` 代码块，GitHub / GitLab / VS Code / Typora 直接渲染。
 >
-> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
+> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ## 图表索引
 
@@ -138,7 +138,6 @@ flowchart TB
         T1["L1 规则<br/>确定性规则引擎，毫秒级"]
         T2["L2 贪心<br/>多起点构造放置 + 字典序择优"]
         T3["L3 优化链<br/>Timefold 约束求解<br/>+ GA / LNS / MNSA / ALNS / Fix-and-Optimize<br/>+ 算法组合选择"]
-        T4["L4 AI<br/>L3 + ONNX 本地推理<br/>算法选择器 / 冲突簇 GNN / 推理时自对抗 / 道次顾问"]
         T1 --> T2 --> T3 --> T4
     end
 
@@ -185,7 +184,7 @@ flowchart TB
 |----|------|----------|
 | 输入 | 一次性只读加载当前届数据与规则配置 | 不写库、不修改实体 |
 | 问题建模 | 检查可解性、拆分大单元、生成统一求解实例 | 不关心用哪种算法 |
-| 求解档位 | L1~L4 任选一档产出候选排布 | 不负责道次微调与落库 |
+| 求解档位 | L1~L3 任选一档产出候选排布 | 不负责道次微调与落库 |
 | 代价口径 | 所有档位用同一组权重比较优劣 | 不允许各档自定义权重 |
 | 公共下游 | 分道、微调、裁判、自检、落库、导出 | 与档位无关，保证结果一致 |
 | 诊断反馈 | 预演 / 异步进度 / 排不下建议 | 只读不落库 |
@@ -207,7 +206,6 @@ flowchart LR
     D --> E1["RuleBasedScheduler<br/>L1 规则"]
     D --> E2["MultiStartPlacementRunner<br/>L2 多起点放置"]
     D --> E3["ScheduleOptimizer<br/>L3 Timefold + 精修链"]
-    D --> E4["SuperMoeService / PrimaryMoeBridge<br/>L4 ONNX 推理"]
     E1 --> F["Placement 结果"]
     E2 --> F
     E3 --> F
@@ -644,7 +642,6 @@ quadrantChart
     L1 规则模式: [0.12, 0.45]
     L2 贪心多起点: [0.35, 0.62]
     L3 优化链: [0.78, 0.88]
-    L4 AI 档: [0.93, 0.93]
 ```
 
 ---

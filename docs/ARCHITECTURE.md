@@ -2,7 +2,7 @@
 
 > 技术栈版本矩阵、系统分层、数据流向与横切机制。更多流程图 / 时序图 / 状态图 / 甘特图 / 分支图见 [DIAGRAMS.md](DIAGRAMS.md)。
 >
-> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
+> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ---
 
@@ -15,8 +15,6 @@
 | 安全 | Spring Security + jjwt | 7.2.x / 0.13.0 |
 | ORM | Spring Data JPA + Hibernate ORM | 7.4.x（`hibernate-community-dialects` 7.4.15.Final） |
 | 约束求解 | Timefold Solver（构造启发式 + 禁忌 / 迟接受 / 模拟退火） | 2.8.0 |
-| AI 推理 | ONNX Runtime（JVM 内推理，`com.microsoft.onnxruntime`） | 1.32.0 |
-| AI 训练（独立） | Python + PyTorch → ONNX（`sports-ai/`，不参与后端构建） | 3.12 / 2.x |
 | API 文档 | springdoc-openapi | 3.2.1 |
 | Excel | EasyExcel | 4.0.3 |
 | 数据库驱动 | SQLite / MySQL（mysql-connector-j）/ PostgreSQL（42.7.14）/ H2 | 见 `pom.xml` |
@@ -58,7 +56,7 @@ flowchart TB
         B1["Controller（37 个 / 298 端点）"]
         B2["Service：业务事务"]
         B3["编排：分组分道 + 赛程调度"]
-        B4["求解：规则 / 贪心 / Timefold 优化链 / ONNX AI"]
+        B4["求解：规则 / 贪心 / Timefold 优化链"]
         B5["导入导出：EasyExcel + 原生 OOXML Word"]
         B6["数据访问：Spring Data JPA"]
         B7["AOP：操作日志 / 审计"]
@@ -66,8 +64,6 @@ flowchart TB
     end
 
     subgraph AIL["AI 离线训练层（不参与后端构建）"]
-        A1["sports-ai/（Python + PyTorch）"]
-        A2["导出 .onnx → resources/models"]
     end
 
     subgraph DB["存储层"]
@@ -162,7 +158,6 @@ sports/
 │       ├── composables/      # schedule / settings / events（core、dialogs）领域逻辑
 │       ├── types/            # 前后端共享视图类型（event.ts）
 │       └── help/             # 程序内说明书 Markdown 源文件（Cherry Markdown 渲染）
-├── sports-ai/                # 训练侧 Python + PyTorch（不进 jar 构建）
 ├── docs/                     # 文档（含 DIAGRAMS.md 图表集）
 ├── release/                  # 便携发布包模板
 └── scripts/                  # 校验与冒烟脚本
@@ -183,7 +178,7 @@ flowchart LR
     D --> E["arrangement / event_referee / reservation"]
 
     F["赛程调度<br/>ScheduleService"] --> G["AutoSchedulePreparer → AutoScheduleContext"]
-    G --> H["ScheduleSolveComponent<br/>L1/L2/L3/L4"]
+    G --> H["ScheduleSolveComponent<br/>L1/L2/L3"]
     H --> I["公共下游：分道 / 自检 / 落库"]
     I --> J["event_schedule"]
     E --> G

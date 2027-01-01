@@ -2,7 +2,7 @@
 
 > 25 张表的字段、关系、唯一约束与启动迁移说明。SQLite / MySQL / PostgreSQL / H2 共用同一套结构；运行时可通过「数据库迁移」在线切换。
 >
-> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md) · [图表集](DIAGRAMS.md)
+> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md) · [图表集](DIAGRAMS.md)
 
 ---
 

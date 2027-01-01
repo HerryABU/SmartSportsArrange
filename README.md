@@ -21,7 +21,7 @@
 
 - **零配置建站**：首次启动进入可视化安装向导，配置站点、数据库与管理员账号
 - **三库同构 + 在线热迁移**：SQLite / MySQL / PostgreSQL 共用表结构，届内复合唯一约束，支持向导切换与启动期自动迁移
-- **多级求解编排**：规则 / 贪心 / Timefold + 元启发优化链 / 本地 ONNX AI 档，附规划预演与可解性诊断
+- **多级求解编排**：规则引擎 / Timefold 约束求解 + 元启发优化链，附规划预演与可解性诊断
 - **安全与运维**：HttpOnly Cookie JWT 认证、异常登录检测、GitHub Release 一键更新、数据库备份
 - **全流程导入导出**：多表可视化列映射、名单/报名/成绩 Excel 模板、真实 Word 秩序册与在线设计器
 
@@ -64,7 +64,6 @@
 | API 列表（37 Controller / 298 端点） | [docs/API.md](docs/API.md) |
 | 数据库结构（25 表）与届内唯一迁移 | [docs/DATABASE.md](docs/DATABASE.md) |
 | JAR 运行、反向代理、端口、数据库配置 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| AI 编排核心、ONNX 模型与训练 | [docs/AI.md](docs/AI.md) · [docs/MODELS.md](docs/MODELS.md) |
 | 技术栈矩阵与系统分层 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | 构建脚本、发布包、开发指南 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | 常见问题与质量报告 | [docs/FAQ.md](docs/FAQ.md) · [docs/QA_REPORT.md](docs/QA_REPORT.md) |
@@ -80,7 +79,6 @@ sports/
 ├── start.ps1 / start.bat  # 启动脚本
 ├── sports-backend/        # Spring Boot 4.2 后端（Controller / Service / 编排 / AI 推理）
 ├── sports-frontend/       # Vue 3 + Vite + Element Plus 前端
-├── sports-ai/             # 训练侧 Python + PyTorch → ONNX（不参与后端构建）
 ├── docs/                  # 功能、API、数据库、图表与部署文档
 ├── release/               # 便携发布包（嵌入式版 / 外置模型版）
 └── scripts/               # 校验与辅助脚本
