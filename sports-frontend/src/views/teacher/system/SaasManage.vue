@@ -128,7 +128,7 @@ import SaasOnboardingPanel from './components/saas/SaasOnboardingPanel.vue'
 const authStore = useAuthStore()
 const isAdmin = computed(() => authStore.isAdmin)
 const isRegion = computed(() => authStore.userRole === 'REGION_ADMIN')
-const activeTab = ref('exports')
+const activeTab = ref(isAdmin.value ? 'overview' : 'exports')
 const loading = ref(false)
 const submitting = ref(false)
 const generatingId = ref(null)
