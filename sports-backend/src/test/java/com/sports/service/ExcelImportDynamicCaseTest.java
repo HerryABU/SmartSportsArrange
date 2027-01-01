@@ -19,10 +19,12 @@ import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.result.ResultRepository;
 import com.sports.support.ExcelTestDataFactory;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -38,7 +40,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import com.sports.service.clazz.GradeService;
+import com.sports.service.excel.exporting.ExcelExportService;
+import com.sports.service.excel.importing.ExcelLegacyImportService;
+import com.sports.service.excel.importing.ExcelPreviewService;
+import com.sports.service.excel.importing.ExcelTemplateService;
 import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.excel.importing.rows.AthleteRowsProcessor;
+import com.sports.service.excel.importing.rows.EventRowsProcessor;
+import com.sports.service.excel.importing.rows.ScoreRowsProcessor;
 import com.sports.service.excel.sheet.SheetTypeResolver;
 
 /**
@@ -68,7 +77,22 @@ class ExcelImportDynamicCaseTest {
     /** ExcelService 新增依赖（年级表导入）——漏了会注入 null，年级行处理直接 NPE。 */
     @Mock private GradeService gradeService;
 
-    @InjectMocks private ExcelService excelService;
+    /**
+     * 行处理器已拆分到 rows/ 包：ExcelService 的 7 个构造依赖这里手动装配
+     * （@Mock 仓库传给处理器，兼容门面只 mock —— 本测试只走真实行处理管线）。
+     */
+    private ExcelService excelService;
+
+    @BeforeEach
+    void wireExcelService() {
+        // 行处理器已拆分到 rows/ 包：必须在 @Mock 注入之后构造（字段初始化器拿到的还是 null mock）
+        excelService = spy(new ExcelService(
+                new AthleteRowsProcessor(athleteRepository, classInfoRepository, eventRepository, registrationRepository),
+                new EventRowsProcessor(eventRepository, venueRepository, venueService, gradeService),
+                new ScoreRowsProcessor(resultRepository, registrationRepository, eventRepository, athleteRepository, arrangementRepository),
+                mock(ExcelLegacyImportService.class), mock(ExcelTemplateService.class),
+                mock(ExcelPreviewService.class), mock(ExcelExportService.class)));
+    }
 
     // 与各模板列序严格一致的固定列映射（前端也是按此下发）
     private static final Map<String, String> ROSTER_MAP = Map.of(

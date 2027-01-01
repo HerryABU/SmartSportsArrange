@@ -36,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,9 @@ class ScheduleResolveConflictsTest {
     /** 组次错开消解：新依赖，缺 @Mock 会注入 null */
     @Mock private com.sports.service.arrange.HeatStaggerService heatStaggerService;
 
+    /** 届隔离与批量报名查询：查询/编排链路都要用（缺 @Mock 会注入 null；批量查询未 stub 会拿到空报名） */
+    @Mock private com.sports.service.meet.MeetScopeService meetScopeService;
+
     @InjectMocks private ScheduleService scheduleService;
 
     /** 捕获落库的赛程行（含消解重排与回滚重建），供断言 */
@@ -112,6 +116,20 @@ class ScheduleResolveConflictsTest {
         when(conflictService.detectConflicts()).thenReturn(List.of());
         // 决赛条目补回（mock 外层服务；真实幂等行为由 ArrangementServiceTest 覆盖）
         when(arrangementService.restoreFinalScheduleRows()).thenReturn(0);
+        // 无届上下文：buildResultMap 按 currentMeetId 是否为 null 分流查询分支
+        when(meetScopeService.currentMeetId()).thenReturn(null);
+        // 批量报名预取按 r.getEvent().getId() 分组：聚合转发到逐项目 stub
+        when(scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc())
+                .thenAnswer(inv -> new ArrayList<>(saved));
+        when(registrationRepository.findApprovedByEventIds(any()))
+                .thenAnswer(inv -> {
+                    Collection<Long> ids = inv.getArgument(0);
+                    List<Registration> out = new ArrayList<>();
+                    for (Long id : ids) {
+                        out.addAll(registrationRepository.findApprovedByEventId(id));
+                    }
+                    return out;
+                });
     }
 
     // ==================== 夹具 ====================
@@ -143,7 +161,7 @@ class ScheduleResolveConflictsTest {
 
     private Event field(Long id, String name) {
         return Event.builder().id(id).name(name).code("F" + id)
-                .track(false).laneCount(0).category("田赛").genderLimit("男子组")
+                .track(false).laneCount(0).maxPerHeat(1).category("田赛").genderLimit("男子组")
                 .gradeGroup("高一年级").isEnabled(true).sortOrder(id.intValue()).build();
     }
 
@@ -154,8 +172,9 @@ class ScheduleResolveConflictsTest {
         for (int i = 0; i < n; i++) {
             Athlete a = Athlete.builder().id(500L + i).name("兼项运动员" + i)
                     .grade("高一年级").gender("M").build();
-            regsA.add(Registration.builder().athlete(a).status("approved").build());
-            regsB.add(Registration.builder().athlete(a).status("approved").build());
+            // 批量预取按 r.getEvent().getId() 分组：夹具必须带 event 引用
+            regsA.add(Registration.builder().athlete(a).event(Event.builder().id(eventA).build()).status("approved").build());
+            regsB.add(Registration.builder().athlete(a).event(Event.builder().id(eventB).build()).status("approved").build());
         }
         when(registrationRepository.findApprovedByEventId(eventA)).thenReturn(regsA);
         when(registrationRepository.findApprovedByEventId(eventB)).thenReturn(regsB);

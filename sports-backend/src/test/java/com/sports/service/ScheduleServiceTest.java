@@ -25,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,9 @@ class ScheduleServiceTest {
     /** 组次错开消解：新依赖，缺 @Mock 会注入 null */
     @Mock private com.sports.service.arrange.HeatStaggerService heatStaggerService;
 
+    /** 届隔离与批量报名查询：查询/编排链路都要用（缺 @Mock 会注入 null；批量查询未 stub 会拿到空报名） */
+    @Mock private com.sports.service.meet.MeetScopeService meetScopeService;
+
     @InjectMocks private ScheduleService scheduleService;
 
     /** 捕获落库的赛程行，供断言与 buildResult 查询 */
@@ -114,6 +118,19 @@ class ScheduleServiceTest {
         }).when(scheduleRepository).deleteAllSchedules();
         when(scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc())
                 .thenAnswer(inv -> new ArrayList<>(saved));
+        // 无届上下文：buildResultMap 按 currentMeetId 是否为 null 分流查询分支
+        when(meetScopeService.currentMeetId()).thenReturn(null);
+        // estimateDurations 用批量查询预取报名，并按 r.getEvent().getId() 分组——
+        // 因此夹具的 Registration 必须携带 event，批量桩聚合转发到逐项目 stub（regs/regsShared 共用）。
+        when(registrationRepository.findApprovedByEventIds(any()))
+                .thenAnswer(inv -> {
+                    Collection<Long> ids = inv.getArgument(0);
+                    List<Registration> out = new ArrayList<>();
+                    for (Long id : ids) {
+                        out.addAll(registrationRepository.findApprovedByEventId(id));
+                    }
+                    return out;
+                });
         when(scheduleVerifier.verify(any(), any(), anyInt()))
                 .thenReturn(new ScheduleVerifier.Result(true, 0, 0, List.of(), List.of(), null, null));
         // 兼项冲突事后计数（autoSchedule 的 Phase-2 精修会调用）：本类验证贪心兜底主流程，
@@ -150,8 +167,10 @@ class ScheduleServiceTest {
     }
 
     private Event field(Long id, String name, int concurrency) {
+        // 现行口径：每组人数由 maxPerHeat 主导（concurrencyOf 优先读它）。
+        // 田赛夹具把「每组人数」对齐为 concurrency，保持「N 人 / 并发 c = ceil(N/c) 轮」的旧断言语义。
         return Event.builder().id(id).name(name).code("F" + id)
-                .track(false).laneCount(0).concurrency(concurrency).category("田赛")
+                .track(false).laneCount(0).concurrency(concurrency).maxPerHeat(concurrency).category("田赛")
                 .genderLimit("男子组").gradeGroup("高一年级").isEnabled(true)
                 .sortOrder(id.intValue()).build();
     }
@@ -165,7 +184,9 @@ class ScheduleServiceTest {
         for (int i = 0; i < n; i++) {
             Athlete a = Athlete.builder().id(eventId * 1000 + i)
                     .grade("高一年级").gender("M").build();
-            list.add(Registration.builder().athlete(a).status("approved").build());
+            // 批量预取按 r.getEvent().getId() 分组：夹具必须带 event 引用
+            list.add(Registration.builder().athlete(a).event(Event.builder().id(eventId).build())
+                    .status("approved").build());
         }
         when(registrationRepository.findApprovedByEventId(eventId)).thenReturn(list);
     }
@@ -609,13 +630,13 @@ class ScheduleServiceTest {
 
     /** 同一批运动员同时报名多个项目（用于兼项冲突用例） */
     private void regsShared(int n, Long... eventIds) {
-        List<Registration> shared = new ArrayList<>();
-        for (int i = 0; i < n; i++) {
-            shared.add(Registration.builder()
-                    .athlete(Athlete.builder().id(9000L + i).grade("高一年级").gender("M").build())
-                    .status("approved").build());
-        }
         for (Long id : eventIds) {
+            List<Registration> shared = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                shared.add(Registration.builder()
+                        .athlete(Athlete.builder().id(9000L + i).grade("高一年级").gender("M").build())
+                        .event(Event.builder().id(id).build()).status("approved").build());
+            }
             when(registrationRepository.findApprovedByEventId(id)).thenReturn(new ArrayList<>(shared));
         }
     }
