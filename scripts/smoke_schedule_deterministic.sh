@@ -76,13 +76,13 @@ for i, (eid, name, code) in enumerate(tracks, 1):
 for k in range(4):
     for j in range(1, 9):
         aid = 9401 + k * 8 + j - 1
-        cur.execute("INSERT INTO athlete(id,name,number,gender,grade,status,graduated,created_at,updated_at) "
-                    "VALUES(?,?,?,?,?,?,0,?,?)",
+        cur.execute("INSERT INTO athlete(id,name,number,gender,grade,status,graduated,meet_id,created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,0,1,?,?)",
                     (aid, f"SMK-A{aid-9400:02d}", f"SMK-A{aid-9400:02d}", 'M', '高一', 'active', FIXED, FIXED))
 def enroll(eid, first_aid):
     for j in range(8):
-        cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,created_at,updated_at,registration_time,
-            team,team_no,source) VALUES(?,?,?,'approved',?,?,?,0,0,'manual')""",
+        cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,meet_id,created_at,updated_at,registration_time,
+            team,team_no,source) VALUES(?,?,?,'approved',1,?,?,?,0,0,'manual')""",
             (9500 + eid * 10 + j, first_aid + j, eid, FIXED, FIXED, FIXED))
 for k, (eid, _, _) in enumerate(tracks):
     enroll(eid, 9401 + k * 8)
@@ -204,8 +204,8 @@ for eid, name, code in [(9305, '冒烟跳远', 'SMK-LJ'), (9306, '冒烟铅球',
 # 田赛与径赛共享前 16 名运动员：跳远共享 100 米选手，铅球共享 200 米选手
 for eid, first in [(9305, 9401), (9306, 9409)]:
     for j in range(8):
-        cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,created_at,updated_at,
-            registration_time,team,team_no,source) VALUES(?,?,?,'approved',?,?,?,0,0,'manual')""",
+        cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,meet_id,created_at,updated_at,
+            registration_time,team,team_no,source) VALUES(?,?,?,'approved',1,?,?,?,0,0,'manual')""",
             (9500 + eid * 10 + j, first + j, eid, FIXED, FIXED, FIXED))
 cur.execute("""UPDATE event SET team=0,team_members=0,draw_lots=0,fun_sports=0,cooperative=0,
       advance_count=8,rank_order=0,max_per_heat=8,scoring_type='global',advance_percent=NULL,
@@ -241,15 +241,15 @@ for j in range(1, 7):
     cid = 9700 + j
     # 每人不同班级：避免「同组不同班」硬约束把 6 人拆成 6 组（那样验证的就不是不满员组道次）
     cur.execute("""INSERT INTO class_info(id,code,name,grade,grade_order,class_order,
-        is_participating,student_count,created_at,updated_at)
-        VALUES(?,?,?,?,1,?,1,1,?,?)""",
+        is_participating,student_count,meet_id,created_at,updated_at)
+        VALUES(?,?,?,?,1,?,1,1,1,?,?)""",
         (cid, f"SMKC{j}", f"SMK-C{j}", '高一', j, FIXED, FIXED))
-    cur.execute("""INSERT INTO athlete(id,name,number,gender,grade,status,graduated,class_info_id,created_at,updated_at)
-                   VALUES(?,?,?,?,?,?,0,?,?,?)""",
+    cur.execute("""INSERT INTO athlete(id,name,number,gender,grade,status,graduated,class_info_id,meet_id,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,0,?,1,?,?)""",
                 (aid, f"SMK-B{aid-9480:02d}", f"SMK-B{aid-9480:02d}", 'M', '高一', 'active',
                  cid, FIXED, FIXED))
-    cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,created_at,updated_at,
-        registration_time,team,team_no,source) VALUES(?,?,?,'approved',?,?,?,0,0,'manual')""",
+    cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,meet_id,created_at,updated_at,
+        registration_time,team,team_no,source) VALUES(?,?,?,'approved',1,?,?,?,0,0,'manual')""",
         (96000 + j, aid, 9307, FIXED, FIXED, FIXED))
 c.commit(); print("[F] 加入 6 人 / 8 跑道项目 SMK-60"); c.close()
 PY
@@ -323,11 +323,11 @@ cur.execute("""UPDATE event SET team=0,team_members=0,draw_lots=0,fun_sports=0,c
     bundle_group=NULL,referees_per_group=0,interval_minutes=5,schedule_mode=NULL,distance_type=NULL,
     default_venue=NULL,default_venue_code=NULL,per_batch_minutes=NULL,max_duration_minutes=NULL
     WHERE id IN (9308,9309)""")
-cur.execute("""INSERT INTO athlete(id,name,number,gender,grade,status,graduated,class_info_id,created_at,updated_at)
-    VALUES(9491,'SMK-G01','SMK-G01','M','高一','active',0,9701,?,?)""", (F, F))
+cur.execute("""INSERT INTO athlete(id,name,number,gender,grade,status,graduated,class_info_id,meet_id,created_at,updated_at)
+    VALUES(9491,'SMK-G01','SMK-G01','M','高一','active',0,9701,1,?,?)""", (F, F))
 for eid in (9308, 9309):
-    cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,created_at,updated_at,
-        registration_time,team,team_no,source) VALUES(?,?,?,'approved',?,?,?,0,0,'manual')""",
+    cur.execute("""INSERT INTO registration(id,athlete_id,event_id,status,meet_id,created_at,updated_at,
+        registration_time,team,team_no,source) VALUES(?,?,?,'approved',1,?,?,?,0,0,'manual')""",
         (97000+eid, 9491, eid, F, F, F))
 # 固定重叠：径赛 09:00-09:30，田赛 09:10-09:40，同在 day=1
 for eid, sid, st, en, venue in [(9308,98001,'09:00','09:30','冒烟跑道A'),
@@ -365,9 +365,10 @@ curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/multi-event?limit=1" \
 # 取一个已有班级：删掉（软删）后用同名同编码重建，验证不再撞唯一索引 500
 # 先切回第 1 届（新届无班级数据，否则拿到空列表）
 curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/meets/1/activate" \
-  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' >/dev/null
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o meet_reactivate.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/classes?page=1&size=200" \
   -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o classes_before.json
+echo "[J] reactivate=$(head -c 120 meet_reactivate.json) classes=$(head -c 160 classes_before.json)"
 python3 - <<'PY'
 import json
 d = json.load(open('classes_before.json', encoding='utf-8'))
