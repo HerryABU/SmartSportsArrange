@@ -171,3 +171,54 @@ def run_saas_admin(remote, client, region_client, report, db):
                  f"[{db}] 总览实时反映联赛与异步任务",
                  f"leagues={ov2.get('organizations', {}).get('leagues')} tasks={ov2.get('tasks', {}).get('success')}")
     return not report.failed
+
+
+def run_default_accounts(remote, report, db):
+    """验证 super/super123、root/root123、admin/admin123 三套默认账号与独立控制台权限隔离。"""
+    from remote import Client
+
+    rc, server_id, err = _scalar(remote, db, "SELECT id FROM saas_organization WHERE code='SERVER'")
+    report.check(rc == 0 and server_id.isdigit(), f"[{db}] 查询服务器组织 ID", f"rc={rc} out={server_id} err={err[:120]}")
+    parent_id = int(server_id) if server_id.isdigit() else None
+
+    super_client = Client()
+    c, r, _ = super_client.call("POST", "/api/auth/login", {
+        "username": "super", "password": "super123", "entry": "SERVER"})
+    u = (r.get("data") or {}).get("user") if isinstance(r, dict) else None
+    report.check(c == 200 and u and u.get("role") == "ROLE_SUPER_ADMIN",
+                 f"[{db}] 服务器管理员 super/super123 登录", f"{c} {str(r)[:220]}")
+
+    region_client = Client()
+    c, r, _ = region_client.call("POST", "/api/auth/login", {
+        "username": "root", "password": "root123", "entry": "REGION", "parentId": parent_id})
+    u = (r.get("data") or {}).get("user") if isinstance(r, dict) else None
+    report.check(c == 200 and u and u.get("role") == "ROLE_REGION_ADMIN",
+                 f"[{db}] 地区管理员 root/root123 登录", f"{c} {str(r)[:220]}")
+
+    member_client = Client()
+    c, r, _ = member_client.call("POST", "/api/auth/login", {
+        "username": "admin", "password": "admin123", "entry": "MEMBER",
+        "regionCode": "ROOT_REGION", "unitCode": "ROOT_UNIT"})
+    report.check(c == 200, f"[{db}] 单位成员 admin/admin123 登录", f"{c} {str(r)[:220]}")
+
+    c, r, _ = Client().call("POST", "/api/auth/login", {
+        "username": "root", "password": "root123", "entry": "SERVER"})
+    report.check(c in (400, 403), f"[{db}] 地区管理员走服务器入口被拒绝", f"{c} {str(r)[:180]}")
+
+    c, r, _ = Client().call("POST", "/api/auth/login", {
+        "username": "super", "password": "super123", "entry": "REGION", "parentId": parent_id})
+    report.check(c in (400, 403), f"[{db}] 服务器管理员走地区入口被拒绝", f"{c} {str(r)[:180]}")
+
+    c, r, _ = region_client.call("GET", "/api/saas/region-overview")
+    ov = data_of(r) if isinstance(r, dict) else {}
+    report.check(c == 200 and ov.get("region", {}).get("code") == "ROOT_REGION" and "units" in ov,
+                 f"[{db}] 地区工作台返回本地区数据", f"{c} {str(r)[:220]}")
+
+    c, r, _ = region_client.call("GET", "/api/saas/overview")
+    report.check(c == 403, f"[{db}] 地区管理员不可访问服务器总览", f"{c}")
+
+    c, r, _ = super_client.call("GET", "/api/saas/overview")
+    report.check(c == 200, f"[{db}] 服务器管理员可访问服务器总览", f"{c}")
+
+    c, r, _ = region_client.call("GET", "/api/classes")
+    report.check(c == 200, f"[{db}] 地区管理员可进入联赛编排业务接口", f"{c} {str(r)[:160]}")
