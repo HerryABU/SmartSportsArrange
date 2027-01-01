@@ -147,6 +147,19 @@ sports:
     name: 第X届田径运动会
     location: 学校田径场
 
+  # 大语言模型助手（OpenAI 兼容 /chat/completions，SSE 流式）
+  # 默认关闭；管理员可在「系统设置 → AI 助手」覆盖 enabled/baseUrl/apiKey/model，
+  # 覆盖值存 system_config(llm_config)，无需改配置文件或重启。
+  llm:
+    enabled: false
+    base-url: http://127.0.0.1:11434/v1
+    api-key: ""
+    model: qwen2.5:7b
+    temperature: 0.3
+    max-tokens: 4096
+    timeout-seconds: 120
+    excel-max-rows: 80
+
   # 赛程自动编排（约束求解，Timefold Solver）
   schedule:
     # 约束求解时间预算（秒）。算法组合层会把它切成多份，让每个候选算法（模拟退火/禁忌搜索/

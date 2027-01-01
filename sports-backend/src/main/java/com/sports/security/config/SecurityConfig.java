@@ -137,6 +137,14 @@ public class SecurityConfig {
                         // ===== 数据一致性校验（U10/B15）：体育老师及以上 =====
                         .requestMatchers("/api/validate/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
 
+                        // ===== 大语言模型助手（流式辅助编排 / 秩序册改写 / Markdown 转 Word）=====
+                        .requestMatchers(HttpMethod.GET, "/api/llm/status", "/api/llm/prompts")
+                            .hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/llm/config", "/api/llm/prompts/**")
+                            .hasAuthority("ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/llm/**")
+                            .hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+
                         // ===== 超级管理员独有（用户管理 / 数据库迁移 / 备份 / 审计日志） =====
                         .requestMatchers("/api/system/**").hasAuthority("ROLE_SUPER_ADMIN")
                         .requestMatchers("/api/db-migration/**").hasAuthority("ROLE_SUPER_ADMIN")
