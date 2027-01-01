@@ -7,7 +7,7 @@ import com.sports.repository.user.UserRepository;
 import com.sports.saas.config.SaasProperties;
 import com.sports.saas.entity.SaasOrganization;
 import com.sports.saas.repository.SaasOrganizationRepository;
-import com.sports.saas.service.SaasAccessService;
+import com.sports.saas.service.SaasOrganizationScopeService;
 import com.sports.security.jwt.JwtUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,18 +29,14 @@ public class SaasOrganizationController {
     private final SaasOrganizationRepository orgRepository;
     private final SaasProperties properties;
     private final UserRepository userRepository;
+    private final SaasOrganizationScopeService scopeService;
 
     @GetMapping
-    @Operation(summary = "查询组织列表（超管看全部，地区看下级，单位看自己）")
+    @Operation(summary = "查询组织列表（超管看全部，地区看本地区及全部下级，单位看自己）")
     public ApiResponse<List<Map<String, Object>>> list() {
         if (!properties.isEnabled()) throw BusinessException.forbidden("SaaS 模式未启用");
-        boolean admin = isAdmin();
-        Long myOrgId = currentOrgId();
-        List<SaasOrganization> rows = admin
-                ? orgRepository.findAll()
-                : (myOrgId == null ? List.of() : orgRepository.findByParentId(myOrgId));
         List<Map<String, Object>> out = new ArrayList<>();
-        for (SaasOrganization o : rows) out.add(toMap(o));
+        for (SaasOrganization o : scopeService.visibleOrganizations()) out.add(toMap(o));
         return ApiResponse.success(out);
     }
 
@@ -86,19 +82,51 @@ public class SaasOrganizationController {
     }
 
     @PostMapping("/{id}/review")
-    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
-    @Operation(summary = "服务器管理员审核组织入驻申请")
+    @Operation(summary = "服务器管理员或所属区域管理员审核组织入驻申请")
     public ApiResponse<Map<String, Object>> review(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        if (!properties.isEnabled()) throw BusinessException.forbidden("SaaS 模式未启用");
         SaasOrganization org = orgRepository.findById(id)
                 .orElseThrow(() -> BusinessException.notFound("组织不存在"));
+        scopeService.assertCanReview(org);
         if (!SaasOrganization.STATUS_PENDING.equals(org.getStatus())) {
             throw BusinessException.badRequest("仅待审核组织可处理");
         }
         boolean approve = Boolean.parseBoolean(String.valueOf(body.getOrDefault("approve", false)));
         org.setStatus(approve ? SaasOrganization.STATUS_ACTIVE : SaasOrganization.STATUS_REJECTED);
         org.setRemark(String.valueOf(body.getOrDefault("reason", org.getRemark() == null ? "" : org.getRemark())));
+        // 审核通过时补齐组织代码与单位代码，保证与登录入口口径一致
+        if (approve) {
+            if (org.getRegionCode() == null || org.getRegionCode().isBlank()) {
+                org.setRegionCode(SaasOrganization.LEVEL_REGION.equals(org.getLevel())
+                        ? org.getCode() : org.getParentCode());
+            }
+            if (SaasOrganization.LEVEL_UNIT.equals(org.getLevel())
+                    && (org.getUnitCode() == null || org.getUnitCode().isBlank())) {
+                org.setUnitCode(org.getCode());
+            }
+        }
         orgRepository.save(org);
         return ApiResponse.success("审核已处理", toMap(org));
+    }
+
+    @PostMapping("/{id}/league")
+    @Operation(summary = "地区组织是否举办联赛（超管或本地区管理员）")
+    public ApiResponse<Map<String, Object>> league(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        if (!properties.isEnabled()) throw BusinessException.forbidden("SaaS 模式未启用");
+        SaasOrganization org = orgRepository.findById(id)
+                .orElseThrow(() -> BusinessException.notFound("组织不存在"));
+        if (!SaasOrganization.LEVEL_REGION.equals(org.getLevel())) {
+            throw BusinessException.badRequest("仅地区组织可设置联赛");
+        }
+        scopeService.assertCanManageRegion(org);
+        boolean enabled = Boolean.parseBoolean(String.valueOf(body.getOrDefault("leagueEnabled", false)));
+        org.setLeagueEnabled(enabled);
+        if (!enabled) org.setLeagueMeetId(null);
+        else if (body.get("leagueMeetId") != null) {
+            org.setLeagueMeetId(number(body.get("leagueMeetId")));
+        }
+        orgRepository.save(org);
+        return ApiResponse.success("联赛设置已保存", toMap(org));
     }
 
     private static Map<String, Object> toMap(SaasOrganization o) {

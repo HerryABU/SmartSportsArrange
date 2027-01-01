@@ -188,6 +188,10 @@ public class MeetService {
         if (body.containsKey("endDate")) m.setEndDate(dateOf(body.get("endDate"), m.getEndDate()));
         if (body.containsKey("remark")) m.setRemark(strOf(body.get("remark"), m.getRemark()));
         if (body.containsKey("active")) m.setActive(boolOf(body.get("active"), m.getActive()));
+        if (body.containsKey("regionCode")) m.setRegionCode(strOf(body.get("regionCode"), m.getRegionCode()));
+        if (body.containsKey("unitCode")) m.setUnitCode(strOf(body.get("unitCode"), m.getUnitCode()));
+        if (body.containsKey("leagueEnabled")) m.setLeagueEnabled(boolOf(body.get("leagueEnabled"), m.getLeagueEnabled()));
+        if (body.containsKey("leagueName")) m.setLeagueName(strOf(body.get("leagueName"), m.getLeagueName()));
 
         Integer edition = m.getEdition();
         String season = m.getSeason();
