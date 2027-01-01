@@ -911,17 +911,17 @@ flowchart LR
 
 ### 34. SaaS 地区导出 Exports
 
-前缀 `/api/saas/exports`，7 个端点；申请 → 审核 → 生成（同步 / 异步）→ 下载。导出包含数据库快照 + 分层日志目录 + `manifest.json`，默认有效期 14 天并自动清理。
+前缀 `/api/saas/exports`，7 个端点；脱托管链路：地区申请 → 服务器管理员审核 → 按申请组织范围生成 → 申请组织下载。导出包仅含本组织及下属单位的数据库脚本与本组织日志 + `manifest.json`，默认有效期 14 天并自动清理；服务器管理员不代申请、不下载地区数据。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
-| GET | `/api/saas/exports` | — | SA/RA/UA | 申请列表（含状态与有效期） |
-| POST | `/api/saas/exports` | Body `{format: SQLITE | MYSQL, organizationId?}` | SA/RA | 地区申请导出全部内容 |
+| GET | `/api/saas/exports` | — | SA/RA/UA | 申请列表（超管全部、地区仅本组织） |
+| POST | `/api/saas/exports` | Body `{format: SQLITE | MYSQL}` | RA | 地区申请导出自身组织范围（忽略伪造的 organizationId） |
 | POST | `/api/saas/exports/{id}/review` | Body `{approve, reason?}` | SA | 审核通过 / 驳回 |
-| POST | `/api/saas/exports/{id}/generate` | — | SA | 同步生成数据库+日志压缩包 |
+| POST | `/api/saas/exports/{id}/generate` | — | SA | 按申请组织范围同步生成数据库脚本+本组织日志压缩包 |
 | POST | `/api/saas/exports/{id}/generate-async` | — | SA | 提交异步生成任务，返回 `taskId` 供 `/api/saas/tasks/{id}` 轮询 |
-| GET | `/api/saas/exports/{id}/download` | — | SA/RA | 下载未过期压缩包 |
-| GET | `/api/saas/exports/logs` | — | SA/RA/UA | 分类日志目录与分层归档清单 |
+| GET | `/api/saas/exports/{id}/download` | — | RA | 申请组织下载未过期压缩包（其他组织与超管均拒绝） |
+| GET | `/api/saas/exports/logs` | — | SA/RA/UA | 日志清单（超管全量分层归档，地区仅本组织相关日志行） |
 
 ---
 
@@ -933,7 +933,7 @@ flowchart LR
 |------|------|------|------|------|
 | GET | `/api/saas/onboarding/capabilities` | — | SA/RA/UA | 查询当前数据库是否允许入驻上传 |
 | GET | `/api/saas/onboarding` | — | SA/RA/UA | 入驻申请与扫描摘要列表 |
-| POST | `/api/saas/onboarding` | multipart `{file, organizationCode, organizationName?, contact?}` | SA/RA | 上传压缩包并执行安全扫描 |
+| POST | `/api/saas/onboarding` | multipart `{file, organizationCode, organizationName?, contact?}` | RA | 地区托管自身组织代码的数据库压缩包并执行安全扫描（其他组织代码拒绝） |
 | POST | `/api/saas/onboarding/{id}/review` | Body `{approve, reason?}` | SA | 审核通过后按白名单重打包归档 |
 
 ---

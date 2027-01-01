@@ -48,8 +48,8 @@ nohup java -jar sports-3.2.0.jar --app.port=8899 > app.log 2>&1 &
 - **只升不降**：远端版本严格高于本地 jar 时才下载替换，避免把本地新版回退到旧 Release；
 - **先备份后替换**：旧 jar 备份到 `data/updates/backup/`，下载包与替换脚本在 `data/updates/`；
 - **失败不阻断启动**：离线、GitHub 限流或代理异常只输出一行提示，继续用本地 jar 启动；
-- **关闭开关**：在 `data/app-config.json` 设 `"autoUpdate": false`，或在「系统设置 → 检查更新」关闭；
-- **界面更新**：超管登录后进入「系统设置 → 检查更新」可手动检查、下载、一键安装并自动重启；
+- **关闭开关**：在 `data/app-config.json` 设 `"autoUpdate": false`；
+- **更新接口**：`/api/system/update/**` 仅服务器管理员可调用，前端所有角色不展示检查更新入口；
 - **自定义源 / 代理**：后端可在 `application.yml` 配 `sports.update.{enabled,repo,api-url,proxy}`；启动脚本支持 `SPORTS_UPDATE_API_URL` 环境变量（内网镜像或离线验证）。
 
 ### 🔄 更换服务端口与绑定地址（优先级从高到低）
