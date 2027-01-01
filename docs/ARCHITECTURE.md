@@ -159,7 +159,8 @@ sports/
 │   └── src/
 │       ├── views/teacher/    # schedule / result / setup / system 四域，域内 components/ 放子面板
 │       ├── components/       # common / guide / security / update / markdown / excel / orderbook
-│       ├── composables/      # schedule / settings 领域逻辑
+│       ├── composables/      # schedule / settings / events（core、dialogs）领域逻辑
+│       ├── types/            # 前后端共享视图类型（event.ts）
 │       └── help/             # 程序内说明书 Markdown 源文件（Cherry Markdown 渲染）
 ├── sports-ai/                # 训练侧 Python + PyTorch（不进 jar 构建）
 ├── docs/                     # 文档（含 DIAGRAMS.md 图表集）
