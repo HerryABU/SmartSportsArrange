@@ -71,8 +71,8 @@ public class ParadeScore {
     @JoinColumn(name = "meet_id")
     private SportsMeet meet;
 
-    /** 该班级入场式名次（可选，录入时可按分数自动排） */
-    @Column
+    /** 该班级入场式名次（可选，录入时可按分数自动排）；rank 是 MySQL 8 保留字，需按方言引用列名 */
+    @Column(name = "`rank`")
     private Integer rank;
 
     @Column(length = 255)
