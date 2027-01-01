@@ -21,7 +21,20 @@ trap cleanup EXIT
 
 if [ ! -f "$JAR" ]; then echo "FAIL: jar 不存在 $JAR"; exit 9; fi
 if [ ! -f "$REAL_DB" ]; then echo "FAIL: 真实库不存在 $REAL_DB"; exit 9; fi
-MD5_BEFORE=$(md5sum "$REAL_DB" | awk '{print $1}')
+# WAL 模式下主库 md5 会因自动 checkpoint 变化，改用业务数据指纹校验真实库零污染
+db_fingerprint() {
+  python3 -c '
+import json,sqlite3,sys
+c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
+tables=["sports_meet","class_info","athlete","event","venue","registration","result","arrangement","event_schedule","sys_user"]
+fp={t:c.execute("SELECT COUNT(*) FROM "+t).fetchone()[0] for t in tables}
+row=c.execute("SELECT password FROM sys_user WHERE username=?",("admin",)).fetchone()
+fp["admin_hash"]=row[0] if row else ""
+c.close()
+print(json.dumps(fp,sort_keys=True))
+' "$1"
+}
+FP_BEFORE=$(db_fingerprint "$REAL_DB")
 
 echo "== 全链条端到端检查 (端口 $PORT) =="
 mkdir -p "$RUN/data/logs"
@@ -56,11 +69,11 @@ sleep 5
 python3 "$ROOT/scripts/check_full_chain_http.py" "http://127.0.0.1:$PORT" "$RUN/sports_meet.db" || RC=1
 node "$ROOT/scripts/check_full_chain_browser.cjs" "http://127.0.0.1:$PORT" || RC=1
 
-MD5_AFTER=$(md5sum "$REAL_DB" | awk '{print $1}')
-if [ "$MD5_BEFORE" != "$MD5_AFTER" ]; then
-  echo "FAIL: 真实库被改动 ($MD5_BEFORE -> $MD5_AFTER)"; RC=1
+FP_AFTER=$(db_fingerprint "$REAL_DB")
+if [ "$FP_BEFORE" != "$FP_AFTER" ]; then
+  echo "FAIL: 真实库业务数据被改动 ($FP_BEFORE -> $FP_AFTER)"; RC=1
 else
-  echo "  PASS 真实库 md5 未变化 ($MD5_BEFORE)"
+  echo "  PASS 真实库业务指纹未变化 ($FP_BEFORE)"
 fi
 echo "== 全链条检查结束 RC=$RC，隔离目录 $RUN =="
 exit $RC

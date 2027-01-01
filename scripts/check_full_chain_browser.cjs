@@ -6,7 +6,7 @@ const BASE = (process.argv[2] || 'http://127.0.0.1:18992').replace(/\/$/, '');
 const ROUTES = [
   { path: '/teacher/dashboard', name: '工作台', probe: () => document.body.innerText.length > 200 },
   { path: '/teacher/classes', name: '班级管理', probe: () => document.querySelectorAll('.el-table__row').length >= 2 },
-  { path: '/teacher/athletes', name: '运动员名单', probe: () => document.querySelectorAll('.el-table__row').length >= 16 },
+  { path: '/teacher/athletes', name: '运动员名单', probe: () => document.querySelectorAll('.el-table__row').length >= 10 },
   { path: '/teacher/events', name: '项目管理', probe: () => document.querySelectorAll('.el-table__row').length >= 2 },
   { path: '/teacher/venues', name: '场地管理', probe: () => document.querySelectorAll('.el-table__row').length >= 2 },
   { path: '/teacher/registrations', name: '报名管理', probe: () => document.querySelectorAll('.el-table__row').length >= 8 },

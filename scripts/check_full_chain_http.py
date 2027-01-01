@@ -43,14 +43,15 @@ class Client:
         handlers = [urllib.request.HTTPCookieProcessor(self.jar)] if with_cookie else []
         self.opener = urllib.request.build_opener(*handlers)
 
-    def call(self, method, path, body=None, headers=None, raw=False):
+    def call(self, method, path, body=None, headers=None, raw=False, raw_body=False):
         hdr = {"X-Requested-With": "XMLHttpRequest"}
         if headers:
             hdr.update(headers)
         data = None
         if body is not None:
-            data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-            hdr["Content-Type"] = "application/json"
+            data = body if (raw_body or isinstance(body, bytes)) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+            if "Content-Type" not in hdr:
+                hdr["Content-Type"] = "application/json"
         req = urllib.request.Request(BASE + path, data=data, headers=hdr, method=method)
         try:
             with self.opener.open(req, timeout=90) as resp:
@@ -78,7 +79,7 @@ class Client:
         ).encode("utf-8") + content + f"\r\n--{boundary}--\r\n".encode("utf-8")
         return self.call("POST", path, body, headers={
             "Content-Type": f"multipart/form-data; boundary={boundary}"
-        })
+        }, raw_body=True)
 
 
 def data_of(res):
