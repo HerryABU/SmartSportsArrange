@@ -37,11 +37,8 @@
             <el-select v-model="arrangeConfig.ruleConfig.styleRule" style="width: 200px">
               <el-option v-for="r in styleRules" :key="r.id" :label="r.label" :value="r.id" />
             </el-select>
-            <el-button size="small" type="danger" plain @click="$emit('use-ai-style')" style="margin-left: 8px">AI 模式</el-button>
             <span class="rule-desc">{{ styleRuleDesc }}</span>
           </el-form-item>
-          <el-alert v-if="aiStyleHint" type="info" show-icon :closable="false"
-                    :title="aiStyleHint" style="margin: -4px 0 12px" />
           <el-form-item label="同班尽量不同组">
             <el-switch v-model="arrangeConfig.ruleConfig.preferDiffHeat" active-color="#13ce66"
               :disabled="arrangeConfig.ruleConfig.styleRule === 'snake'" />
@@ -78,7 +75,6 @@ defineProps({
   arrangeConfig: { type: Object, required: true },
   styleRules: { type: Array, default: () => [] },
   styleRuleDesc: { type: String, default: '' },
-  aiStyleHint: { type: String, default: '' },
   gradeOptions: { type: Array, default: () => [] },
   arranging: { type: Boolean, default: false }
 })

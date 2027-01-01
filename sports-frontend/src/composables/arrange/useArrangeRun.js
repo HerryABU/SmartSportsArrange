@@ -50,38 +50,6 @@ async function loadArrangeStyles() {
   }
 }
 
-// ---- AI 模式（道次编排）：切到「AI 派遣」款型，并如实告知模型是否就绪 ----
-// 只换「谁先派」（模型给出的派遣优先级），分组/分道的既有规则不变，因此不会破坏硬约束校验。
-const aiStyleReady = ref(false)
-const aiStyleHint = computed(() => {
-  if (arrangeConfig.ruleConfig.styleRule !== 'ai') return ''
-  return aiStyleReady.value
-    ? 'AI 派遣款型已生效：按模型输出的派遣优先级依次落位（模型不可用时自动回退成绩种子）'
-    : 'AI 派遣款型已生效，但模型当前未就绪，本次编排将自动回退成绩种子'
-})
-
-async function refreshAiAvailability() {
-  try {
-    const st = (await request.get('/api/ai/status')) || {}
-    const d = st?.data ?? st
-    aiStyleReady.value = !!(d?.laneAdvisorAvailable || d?.models?.laneAdvisorAvailable || d?.models?.laneAdvisor?.loaded)
-  } catch {
-    aiStyleReady.value = false
-  }
-}
-
-function useAiStyle() {
-  arrangeConfig.ruleConfig.styleRule = 'ai'
-  refreshAiAvailability()
-  ElMessage.success('已切换为「AI 派遣」款型：点「开始编排」即按模型输出的派遣优先级排道')
-}
-
-/** 工具条「AI 模式」：切款型 + 打开既有编排弹窗（复用同一条编排链路，不另造流程） */
-function useAiArrangeMode() {
-  useAiStyle()
-  showArrangeDialog()
-}
-
 // ----  款型持久化：记住上次选的款型 ----
 // 已保存的编排规则快照（写回时合并，避免覆盖其它规则项——后端 saveArrangeRule 是整份替换）
 let savedArrangeRule = null
@@ -204,8 +172,7 @@ const exportSheet = async () => {
   return {
     dialogVisible, arranging, previewData,
     arrangeConfig, styleRules, styleRuleDesc,
-    aiStyleReady, aiStyleHint,
-    loadArrangeStyles, refreshAiAvailability, useAiStyle, useAiArrangeMode,
+    loadArrangeStyles,
     initArrangeRule, showArrangeDialog, executeArrange, previewArrange, exportSheet
   }
 }

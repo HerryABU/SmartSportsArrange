@@ -30,8 +30,6 @@ const meetForm = reactive({
   // 兼项缓冲分钟（后端 ruleConflictBufferMinutes）：原来前端硬编码 15、后端无入口，
   // 调大 = 兼项避让更保守（留更多赶场时间），调小 = 赛程更紧凑。
   conflictBufferMinutes: 15,
-  // AI 自对抗轮数（后端 aiAdversarialRounds，仅 AI 模式生效）：轮数越多方案越优、耗时越长。
-  aiAdversarialRounds: 3,
   gradeOrder: [],
   dayConfigs: [
     { day: 1, date: '', extraMinutes: 0, slots: [{ ...emptySlot }, { key: 'PM', name: '下午', start: '14:00', end: '17:30' }] },
@@ -182,8 +180,7 @@ async function commitEventOrder() {
   reordering.value = true
   try {
     await request.put('/system/meet-schedule', buildMeetSchedulePayload())
-    // 拖拽改序后重排：沿用当前模式（AI 模式下跑 AI 派遣款型，与用户所选一致），
-    // 不再写死 rule —— 否则「AI 模式改完顺序一点重排就退回规则模式」，模式选择形同虚设
+    // 拖拽改序后重排：沿用当前编排模式
     await request.post('/schedule/auto', deps.arrangePayload())
     await deps.loadConflicts()
     ElMessage.success('顺序已调整，已按新顺序重新编排并检测兼项冲突')

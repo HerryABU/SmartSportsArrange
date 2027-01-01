@@ -7,32 +7,25 @@
           <span class="hint">先配置运动会日期/时段/年级顺序，再一键生成赛程（径赛串行、田赛并行）</span>
         </div>
         <div class="toolbar-right">
-          <!-- U39/B36：规则模式 / 优化模式 / AI 模式 切换（三级求解梯度的最低层 vs 全链路求解 vs 全 AI 编排） -->
+          <!-- 规则模式 / 优化模式 切换 -->
           <el-tooltip placement="top" effect="light">
             <template #content>
               <div style="max-width: 360px; line-height: 1.7">
-                <b>规则模式</b>：确定性规则编排（蛇形分组 + 固定分道 + 时间栅格顺序放置），毫秒级出结果、完全可复现、参数透明可解释——与豪杰/索美同级<br/>
-                <b>优化模式</b>：Timefold 约束求解 + 遗传算法 + 大邻域搜索，权衡兼项冲突与场地利用率，秒级出更优方案——本项目独有<br/>
-                <b>AI 模式</b>：在优化链之上再跑 <b>ONNX 全本地推理</b>——算法选择器判「硬解 / 取消」、冲突簇 GNN 给单元定着色优先级、
-                推理时自对抗（生成器 G↔判别器 D 多轮博弈择优）、道次由 AI 派遣款型排布，并回传可解性诊断与 AI 自检报告；
-                模型缺失自动降级为优化模式，不会编排失败<br/>
-                三种模式都经过同一套自检（场地重叠 / 赶场 / 漏排）与下界 gap 评估
+                <b>规则模式</b>：确定性规则编排（蛇形分组 + 固定分道 + 时间栅格顺序放置），毫秒级出结果、完全可复现、参数透明可解释<br/>
+                <b>优化模式</b>：Timefold 约束求解 + 遗传算法 + 大邻域搜索，权衡兼项冲突与场地利用率，秒级出更优方案<br/>
+                两种模式都经过同一套自检（场地重叠 / 赶场 / 漏排）与下界 gap 评估
               </div>
             </template>
             <el-radio-group :model-value="arrangeMode" size="default" class="mode-switch" @change="$emit('update:arrangeMode', $event)">
               <el-radio-button value="rule">规则模式</el-radio-button>
               <el-radio-button value="optimize">优化模式</el-radio-button>
-              <!-- 无 onnx 模型时（CI / 仓库默认源码包）后端 aiAvailable=false，AI 模式置灰不可用 -->
-              <el-radio-button value="ai" :disabled="!aiAvailable" :class="{ 'is-ai-mode': true }">
-                AI 模式<span v-if="!aiAvailable" style="font-size:11px">（模型未就绪）</span>
-              </el-radio-button>
             </el-radio-group>
           </el-tooltip>
           <el-button v-if="arrangeMode === 'rule'" :icon="Operation" @click="$emit('open-rule-params')">规则参数</el-button>
           <el-button :icon="Setting" @click="$emit('open-meet-config')">运动会日程配置</el-button>
           <el-button :icon="Calendar" @click="$emit('open-protection')">规避时间</el-button>
           <el-button type="primary" :icon="MagicStick" data-guide="schedule-auto" @click="$emit('auto-schedule')">
-            {{ arrangeMode === 'rule' ? '按规则编排' : (arrangeMode === 'ai' ? 'AI 智能编排' : '一键编排赛程') }}
+            {{ arrangeMode === 'rule' ? '按规则编排' : '一键编排赛程' }}
           </el-button>
           <el-button type="success" :icon="Download" @click="$emit('export-sheet')" :disabled="!itemsLength">导出赛程表</el-button>
           <el-button type="warning" :icon="RefreshLeft" @click="$emit('clear-all')" :disabled="!itemsLength">清空</el-button>
@@ -89,21 +82,8 @@
           </template>
         </el-tag>
         <span v-if="lastArrangeMode === 'rule'" style="margin-left: 8px; font-size: 12px; color: #909399">
-          想要更优的兼项规避与场地利用率？切换「优化模式 / AI 模式」重新编排
+          想要更优的兼项规避与场地利用率？切换「优化模式」重新编排
         </span>
-        <!-- AI 模式专属：把「模型到底跑了没有 / 博弈了几轮 / 候选方案是否更优」如实回显，
-             避免「点了 AI 模式其实静默回退规则」却看不出来（模型缺失时后端会降级并写在 note 里）。 -->
-        <template v-if="lastMode === 'ai' && lastAiReport">
-          <el-tag size="small" :type="lastAiReport.adversarial === 'enabled' ? 'danger' : 'info'" effect="plain"
-                  style="margin-left: 8px">
-            AI 自对抗：{{ lastAiReport.adversarial === 'enabled'
-              ? `${lastAiReport.roundsUsed || 0} 轮 · D 分 ${lastAiReport.dScore} · 候选冲突 ${lastAiReport.conflict}${lastAiReport.improved ? '（优于单次生成）' : ''}`
-              : (lastAiReport.adversarial === 'error' ? '执行异常' : '不可用（已降级）') }}
-          </el-tag>
-          <span v-if="lastAiReport.note" style="margin-left: 8px; font-size: 12px; color: #909399">
-            {{ lastAiReport.note }}
-          </span>
-        </template>
         <!-- 精修链可观测性：后端 algorithmPortfolio 里有没有 ga/lns/mnsa/alns/fixopt 回执，
              直接反映「精修链是不是真的跑了」。曾在生产环境整轮没跑（调参在构造期被读成 0），
              页面却毫无异常 —— 所以这里必须显式回显，不能只在「有数据时」才展示。 -->
@@ -147,12 +127,10 @@ import { MagicStick, Download, RefreshLeft, Setting, Calendar, Operation } from 
 
 defineProps({
   arrangeMode: { type: String, default: 'optimize' },
-  aiAvailable: { type: Boolean, default: false },
   itemsLength: { type: Number, default: 0 },
   arrangeProgress: { type: Object, default: () => ({}) },
   lastFeasibility: { type: Object, default: null },
   lastArrangeMode: { type: String, default: '' },
-  lastAiReport: { type: Object, default: null },
   lastMode: { type: String, default: '' },
   lastRuleInfo: { type: Object, default: null },
   lastPortfolio: { type: Object, default: null },
@@ -177,7 +155,7 @@ defineEmits([
 .toolbar-right { display: flex; gap: 8px; flex-wrap: wrap; }
 .mode-switch { margin-right: 4px; }
 .mode-switch :deep(.el-radio-button__inner) { font-weight: 600; }
-/* AI 模式：紫红色，与「规则/优化」的蓝绿区分开，一眼能看出走的是 ONNX 本地推理链路 */
+/* 模式切换 */
 .mode-switch :deep(.el-radio-button.is-ai-mode .el-radio-button__inner) {
   background: linear-gradient(135deg, #7c3aed, #c026d3);
   border-color: var(--accent-violet-text);

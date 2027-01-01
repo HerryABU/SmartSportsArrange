@@ -78,19 +78,6 @@
               <el-tag v-else type="warning" size="large" effect="plain" round>未编排</el-tag>
             </div>
             <div class="toolbar-right">
-              <!-- AI 模式：与赛程编排页「规则 / 优化 / AI」三档一致；这里直接作用于道次（分组/分道）编排 -->
-              <el-tooltip placement="bottom" effect="light">
-                <template #content>
-                  <div style="max-width: 320px; line-height: 1.7">
-                    <b>AI 模式</b>：由 ONNX 模型（<code>lane_advisor.onnx</code>）输出<b>派遣优先级</b>来代替成绩种子，
-                    再走既有的蛇形/班级均衡分组——只换「谁先派」，不换「怎么分」。<br/>
-                    模型缺失或加载失败时自动回退成绩种子，编排照常出结果。
-                  </div>
-                </template>
-                <el-button type="danger" @click="useAiArrangeMode" :icon="MagicStick" :disabled="!aiStyleReady">
-                  AI 模式<span v-if="!aiStyleReady" style="font-size:11px">（模型未就绪）</span>
-                </el-button>
-              </el-tooltip>
               <el-button-group>
                 <el-button type="primary" data-guide="arrange-auto" @click="showArrangeDialog" :icon="MagicStick">
                   执行编排
@@ -242,9 +229,9 @@
     <!-- 编排配置对话框 -->
     <!-- 编排配置 / 裁判调整 / 自检报告 / 预留空位 对话框（逻辑在 composables/arrange/） -->
     <ArrangeConfigDialog v-model="dialogVisible" :arrange-config="arrangeConfig"
-      :style-rules="styleRules" :style-rule-desc="styleRuleDesc" :ai-style-hint="aiStyleHint"
+      :style-rules="styleRules" :style-rule-desc="styleRuleDesc"
       :grade-options="gradeOptions" :arranging="arranging"
-      @use-ai-style="useAiStyle" @execute="executeArrange" />
+      @execute="executeArrange" />
 
     <ArrangeRefereeDialog v-model="refereeDialogVisible" :referee-assignments="refereeAssignments"
       :referee-edit-items="refereeEditItems" :all-referees="allReferees"
@@ -317,8 +304,7 @@ const {
 const {
   dialogVisible, arranging, previewData,
   arrangeConfig, styleRules, styleRuleDesc,
-  aiStyleReady, aiStyleHint,
-  loadArrangeStyles, refreshAiAvailability, useAiStyle, useAiArrangeMode,
+  loadArrangeStyles,
   initArrangeRule, showArrangeDialog, executeArrange, previewArrange, exportSheet
 } = run
 

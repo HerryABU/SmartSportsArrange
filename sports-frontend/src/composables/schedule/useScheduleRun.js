@@ -116,24 +116,6 @@ function actionSummary (actions) {
 // U39/B36：编排模式（rule=规则模式，确定性毫秒级；optimize=优化模式，Timefold+GA+LNS）。
 // 记忆到 localStorage：用户上次的选择在下次登录后保持，避免误用不期望的模式
 const arrangeMode = ref(localStorage.getItem('spt.arrangeMode') || 'optimize')
-// AI 模式可用性：由后端 /api/ai/status 的聚合开关 aiAvailable 决定。
-// 源码包不含 *.onnx 时为 false → AI 模式置灰；探测失败一律按不可用处理（保守，避免灰条点了报错）。
-const aiAvailable = ref(false)
-async function loadAiAvailability() {
-  try {
-    const st = (await request.get('/api/ai/status')) || {}
-    const d = st?.data ?? st
-    aiAvailable.value = !!d?.aiAvailable
-  } catch {
-    aiAvailable.value = false
-  }
-  // 上次若选了 AI 模式，但本次环境无模型 → 自动回退优化模式，避免进来就卡在灰色 AI 上
-  if (!aiAvailable.value && arrangeMode.value === 'ai') {
-    arrangeMode.value = 'optimize'
-    localStorage.setItem('spt.arrangeMode', 'optimize')
-  }
-}
-
 // ---------------------------------------------------------------------------
 // 规划层预演：秒级回答「排不排得下、卡在哪」，**只读不落库**
 // 后端 /api/schedule/plan 走确定性启发 + 前向剪枝 + 局部回退，
@@ -216,7 +198,6 @@ function arrangePayload() {
   const payload = {
     mode: arrangeMode.value,
     ruleConflictBufferMinutes: deps.meetForm.conflictBufferMinutes,
-    aiAdversarialRounds: deps.meetForm.aiAdversarialRounds,
   }
   if (arrangeMode.value === 'rule') {
     Object.assign(payload, {
@@ -234,13 +215,9 @@ function onArrangeModeChange() {
 }
 // 最近一次编排的模式回显（来自后端结果，防止前后端认知漂移）
 const lastArrangeMode = ref('')
-// 最近一次 AI 模式的自对抗自检报告（来自后端 aiReport，若模型不可用则为空）
-const lastAiReport = ref(null)
-// 本次编排实际生效的模式（后端回显），用于 AI 报告的条件展示
-const lastMode = computed(() => lastArrangeMode.value || '')
-/** 模式 → 中文名（三态：rule / optimize / ai） */
+/** 模式 → 中文名（rule / optimize） */
 function modeLabel(m) {
-  return m === 'rule' ? '规则模式' : (m === 'ai' ? 'AI 模式' : '优化模式')
+  return m === 'rule' ? '规则模式' : '优化模式'
 }
 // 最近一次规则编排的观测信息（algorithmPortfolio.rule）
 const lastRuleInfo = ref(null)
@@ -280,7 +257,6 @@ const portfolioFeatures = computed(() => {
 const realRefine = computed(() => (lastPortfolio.value && lastPortfolio.value.realConflictRefine) || null)
 
 /** 主 MoE 的介入情况（是否真的用它给出的优先级重排了求解初始顺序） */
-const primaryMoe = computed(() => (lastPortfolio.value && lastPortfolio.value.primaryMoe) || null)
 
 /** 数值/字符串统一格式化（分数变化形如 "12.5 → 11.8"） */
 function fmtCell(v) {
@@ -305,7 +281,6 @@ async function doAutoSchedule() {
     // 模式回显（以服务端为准）
     lastArrangeMode.value = res.mode || arrangeMode.value
     lastRuleInfo.value = res.algorithmPortfolio?.rule || null
-    lastAiReport.value = res.aiReport || res.algorithmPortfolio?.aiReport || null
     // 算法组合观测全量留存（精修链有没有跑、跑了有没有改进，看这一份）
     lastPortfolio.value = res.algorithmPortfolio || null
     // B06/U05：编排响应本身已带 conflicts，直接用，省一次往返
@@ -375,17 +350,16 @@ async function clearAll() {
   function applyRunResult (res) {
     lastArrangeMode.value = res.mode || arrangeMode.value
     lastRuleInfo.value = res.algorithmPortfolio?.rule || null
-    lastAiReport.value = res.aiReport || res.algorithmPortfolio?.aiReport || null
     lastPortfolio.value = res.algorithmPortfolio || null
   }
 
   return {
     arranging, arrangeProgress, lastFeasibility,
-    arrangeMode, aiAvailable, loadAiAvailability, onArrangeModeChange,
+    arrangeMode, onArrangeModeChange,
     showRuleParams, ruleDecisionsOpen, ruleParams, arrangePayload,
-    lastArrangeMode, lastAiReport, lastMode, modeLabel, lastRuleInfo,
+    lastArrangeMode, modeLabel, lastRuleInfo,
     lastPortfolio, algoDialog, refineChain, refineChainOn,
-    portfolioFeatures, realRefine, primaryMoe, fmtCell,
+    portfolioFeatures, realRefine, fmtCell,
     conflictKindLabel, actionSummary,
     planDialog, planResult, planLoading, planOpts, doPlanPreview, applyExtraMinutes,
     doAutoSchedule, applyRunResult, clearAll,

@@ -1,9 +1,9 @@
 <template>
   <div class="schedule-page" v-loading="loading">
     <ScheduleResultBar
-      :arrange-mode="arrangeMode" :ai-available="aiAvailable" :items-length="items.length"
+      :arrange-mode="arrangeMode" :items-length="items.length"
       :arrange-progress="arrangeProgress" :last-feasibility="lastFeasibility"
-      :last-arrange-mode="lastArrangeMode" :last-ai-report="lastAiReport" :last-mode="lastMode"
+      :last-arrange-mode="lastArrangeMode"
       :last-rule-info="lastRuleInfo" :last-portfolio="lastPortfolio" :refine-chain-on="refineChainOn"
       :rule-decisions-open="ruleDecisionsOpen" @update:ruleDecisionsOpen="v => { ruleDecisionsOpen = v }"
       :conflict-kind-label="conflictKindLabel" :action-summary="actionSummary" :mode-label="modeLabel"
@@ -155,12 +155,6 @@
           </el-descriptions-item>
           <el-descriptions-item label="收敛判定">
             {{ lastPortfolio.converged ? '已收敛（连续多趟无改进）' : '未触发收敛判据' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="主 MoE 初始顺序">
-            <span v-if="primaryMoe && primaryMoe.applied">
-              已应用（{{ primaryMoe.units }} 个单元 · 建议下一步 {{ primaryMoe.style }}）
-            </span>
-            <span v-else>未应用<template v-if="primaryMoe && primaryMoe.reason">（{{ primaryMoe.reason }}）</template></span>
           </el-descriptions-item>
         </el-descriptions>
 
@@ -559,12 +553,6 @@
             <span class="hint">同一运动员两个项目之间至少间隔多久；调大更保守、调小更紧凑</span>
           </div>
         </el-form-item>
-        <el-form-item v-if="arrangeMode === 'ai'" label="AI 对抗轮数">
-          <div style="display:flex;align-items:center;gap:12px;width:100%">
-            <el-input-number v-model="meetForm.aiAdversarialRounds" :min="1" :max="10" />
-            <span class="hint">仅 AI 模式生效：生成→精修→评判→择优的轮数，越多越优但越慢</span>
-          </div>
-        </el-form-item>
         <el-form-item label="年级出场顺序">
           <div style="width:100%">
             <el-switch v-model="useCustomOrder" inline-prompt active-text="自定义顺序" inactive-text="跟随年级设置"
@@ -921,11 +909,11 @@ const {
 
 const {
   arranging, arrangeProgress, lastFeasibility,
-  arrangeMode, aiAvailable, loadAiAvailability, onArrangeModeChange,
+  arrangeMode, onArrangeModeChange,
   showRuleParams, ruleDecisionsOpen, ruleParams, arrangePayload,
-  lastArrangeMode, lastAiReport, lastMode, modeLabel, lastRuleInfo,
+  lastArrangeMode, modeLabel, lastRuleInfo,
   lastPortfolio, algoDialog, refineChain, refineChainOn,
-  portfolioFeatures, realRefine, primaryMoe, fmtCell,
+  portfolioFeatures, realRefine, fmtCell,
   conflictKindLabel, actionSummary,
   planDialog, planResult, planLoading, planOpts, doPlanPreview, applyExtraMinutes,
   doAutoSchedule, clearAll, stopProgressPolling
@@ -1086,7 +1074,6 @@ function isNonFinish(t) {
 onMounted(() => {
   fetchList()
   fetchEvents()
-  loadAiAvailability()
   loadVenueCodes()
   loadResultEventIds()
   loadCooccurrence(true)
