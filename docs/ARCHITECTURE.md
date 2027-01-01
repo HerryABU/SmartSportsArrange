@@ -9,7 +9,7 @@
 | 层次 | 组件 | 版本 |
 |------|------|:----:|
 | 语言 | Java | 21 LTS |
-| 框架 | Spring Boot | 3.4.5 |
+| 框架 | Spring Boot | 4.2 |
 | 安全 | Spring Security + JWT (jjwt) | 6.x / 0.12.6 |
 | ORM | Spring Data JPA + Hibernate | 6.6 |
 | 约束求解 | Timefold Solver（构造启发式 + 禁忌/迟接受/模拟退火） | 2.6.0 |
@@ -33,7 +33,7 @@
                            │ HTTP / JWT（相对路径 + 智能前缀推断）
 ┌──────────────────────────▼───────────────────────────────┐
 │                     后端服务层                            │
-│              Spring Boot 3.4 / Java 21                   │
+│              Spring Boot 4.2 / Java 21                   │
 │   Spring MVC │ Spring Security │ Spring Data JPA │ AOP   │
 │   编排算法（规则模式 + Timefold/GA/LNS/MNSA/ALNS/FixOpt）  │
 │   AI 编排核心（ONNX Runtime：选择器/GNN/GAN/道次 AI）      │

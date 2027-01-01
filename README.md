@@ -1,6 +1,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Java-21+-E76F00?style=flat&logo=openjdk" alt="Java">
-  <img src="https://img.shields.io/badge/Spring%20Boot-3.4.5-6DB33F?style=flat&logo=springboot" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?style=flat&logo=springboot" alt="Spring Boot">
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat&logo=vuedotjs" alt="Vue">
   <img src="https://img.shields.io/badge/Element%20Plus-2.14-409EFF?style=flat" alt="Element Plus">
   <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-003B57?style=flat&logo=sqlite" alt="DB">
@@ -11,7 +11,7 @@
 <h1 align="center">🏃 运动会智能编排系统</h1>
 
 <p align="center">
-  <strong>SmartSportsArrange · Spring Boot 3.4 + Vue 3 + Element Plus</strong><br>
+  <strong>SmartSportsArrange · Spring Boot 4.2 + Vue 3 + Element Plus</strong><br>
   多角色协作 · 零配置建站 · 数据库热迁移 · 三级求解 + AI 编排 · 全流程 Excel 化
 </p>
 
@@ -19,12 +19,12 @@
 
 ## ✨ 项目简介
 
-基于 **Spring Boot 3.4 + Vue 3 + Element Plus** 的全栈运动会管理系统。支持**超级管理员 / 体育老师 / 班主任 / 裁判 / 学生**多角色协作，覆盖**建站向导 → 班级名单导入 → 运动会报名 → 智能分组编排 → 赛程编排 → 成绩录入 → 排名积分 → 报表导出**全流程。
+基于 **Spring Boot 4.2 + Vue 3 + Element Plus** 的全栈运动会管理系统。支持**超级管理员 / 体育老师 / 班主任 / 裁判 / 学生**多角色协作，覆盖**建站向导 → 班级名单导入 → 运动会报名 → 智能分组编排 → 赛程编排 → 成绩录入 → 排名积分 → 报表导出**全流程。
 
 核心亮点：
 
 - ⚙️ **零配置建站**：首次启动进入可视化安装向导（参考 WordPress / Discuz 体验），配置站点、数据库、管理员账号后即装即用
-- 🔀 **数据库热迁移**：SQLite ↔ MySQL ↔ PostgreSQL 在线切换，**全程无需重启服务**
+- 🔀 **数据库热迁移**：SQLite ↔ MySQL ↔ PostgreSQL 在线切换，**全程无需重启服务**；三库共用同一套表结构（业务唯一约束均含 `meet_id`，届内唯一），旧库在启动时自动迁移补全约束，迁移向导按目标库类型映射列、自增主键与序列
 - ⬆️ **GitHub Release 自动更新**：启动脚本自动查询 GitHub 最新正式版并拉取 `sports-<version>.jar`（只升不降、自动备份旧包、网络异常不阻断启动）；界面「系统设置 → 检查更新」可一键检查 / 下载 / 安装并自动重启
 - 🔐 **HttpOnly Cookie 认证 + 异常登录检测**：JWT 仅经 `HttpOnly; SameSite=Lax` Cookie 传递（JS 读不到明文令牌），Cookie 写请求强制 CSRF 校验头，登出 / 刷新 / 改密 / 禁用即时吊销会话；首次登录建立基线，新浏览器 / 系统 / 设备自动判异常并提醒本人与超管
 - 🧮 **三级求解梯度 + AI 档**：规则模式（确定性规则引擎，毫秒级） ↔ 优化模式（Timefold 约束求解 + GA/LNS/MNSA/ALNS/Fix-and-Optimize 精修链），前端再可选 **AI 模式**（优化链之上叠加 ONNX 全本地推理：算法选择器 + 冲突簇 GNN + 推理时自对抗 + AI 派遣道次），一键三档切换，**向下完全兼容竞品规则、向上独占求解与 AI 能力**
@@ -35,7 +35,7 @@
 - 📊 **编排进度可见**：长链路编排走「异步提交 + 进度轮询」，前端展示阶段文案与百分比进度条，不再干等转圈
 - 🧭 **规划层预演（秒级回答「排不排得下、卡在哪」）**：确定性启发打底 + 前向剪枝 + 局部回退，**只读不落库**，返回加权代价分解、排不下的单元清单与节点扩展/回退/修复/重启诊断。对**结构性断裂**（同组跨天且当天容量腾不出空间）直接给出「**给第 X 天 +N 分钟**」建议并可一键填进日程配置 —— 把「排不出来」变成可执行决策。比较口径是**加权代价**（未排 / 兼项撞 / 超占 / 道次撞 / 碎块 / 工期），不再只看未排数
 - 🌐 **反向代理 / 内网穿透友好**：前端采用 hash 路由（`/#/...`），服务器永远只收到 `/` 或 `/sportmg/`，**cpolar / ngrok 子域隧道、nginx 子路径帽子均开箱即用**，无需任何重写规则，彻底规避深链刷新白屏
-- 📥 **多表导入可视化重解析**：一次选中多张表（一个工作簿多 Sheet，或一次多个 .xlsx）后，**逐表指定类型、逐列把 Excel 表头点选到目标字段、逐表勾选是否导入**，改完即按这份指定**重新解析**（不再沿用首次的自动猜测结果），并可展开**原始网格数据**逐格核对（列名 / 样例值 / 类型判定一目了然），确认无误再落库
+- 📥 **多表导入可视化重解析**：一次选中多张表（一个工作簿多 Sheet，或一次多个 .xlsx）后，**逐表指定类型、逐列把 Excel 表头点选到目标字段、逐表勾选是否导入**，改完即按这份指定**重新解析**（不再沿用首次的自动猜测结果），并可展开**原始网格数据**逐格核对（列名 / 样例值 / 类型判定一目了然），确认无误再落库；**运动项目表支持业务表头别名归一**（项目地点 / 项目地点代码 / 组人数 / 批次组数 / 批时间 / 场地容量 / 项目最大人数 / 项目实际人数等直接可用）
 - 📊 **全流程 Excel 化**：名单 / 项目 / 报名 / 成绩 全部支持模板导入导出，秩序册 / 成绩册 / 报表一键生成
 - 📄 **真实 Word 秩序册**：原生 OOXML（手写 ZIP 包组装，**零 Apache POI 依赖、离线可构建**）生成含封面 / 目录 / 多章表格的 `.docx`，支持一键下载与按开关自动落盘
 - 📑 **秩序册设计器**：自定义目录（多级章节、启停、上下移、加二级、软删可恢复）+ 章节细则（自由文字，或挂载 SCHEDULE / EVENTS / CLASSES / ARRANGE / NUMBERS 系统板块），**右侧即时 Word 在线预览**与一键 `.docx` 下载，**预览与导出同一份渲染**——改什么立刻看见什么
@@ -48,7 +48,7 @@
 
 | 想知道 | 去哪看 |
 |---|---|
-| 功能细节、参数、边界条件（§1–§23） | [docs/FEATURES.md](docs/FEATURES.md) |
+| 功能细节、参数、边界条件（§1–§25） | [docs/FEATURES.md](docs/FEATURES.md) |
 | 所有接口（38 Controller / 296 端点） | [docs/API.md](docs/API.md) |
 | 数据表与实体关系 | [docs/DATABASE.md](docs/DATABASE.md) |
 | JAR 运行、反向代理、端口、热迁移 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
@@ -95,6 +95,24 @@ java -jar sports-3.1.3.jar
 - **已安装**：直接进入登录页（`/login`）
 
 > ⚠️ Windows CMD 用户：执行前先运行 `chcp 65001`，或直接双击 `start.bat`。PowerShell 用户运行 `.\start.ps1`。JAR 已内置终端编码自动检测，非 UTF-8 终端会输出英文提示。
+
+### 数据库选择
+
+默认使用 SQLite（零配置，数据文件在 `data/`）；MySQL / PostgreSQL 通过 profile 与环境变量切换，无需改代码：
+
+```bash
+# MySQL（未建库时自动建库）
+MYSQL_URL="jdbc:mysql://HOST:3306/sports_meet?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true" \
+MYSQL_USER=root MYSQL_PASS=root \
+java -jar sports-3.1.3.jar --spring.profiles.active=mysql
+
+# PostgreSQL（需先 CREATE DATABASE）
+POSTGRES_URL="jdbc:postgresql://HOST:5432/sports_meet?stringtype=unspecified" \
+POSTGRES_USER=postgres POSTGRES_PASS=postgres \
+java -jar sports-3.1.3.jar --spring.profiles.active=postgres
+```
+
+也可在首次启动安装向导或「系统设置 → 数据库迁移」中在 SQLite / MySQL / PostgreSQL 之间在线切换（旧库在启动时自动迁移届内唯一约束）。
 
 ---
 
@@ -149,7 +167,7 @@ java -jar sports-3.1.3.jar
 | 排名积分 | 单项目排名、个人积分、团体总分、破纪录榜，三类均可导出 |
 | 统计报表 | 秩序册（**Excel / Word 双形态**）/ 成绩册 / 统计报表（报名统计、道次表、成绩汇总、团体总分榜） |
 | 跨届进步榜 | 对比最近两届同名次进步，支持「指定项目」/「全部项目汇总」两种口径 |
-| 届 / 运动会 | 创建多届「第X届Y季节运动会」、一键切换当前届、编辑/删除；成绩/报名/入场式均绑定届次 |
+| 届 / 运动会 | 创建多届「第X届Y季节运动会」、一键切换当前届、编辑/删除、新建届时勾选**顺延复制**上届班级 / 运动员 / 报名 / 编排；成绩/报名/入场式均绑定届次，届内数据互不干扰 |
 | 系统设置 | 基本设置、积分规则、年级设置等 |
 | 行政时间保护 | 「规避时间」配置（全校统一避让 / 班主任个人时段 / 裁判个人时段），编排与裁判编排自动避让；站内信通知中心（未读角标 + 已读） |
 | 秩序册设计 | 侧栏「⑥ 秩序册」：目录树（新增 / 重命名 / 启停 / 上下移 / 加二级 / 软删后可恢复）、章节细则（自由文字或系统板块）、Word 在线预览 + `.docx` 下载 |
@@ -202,7 +220,7 @@ sports/
 ├── README.md              # 项目总览与文档导航（本文件）
 ├── build.ps1              # 一键构建：前端 Vite → 后端 Maven → jar
 ├── start.ps1 / start.bat  # 启动脚本（自动检测终端编码）
-├── sports-backend/        # Spring Boot 3.4 后端（Java 21）：Controller / Service / 编排 / AI 推理
+├── sports-backend/        # Spring Boot 4.2 后端（Java 21）：Controller / Service / 编排 / AI 推理
 ├── sports-frontend/       # Vue 3 + Vite + Element Plus 前端
 ├── sports-ai/             # 训练侧 Python + PyTorch → ONNX（不参与后端构建）
 ├── docs/                  # 项目文档（本目录）
