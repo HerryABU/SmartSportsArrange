@@ -1,5 +1,9 @@
 <template>
   <div class="orderbook-designer">
+    <LlmAssistantDrawer
+      v-model="llmVisible" initial-scene="brochure-edit" :extra-context="llmContext"
+      apply-text @apply="applyAiMarkdown"
+    />
     <!-- 页面头 -->
     <div class="pg-head">
       <div class="pg-titles">
@@ -19,6 +23,7 @@
         </el-select>
         <el-switch v-model="autoPreview" active-text="改完自动刷新预览" />
         <el-button plain :icon="Refresh" @click="loadLayout(false)">重读目录</el-button>
+        <el-button plain :icon="ChatDotRound" @click="llmVisible = true">AI 改写秩序册</el-button>
         <el-button type="primary" :loading="downloading" :icon="Download" @click="doDownload">下载 Word</el-button>
       </div>
     </div>
@@ -108,10 +113,11 @@
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Document, Download, Refresh, Printer } from '@element-plus/icons-vue'
+import { Document, Download, Refresh, Printer, ChatDotRound } from '@element-plus/icons-vue'
+import LlmAssistantDrawer from '@/components/llm/LlmAssistantDrawer.vue'
 import OrderBookSectionTree from '@/components/orderbook/OrderBookSectionTree.vue'
 import OrderBookEntryEditor from '@/components/orderbook/OrderBookEntryEditor.vue'
-import { fetchLayout, ensureDefaults, fetchPreviewHtml, downloadOrderBookDocx } from '@/api/orderBook'
+import { fetchLayout, ensureDefaults, fetchPreviewHtml, downloadOrderBookDocx, createEntry, updateEntry } from '@/api/orderBook'
 
 /** 和后端 Grades 的 12 年制口径对齐（小学 1-6 / 初中 7-9 / 高中 10-12）。 */
 const gradeOptions = ['初一年级', '初二年级', '初三年级', '高一年级', '高二年级', '高三年级']
@@ -131,6 +137,37 @@ const entryTotal = computed(() =>
 const currentSection = computed(() =>
   (layout.value.sections || []).find(s => String(s.id) === String(selectedId.value)) || null)
 const currentEntries = computed(() => (currentSection.value && currentSection.value.entries) || [])
+
+const llmVisible = ref(false)
+/** 把当前章节的标题与已有自定义细则作为改写上下文，避免模型脱离本册内容空谈。 */
+const llmContext = computed(() => {
+  const title = currentSection.value?.title || '秩序册'
+  const texts = (currentEntries.value || [])
+    .filter(e => e.kind !== 'SYSTEM' && e.content)
+    .map(e => `### ${e.title || '细则'}\n${e.content}`)
+    .join('\n\n')
+  return `当前章节：${title}\n\n${texts || '（该章节暂无自定义细则）'}`.slice(0, 4000)
+})
+
+/** 把流式生成的 Markdown 作为「AI 改写稿」写入当前章节，同时支持就地更新。 */
+async function applyAiMarkdown (markdown) {
+  if (!selectedId.value) {
+    ElMessage.warning('先在左侧目录选中一个章节')
+    return
+  }
+  const firstHeading = (markdown || '').split('\n').map(l => l.trim()).find(l => /^#{1,3}\s+/.test(l))
+  const title = firstHeading ? firstHeading.replace(/^#{1,3}\s+/, '').slice(0, 60) : 'AI 改写稿'
+  const existing = (currentEntries.value || []).find(e => e.title === 'AI 改写稿' && e.kind !== 'SYSTEM')
+  const payload = { sectionId: selectedId.value, title: existing ? existing.title : title, contentType: 'TEXT', content: markdown }
+  try {
+    if (existing) await updateEntry(existing.id, payload)
+    else await createEntry(payload)
+    ElMessage.success('已写入当前章节，预览将同步刷新')
+    onStructureChanged()
+  } catch (e) {
+    ElMessage.error('写入章节失败，请重试')
+  }
+}
 
 let previewTimer = null
 const previewFrame = ref(null)
