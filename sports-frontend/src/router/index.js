@@ -135,6 +135,12 @@ const routes = [
         meta: { title: '系统设置' }
       },
       {
+        path: 'saas',
+        name: 'SaasManage',
+        component: () => import('@/views/teacher/system/SaasManage.vue'),
+        meta: { title: 'SaaS 管理模式', role: ['SUPER_ADMIN', 'REGION_ADMIN'] }
+      },
+      {
         path: 'meets',
         name: 'TeacherMeets',
         component: () => import('@/views/teacher/setup/MeetManage.vue'),
