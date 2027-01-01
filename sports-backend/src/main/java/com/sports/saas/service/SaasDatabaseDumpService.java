@@ -158,9 +158,9 @@ public class SaasDatabaseDumpService {
         return null;
     }
 
-    /** 按参数集合生成 IN 占位符；空集合用 1=0 保证不返回任何行。 */
+    /** 按参数集合生成 IN 占位符；空集合用 NULL 保证不返回任何行且兼容 PostgreSQL 强类型。 */
     private static String in(Collection<?> values, List<Object> params) {
-        if (values == null || values.isEmpty()) return "1=0";
+        if (values == null || values.isEmpty()) return "NULL";
         params.addAll(values);
         return String.join(",", Collections.nCopies(values.size(), "?"));
     }
