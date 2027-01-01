@@ -1,12 +1,12 @@
 # 📡 API 接口完整参考
 
-> SmartSportsArrange 全部后端接口（38 个 Controller / 296 个端点），统一前缀 `/api`；公共约定见「通用约定」。
+> SmartSportsArrange 全部后端接口（37 个 Controller / 298 个端点），统一前缀 `/api`；公共约定见「通用约定」。
 >
 > 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
 
 ---
 
-后端共 **38 个 Controller、296 个路由端点**（下表为主要业务端点，含「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」控制器），统一前缀 `/api`。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
+后端共 **37 个 Controller、298 个路由端点**（下表列出全部端点，覆盖「届 / 运动会」「行政时间保护」「通知」「审计日志」「场地管理」「自定义项目」「实时协作」「自动更新」「球赛赛制」「预设方案」等控制器），统一前缀 `/api`。接口时序与业务流程见图表集 [DIAGRAMS.md](DIAGRAMS.md)。反向代理子路径部署时（如 `/sportmg/`），前端请求 `/sportmg/api/...` 由后端智能剥离前缀后路由到下列端点。
 
 ### 通用约定
 
@@ -24,6 +24,27 @@
 - **服务端吊销**：`login_log.jti` 逐请求校验 `revoked`，登出 / 刷新轮换 / 改密 / 禁用 / 删用户即时生效；
 - **脚本兼容**：仍支持 `Authorization: Bearer <accessToken>`（Cookie 优先读取）；
 - **未认证统一 401**；前端拦截器用刷新 Cookie 静默续期，失败才回登录页。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as 浏览器
+    participant A as /api/auth
+    participant S as 业务接口
+    C->>A: POST /login（用户名 + 密码）
+    A-->>C: Set-Cookie access + refresh（响应体 token 为 null）
+    C->>S: GET /api/...（自动带 access Cookie）
+    S-->>C: 200 ApiResponse
+    C->>S: POST /api/...（带 access Cookie + X-Requested-With）
+    alt access 过期
+        S-->>C: 401
+        C->>A: POST /refresh（带 refresh Cookie）
+        A-->>C: 轮换下发新 Cookie（旧 jti 吊销）
+        C->>S: 重放原请求
+    else 写请求缺 X-Requested-With
+        S-->>C: 403
+    end
+```
 
 #### 角色缩写
 
@@ -123,6 +144,8 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | POST | `/api/athletes` | Body Athlete | T/SA | 创建运动员 |
 | PUT | `/api/athletes/{id}` | Path id, Body Athlete | T/SA | 更新运动员 |
 | DELETE | `/api/athletes/{id}` | Path id | T/SA | 删除运动员 |
+| POST | `/api/athletes/batch-delete` | Body `{ids:[]}` | T/SA | 批量删除运动员（软删除） |
+| POST | `/api/athletes/delete-all` | — | T/SA | 删除当前届全部运动员（软删除 + 引用保护，危险操作） |
 | POST | `/api/athletes/import` | multipart `file` | T/SA | Excel 导入运动员 |
 | GET | `/api/athletes/export` | — | CT/T/SA | 导出运动员数据 |
 | POST | `/api/athletes/batch-generate-numbers` | Query grade?, classId? | T/SA | 批量生成号码簿 |
@@ -139,6 +162,8 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | GET | `/api/events` | Query grade?, gender?, eventType? | S/CT/T/SA | 项目列表（不分页） |
 | GET | `/api/events/{id}` | Path id | S/CT/T/SA | 项目详情 |
 | POST | `/api/events` | Body Event | T/SA | 创建项目 |
+| POST | `/api/events/batch` | Body `Event[]` | T/SA | 批量新增项目 |
+| POST | `/api/events/batch-delete` | Body `{ids:[]}` | T/SA | 批量删除项目（软删除） |
 | PUT | `/api/events/{id}` | Path id, Body 待更新字段 | T/SA | **部分更新（PATCH）**：只覆盖请求中出现的字段 |
 | PUT | `/api/events/batch` | Body `{ids:[], patch:{...}}` | T/SA | 批量部分更新（patch 中出现的字段生效） |
 | POST | `/api/events/batch-status` | Body `{ids:[], enabled}` | T/SA | 批量启用/禁用 |
@@ -162,11 +187,12 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 
 ### 5. 报名 Registrations
 
-前缀 `/api/registrations`，**14 个端点**（按映射方法数计）。
+前缀 `/api/registrations`，**15 个端点**（按映射方法数计）。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
 | GET | `/api/registrations` | Query page=1, size=20, eventId?, classId?, status? | CT/T/SA | 分页查询报名 |
+| GET | `/api/registrations/headcount-plan` | — | CT/T/SA | 人数累计口径：各项目实际人数、几组几道与空出边道（与编排算法同源） |
 | GET | `/api/registrations/{id}` | Path id | CT/T/SA | 报名详情 |
 | POST | `/api/registrations` | Body `{athleteId, eventId}` | CT/T/SA | 创建报名 |
 | DELETE | `/api/registrations/{id}` | Path id | CT/T/SA | 取消报名 |
@@ -175,8 +201,11 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | PUT | `/api/registrations/{id}/reject` | Path id | CT/T/SA | 拒绝报名 |
 | PUT | `/api/registrations/batch-approve` | Body `{ids:[...]}` | CT/T/SA | 批量通过 |
 | PUT | `/api/registrations/batch-reject` | Body `{ids:[...]}` | CT/T/SA | 批量拒绝 |
+| PUT | `/api/registrations/approve-all` | Body `{eventId?, classId?}`（可空） | CT/T/SA | 一键全部通过（仅处理 pending，可按项目 / 班级筛选） |
 | GET | `/api/registrations/statistics` | — | CT/T/SA | 报名统计 |
 | GET | `/api/registrations/export` | — | CT/T/SA | 导出报名数据 |
+| POST | `/api/registrations/import-sheet` | multipart `file`, Query `source=offline` | CT/T/SA | 报名表（表格 1）导入 |
+| GET | `/api/registrations/template` | — | CT/T/SA | 下载报名表导入模板 |
 
 ---
 
@@ -187,6 +216,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | 方法 | 端点 | 参数 | 说明 |
 |------|------|------|------|
 | POST | `/api/class-teacher/import-roster` | multipart `file`, Query classId? | 导入全班名单（自动建学生账号+运动员） |
+| POST | `/api/class-teacher/athlete` | Body 运动员信息 | 手动添加本班运动员 |
 | GET | `/api/class-teacher/athletes` | Query page=1, size=50 | 本班运动员列表 |
 | GET | `/api/class-teacher/dashboard` | — | 班主任仪表盘（统计+最近报名+赛程） |
 | POST | `/api/class-teacher/register` | Body `{athleteId, eventId}` | 为运动员报名（校验性别/限项/重复） |
@@ -201,7 +231,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 
 ### 7. 智能编排 Arrange
 
-前缀 `/api/arrange`，**38 个端点**（按映射方法数计）。
+前缀 `/api/arrange`，**39 个端点**（按映射方法数计）。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
@@ -228,6 +258,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | **POST** | **`/api/arrange/events/{eventId}/reservations/reserve`** | Body `{grade, gender, round, heat, count, scheduledTime, note}` | T/SA | **按组次自动预留 N 个空道** |
 | **DELETE** | **`/api/arrange/reservations/{id}`** | Path id | T/SA | **删除预留空位** |
 | **POST** | **`/api/arrange/finals/rebuild-all`** | — | T/SA | **全部预赛完成后一次性重排全部决赛** |
+| **POST** | **`/api/arrange/heat-stagger`** | Query `bufferMinutes?`（默认兼项缓冲分钟数） | T/SA | **组次错开消解**：按缓冲时间自动错开兼项密集的组次 |
 | **GET** | **`/api/arrange/referee-arrange-enabled`** | — | S/CT/T/SA | **查询是否启用「裁判编排」** |
 | **PUT** | **`/api/arrange/referee-arrange-enabled`** | Body `{enabled}` | T/SA | **设置是否启用「裁判编排」（关闭后编排不分配裁判）** |
 | GET | `/api/arrange/events/{eventId}/referees` | Path eventId | S/CT/T/SA | 查看该项目全部组次裁判分配（含姓名） |
@@ -240,7 +271,6 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | GET | `/api/arrange/conflicts` | — | T/SA | 兼项冲突检测（清单 + 建议） |
 | GET | `/api/arrange/conflicts/export` | — | T/SA | 兼项冲突清单导出（Excel） |
 | **GET** | **`/api/arrange/co-occurrence`** | — | T/SA | **兼项统计（自动）**：`total` 运动员数 / `multiEventCount` 兼项人数 / `distribution`（1项…N项分布）/ `pairs`（项目对共现排行）/ `athletes[]`（**兼项运动员明细**：姓名、号码布、性别、班级、年级、兼项数量、项目对、报名项目）/ 可解性相关信息。教师端页面**打开即自动加载**，无按钮点击 |
-| **GET** | **`/api/arrange/co-occurrence/export`** | — | T/SA | **兼项运动员明细导出**（EasyExcel：序号/姓名/号码布/性别/班级/年级/兼项数量/兼项项目对/全部报名项目） |
 | **GET** | **`/api/arrange/conflicts/statistics`** | — | T/SA | **冲突统计**：汇总「哪些项目互相撞车」（事件对 + 涉及运动员数），供取消决策 |
 | **POST** | **`/api/arrange/conflicts/cancel`** | Body `{items:[{athleteId,eventId}], notifyTeacher:bool}` | T/SA | **取消某人某项目**：退报名 + 同步移出编排 + 重算冲突；`notifyTeacher=true` 触发站内信通知班主任 |
 | **GET** | **`/api/arrange/conflicts/class-export`** | — | T/SA | **外通知**：按班级汇总的冲突/取消统计表 Excel，转交班主任 |
@@ -262,7 +292,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 
 前缀 `/api/schedule`，**11 个端点**（按映射方法数计）。
 
-> ⚠️ 注意：`/api/schedule/**` 在 SecurityConfig 中无专属角色规则，落入兜底 `anyRequest().authenticated()`，即**任何已登录角色（含学生）均可访问**（含写操作）。如需收紧请补充角色规则。
+> 权限：`GET /api/schedule/**` 允许 **S/CT/T/SA**；写操作（`auto` / `auto/async` / `plan` / `resolve-conflicts` / `save` / 清空）仅 **T/SA**。
 
 | 方法 | 端点 | 参数 | 权限 | 说明 |
 |------|------|------|------|------|
@@ -296,6 +326,8 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | POST | `/api/results/events/{eventId}/calculate-ranking` | Path eventId | T/SA | 计算项目排名 |
 | GET | `/api/results/events/{eventId}/ranking` | Path eventId | S/CT/T/SA | 查看项目排名 |
 | GET | `/api/results/events/{eventId}/export` | Path eventId | S/CT/T/SA | 导出项目成绩（Excel） |
+| GET | `/api/results/export-all` | — | T/SA | 全量导出成绩（可再导入，覆盖全部项目） |
+| GET | `/api/results/export-all-by-project` | — | T/SA | 按项目分 Sheet 导出成绩 |
 
 ---
 
@@ -306,6 +338,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | 方法 | 端点 | 参数 | 说明 |
 |------|------|------|------|
 | GET | `/api/ranking/team-score` | Query grade? | 团体总分 |
+| GET | `/api/ranking/scoreboard` | Query grade?, includeParade=false, topN=0, byGrade=false, gender? | 合分排行（可含入场式评分、按年级 / 性别汇总） |
 | GET | `/api/ranking/team-score/breakdown` | Query className(必填), grade? | 团体分项明细 |
 | GET | `/api/ranking/individual-score` | Query grade?, eventId?, page=1, size=10 | 个人积分 |
 | GET | `/api/ranking/records` | Query grade?, eventId? | 破纪录情况 |
@@ -327,6 +360,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | GET | `/api/statistics/today-schedule` | — | CT/T/SA | 今日赛程 |
 | GET | `/api/statistics/registration` | — | CT/T/SA | 报名统计 |
 | GET | `/api/statistics/score` | — | CT/T/SA | 成绩统计 |
+| GET | `/api/statistics/progress` | Query eventId?, limit? | CT/T/SA | 跨届进步榜（最近两届同名次进步对比） |
 | POST | `/api/statistics/order-book` | — | T/SA | 生成秩序册 |
 | POST | `/api/statistics/result-book` | — | T/SA | 生成成绩册 |
 | GET | `/api/statistics/export` | — | CT/T/SA | 导出统计数据 |
@@ -388,6 +422,26 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 
 ---
 
+### 13.1 预设方案 Presets
+
+前缀 `/api/system`，**11 个端点**，要求 **T/SA**。两类命名预设：`order-presets`（赛程项目顺序快照，可保存 / 应用 / 软删 / 恢复）与 `template-presets`（项目模板 JSON，可保存 / 应用 / 软删 / 恢复）。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/system/order-presets` | — | T/SA | 顺序预设列表 |
+| POST | `/api/system/order-presets` | Body `{name, note, snapshot}` | T/SA | 保存顺序预设 |
+| PUT | `/api/system/order-presets/{id}` | Body 同 POST | T/SA | 更新顺序预设 |
+| POST | `/api/system/order-presets/{id}/apply` | — | T/SA | 应用该顺序预设到当前届 |
+| DELETE | `/api/system/order-presets/{id}` | Path id | T/SA | 删除（软删） |
+| POST | `/api/system/order-presets/{id}/restore` | Path id | T/SA | 恢复已删除预设 |
+| GET | `/api/system/template-presets` | — | T/SA | 模板预设列表 |
+| POST | `/api/system/template-presets` | Body 模板预设 | T/SA | 保存模板预设 |
+| PUT | `/api/system/template-presets/{id}` | Body 同 POST | T/SA | 更新模板预设 |
+| DELETE | `/api/system/template-presets/{id}` | Path id | T/SA | 删除（软删） |
+| POST | `/api/system/template-presets/{id}/restore` | Path id | T/SA | 恢复已删除预设 |
+
+---
+
 ### 14. 用户管理 Users
 
 前缀 `/api/system/users`，9 个端点，除模板下载外**全部仅 SA**。
@@ -428,7 +482,11 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | **POST** | **`/api/system/referees/{id}/account`** | Path id, Body `{username?, password?}` | SA | **为某裁判开通登录账号（角色 REFEREE，默认用户名取手机号、密码 123456）** |
 | **POST** | **`/api/system/referees/accounts/open-all`** | — | SA | **批量为未开通账号的裁判开通账号** |
 
-**裁判端接口**：`GET /api/referee/me`（角色 `ROLE_REFEREE`/T/SA）——当前登录裁判本人的执裁安排（未绑定档案时返回 `linked=false`）。
+**裁判端接口**：当前登录裁判本人的执裁安排（未绑定档案时返回 `linked=false`）。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/referee/me` | — | R/T/SA | 当前登录裁判本人的执裁安排 |
 
 **裁判实体字段**：`name`（姓名，唯一）、`phone`（电话）、`specialties`（专长项目，JSON 数组，如 `["立定跳远","拔河"]`）、`status`（active）、`userId`（关联登录账号，空=未开通）。
 **专长项目 Excel 语法**：单元格可写 `[立定跳远,拔河，跳绳]`（中英文逗号混合），系统归一化为标准 JSON 落库；留空表示不限项目。
@@ -457,6 +515,7 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | GET | `/api/excel/export/result-book` | — | T/SA | 导出成绩册 |
 | GET | `/api/excel/export/order-book-docx` | — | T/SA | 导出秩序册（真实 Word .docx，含多张表格） |
 | POST | `/api/excel/order-book/generate` | — | T/SA | 生成秩序册(Word)并落盘到 `data/order_book/` |
+| POST | `/api/excel/order-book/generate-final` | — | T/SA | 一键生成最终秩序册（Word）并落盘 |
 | GET | `/api/excel/order-book/auto` | — | T/SA | 读取「生成预赛/编排后自动生成秩序册」开关 |
 | POST | `/api/excel/order-book/auto` | Body `enabled`(bool) | T/SA | 设置自动生成秩序册开关 |
 
@@ -497,6 +556,40 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 
    即「重跑不产生重复数据」是硬保证（有端到端用例验证：连导两次运动员总数不变），
    但「成功/跳过」的归类按各表的写入语义如实反映。
+
+**多表导入调用时序**：
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as 前端（多表导入页）
+    participant API as /api/excel
+    participant DB as 数据库
+    FE->>API: POST /multi/preview（files, hasHeader）
+    API-->>FE: 逐文件逐 Sheet：表名 / 表头 / 识别类型 / 列映射 / 可否导入
+    opt 用户逐格核对
+        FE->>API: POST /multi/sheet-data（fileIndex, sheetIndex, page）
+        API-->>FE: 原始网格（分页）
+    end
+    FE->>API: POST /multi/reparse（sheets[]: 类型 + 列映射 + 是否导入）
+    API-->>FE: 按指定口径重新解析的预览（不落库）
+    FE->>API: POST /import-multi（files + 逐表指定）
+    API->>DB: 按依赖顺序写入：年级 → 班级 → 全名单 → 项目 → 报名 → 成绩
+    API-->>FE: 逐表逐行计数（成功 / 跳过 / 失败原因）
+```
+
+**表类型识别与依赖顺序**：
+
+```mermaid
+flowchart LR
+    A["人工指定类型"] --> T["SheetTypeResolver 判定"]
+    B["表头指纹"] --> T
+    C["Sheet 名关键词"] --> T
+    T -->|"命中"| M["按列别名归一<br/>主表列名 → 额外别名库 → 全局别名"]
+    T -->|"无法识别"| X["跳过并给出原因"]
+    M --> D["依赖排序：年级 → 班级 → 全名单 → 项目 → 报名 → 成绩"]
+    D --> E["写入处理器 ExcelService.process*Row"]
+```
 
 **运动员解析双口径**：成绩 / 报名行按「号码 → 学号」顺序解析运动员，**学号非空时即使号码缺失也能正确落库**（此前只按号码，学号为空的导入会整行失败）；其余类型仍按原口径。
 
@@ -722,13 +815,13 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 | POST | `/api/order-book/sections/ensure-default` | — | T/SA | 铺默认五个系统级目录（幂等） |
 | POST | `/api/order-book/sections` | Body `meetId`,`parentId`,`title`,`level` | T/SA | 新增目录 |
 | PUT | `/api/order-book/sections/{id}` | Body `title`,`enabled`,`sortOrder` | T/SA | 改标题 / 启停 |
-| PUT | `/api/order-book/sections/{id}/move` | Query `dir`(up/down/top/bottom) | T/SA | 同父内排序调整 |
+| POST | `/api/order-book/sections/{id}/move` | Body `{dir, meetId}`（`dir` 为 ±1） | T/SA | 同父内排序调整 |
 | DELETE | `/api/order-book/sections/{id}` | — | T/SA | 软删目录（连带收口其下细则，可恢复） |
 | POST | `/api/order-book/sections/{id}/restore` | — | T/SA | 恢复被软删的目录 |
 | GET | `/api/order-book/entries` | Query `sectionId` | T/SA | 某目录的细则列表 |
 | POST | `/api/order-book/entries` | Body `sectionId`,`title`,`kind`,`sourceKey`,`contentType`,`content` | T/SA | 新增细则 |
 | PUT | `/api/order-book/entries/{id}` | Body 同上 | T/SA | 修改细则 |
-| PUT | `/api/order-book/entries/{id}/move` | Query `dir` | T/SA | 同目录内排序调整 |
+| POST | `/api/order-book/entries/{id}/move` | Body `{dir}`（±1） | T/SA | 同目录内排序调整 |
 | DELETE | `/api/order-book/entries/{id}` | — | T/SA | 软删细则（可恢复） |
 | POST | `/api/order-book/entries/{id}/restore` | — | T/SA | 恢复被软删的细则 |
 | GET | `/api/order-book/layout` | Query `meetId` | 已认证 | 整本秩序册的结构树（含未启用） |
@@ -753,3 +846,44 @@ multipart 表单，参数名统一为 `file`，单文件/单请求上限 **50MB*
 > 所以「预览怎么显示，导入就怎么写」。详见 [21. 多表导入](FEATURES.md#21-多表导入按表指定后重新解析可视化列映射--网格预览)。
 
 ---
+
+---
+
+### 29. AI 状态 AI
+
+前缀 `/api/ai`，1 个端点，**已认证**即可访问。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/ai/status` | — | 已认证 | 各 AI 模型加载状态：`advisoryAvailable` / `schemeGeneratorAvailable` / `adversarialAvailable` / `laneAdvisorAvailable` / `heatStaggerAdvisorAvailable` 等 |
+
+> 模型缺失或加载异常时对应能力置 `false`，编排自动回退到规则 / 优化链，不阻断使用。详见 [AI.md](AI.md)。
+
+---
+
+### 30. 数据一致性校验 Validate
+
+前缀 `/api/validate`，1 个端点，要求 **T/SA**。
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| GET | `/api/validate/report` | — | T/SA | 数据一致性校验报告（孤儿引用 / 缺失 `meet_id` / 重复数据等） |
+
+---
+
+### 31. 球赛赛制 Tournament / Ball
+
+| 方法 | 端点 | 参数 | 权限 | 说明 |
+|------|------|------|------|------|
+| POST | `/api/tournament/generate` | Body `{teams[], format?, groups?, ...}`（`format` 可为 `round_robin` / `elimination` / `hybrid` / `volleyball` / `auto`） | 已认证 | 生成赛制结构；`format` 缺省或 `auto` 时由 AI 选制 |
+| POST | `/api/ball/arrange` | Body `{teams[], format?, groups?, ...}`（`format=auto` 由 AI 决定赛制） | 已认证 | 球类赛程编排：循环赛 / 淘汰赛 / 混合赛制 / 排球赛，可落为时间槽 |
+| POST | `/api/ball/resecond` | Body `{matches[], format?, groups?, advancePerGroup?, doubleLeg?}` | 已认证 | 保持对阵关系不变，重新分配天次 / 时段 / 起止时间 / 场地 |
+| POST | `/api/ball/formats` | — | 已认证 | 支持的赛制列表（`group` 小组赛 / `round_robin` 循环赛 / `knockout` 淘汰赛 / `hybrid` 混合赛制） |
+
+---
+
+### 32. 其他接口约定
+
+- **自动更新**：`GET /api/system/update/check` 公开，`POST /download` / `POST /apply` 仅 SA（见 §13）。
+- **数据库迁移**：目标类型 `mysql` / `postgres` / `sqlite`（见 §17 与 [DATABASE.md](DATABASE.md)）。
+- **图表**：主业务流程、核心编排算法抽象、迁移时序、状态机、甘特图、分支图等见 [DIAGRAMS.md](DIAGRAMS.md)。
