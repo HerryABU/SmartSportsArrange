@@ -51,7 +51,6 @@
           <el-menu-item index="/teacher/referees"><el-icon><Medal /></el-icon><span>裁判管理</span></el-menu-item>
           <el-menu-item index="/teacher/settings?tab=users"><el-icon><Avatar /></el-icon><span>用户管理</span></el-menu-item>
           <el-menu-item index="/teacher/settings?tab=batch"><el-icon><MagicStick /></el-icon><span>批量创建</span></el-menu-item>
-          <el-menu-item v-if="saasEnabled" index="/teacher/saas"><el-icon>🏢</el-icon><span>SaaS 管理模式</span></el-menu-item>
         </template>
       </el-menu>
       <div class="sidebar-foot">
@@ -107,7 +106,6 @@
           <el-menu-item index="/teacher/referees"><el-icon><Medal /></el-icon><span>裁判管理</span></el-menu-item>
           <el-menu-item index="/teacher/settings?tab=users"><el-icon><Avatar /></el-icon><span>用户管理</span></el-menu-item>
           <el-menu-item index="/teacher/settings?tab=batch"><el-icon><MagicStick /></el-icon><span>批量创建</span></el-menu-item>
-          <el-menu-item v-if="saasEnabled" index="/teacher/saas"><el-icon>🏢</el-icon><span>SaaS 管理模式</span></el-menu-item>
         </template>
       </el-menu>
       <div class="sidebar-foot">
@@ -188,8 +186,6 @@ const route = useRoute(); const router = useRouter(); const authStore = useAuthS
 const appStore = useAppStore()
 const activeMenu = ref('/teacher/dashboard'); const title = computed(()=>route.meta?.title||'')
 const isAdmin = computed(()=>authStore.isAdmin)
-const saasEnabled = ref(false)
-request.get('/auth/saas-status', { _skipAuthRefresh: true }).then(r => { saasEnabled.value = !!r?.enabled }).catch(() => {})
 const showPwd = ref(false); const pwdLoading = ref(false); const showLoginSecurity = ref(false)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const drawerVisible = ref(false)

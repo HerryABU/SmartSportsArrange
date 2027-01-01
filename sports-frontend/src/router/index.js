@@ -2,36 +2,13 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { appBase, apiBase } from '@/utils/base'
 
-const routes = [
-  {
-    path: '/',
-    redirect: '/loading'
-  },
-  {
-    path: '/loading',
-    name: 'Loading',
-    component: () => import('@/views/login/Loading.vue'),
-    meta: { requiresAuth: false }
-  },
-  {
-    path: '/login',
-    name: 'Login',
-    component: () => import('@/views/login/Login.vue'),
-    meta: { requiresAuth: false }
-  },
-  {
-    path: '/setup',
-    name: 'Setup',
-    component: () => import('@/views/setup/Setup.vue'),
-    meta: { requiresAuth: false }
-  },
-  // Teacher routes
-  {
-    path: '/teacher',
-    component: () => import('@/layouts/TeacherLayout.vue'),
-    redirect: '/teacher/dashboard',
-    meta: { requiresAuth: true, role: ['TEACHER', 'SUPER_ADMIN'] },
-    children: [
+const ConsolePanelHost = () => import('@/views/console/ConsolePanelHost.vue')
+const panelRoute = (path, title, panel) => ({
+  path, name: 'Console_' + panel + '_' + path,
+  component: ConsolePanelHost, meta: { title, panel }
+})
+
+const teacherChildren = [
       {
         path: 'dashboard',
         name: 'TeacherDashboard',
@@ -135,12 +112,6 @@ const routes = [
         meta: { title: '系统设置' }
       },
       {
-        path: 'saas',
-        name: 'SaasManage',
-        component: () => import('@/views/teacher/system/SaasManage.vue'),
-        meta: { title: 'SaaS 管理模式', role: ['SUPER_ADMIN', 'REGION_ADMIN'] }
-      },
-      {
         path: 'meets',
         name: 'TeacherMeets',
         component: () => import('@/views/teacher/setup/MeetManage.vue'),
@@ -170,6 +141,85 @@ const routes = [
         component: () => import('@/views/teacher/system/Help.vue'),
         meta: { title: '说明书' }
       }
+]
+
+const routes = [
+  {
+    path: '/',
+    redirect: '/loading'
+  },
+  {
+    path: '/loading',
+    name: 'Loading',
+    component: () => import('@/views/login/Loading.vue'),
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/login/Login.vue'),
+    meta: { requiresAuth: false }
+  },
+  {
+    path: '/setup',
+    name: 'Setup',
+    component: () => import('@/views/setup/Setup.vue'),
+    meta: { requiresAuth: false }
+  },
+  // Teacher routes
+  {
+    path: '/teacher',
+    component: () => import('@/layouts/TeacherLayout.vue'),
+    redirect: '/teacher/dashboard',
+    meta: { requiresAuth: true, role: ['TEACHER', 'SUPER_ADMIN'] },
+    children: teacherChildren
+
+  },
+  // 服务器管理员独立控制台（平台管理，不进入运动会编排）
+  {
+    path: '/server',
+    component: () => import('@/layouts/ServerLayout.vue'),
+    redirect: '/server/overview',
+    meta: { requiresAuth: true, role: ['SUPER_ADMIN'] },
+    children: [
+      panelRoute('overview', '服务器总览', 'overview'),
+      panelRoute('organizations', '组织与代码审核', 'organizations'),
+      panelRoute('exports', '地区导出审核与下载', 'exports'),
+      panelRoute('tasks', '异步任务', 'tasks'),
+      panelRoute('onboarding', '入驻上传与扫描', 'onboarding'),
+      panelRoute('logs', '日志目录与归档', 'logs'),
+      { path: 'settings', name: 'ServerSettings', component: () => import('@/views/teacher/system/Settings.vue'), meta: { title: '系统设置' } },
+      { path: 'help', name: 'ServerHelp', component: () => import('@/views/teacher/system/Help.vue'), meta: { title: '说明书' } }
+    ]
+  },
+  // 地区管理员独立控制台（下属单位与联赛管理，不进入运动会编排）
+  {
+    path: '/region',
+    component: () => import('@/layouts/RegionLayout.vue'),
+    redirect: '/region/overview',
+    meta: { requiresAuth: true, role: ['REGION_ADMIN'] },
+    children: [
+      panelRoute('overview', '地区工作台', 'regionOverview'),
+      panelRoute('organizations', '下属组织与代码', 'organizations'),
+      panelRoute('leagues', '地区联赛编排', 'leagues'),
+      panelRoute('exports', '地区导出申请', 'exports'),
+      panelRoute('onboarding', '入驻上传', 'onboarding'),
+      panelRoute('logs', '日志目录', 'logs'),
+      { path: 'help', name: 'RegionHelp', component: () => import('@/views/teacher/system/Help.vue'), meta: { title: '说明书' } }
+    ]
+  },
+  // 单位管理员独立工作台（本单位运动会编排业务）
+  {
+    path: '/unit',
+    component: () => import('@/layouts/UnitLayout.vue'),
+    redirect: '/unit/overview',
+    meta: { requiresAuth: true, role: ['UNIT_ADMIN'] },
+    children: [
+      panelRoute('overview', '单位工作台', 'unitOverview'),
+      ...teacherChildren
+        .filter(r => !['referees', 'help'].includes(r.path))
+        .map(r => ({ ...r, name: r.name ? r.name.replace('Teacher', 'Unit') : undefined })),
+      { path: 'help', name: 'UnitHelp', component: () => import('@/views/teacher/system/Help.vue'), meta: { title: '说明书' } }
     ]
   },
   // Class teacher routes
@@ -315,6 +365,31 @@ async function checkInstalled() {
   return setupStatus
 }
 
+let saasStatusCache = null
+async function checkSaasEnabled() {
+  if (saasStatusCache !== null) return saasStatusCache
+  try {
+    const res = await fetch(apiBase() + '/auth/saas-status', { credentials: 'include' })
+    const data = await res.json()
+    saasStatusCache = !!(data?.data?.enabled ?? data?.enabled)
+  } catch (e) { saasStatusCache = false }
+  return saasStatusCache
+}
+
+/** 按角色与部署模式返回专属首页：SaaS 平台管理员不进入运动会编排 */
+async function homeFor(role) {
+  if (await checkSaasEnabled()) {
+    if (role === 'SUPER_ADMIN') return '/server/overview'
+    if (role === 'REGION_ADMIN') return '/region/overview'
+    if (role === 'UNIT_ADMIN') return '/unit/overview'
+  }
+  if (role === 'TEACHER' || role === 'SUPER_ADMIN') return '/teacher/dashboard'
+  if (role === 'CLASS_TEACHER') return '/class-teacher/dashboard'
+  if (role === 'STUDENT') return '/student/home'
+  if (role === 'REFEREE') return '/referee/dashboard'
+  return '/login'
+}
+
 // Navigation guard
 router.beforeEach(async (to, from, next) => {
   // ===== 建站向导守卫（严防死守）=====
@@ -334,19 +409,9 @@ router.beforeEach(async (to, from, next) => {
 
   // Allow access to login page without auth
   if (to.meta.requiresAuth === false) {
-    // If already logged in, redirect to dashboard
+    // If already logged in, redirect to role-specific home
     if (authStore.isLoggedIn && to.path === '/login') {
-      if (authStore.isTeacher) {
-        next('/teacher/dashboard')
-      } else if (authStore.isClassTeacher) {
-        next('/class-teacher/dashboard')
-      } else if (authStore.isStudent) {
-        next('/student/home')
-      } else if (authStore.isReferee) {
-        next('/referee/dashboard')
-      } else {
-        next()
-      }
+      next(await homeFor(authStore.userRole))
       return
     }
     next()
@@ -359,25 +424,10 @@ router.beforeEach(async (to, from, next) => {
     return
   }
 
-  // Check role：SaaS 租户管理员（地区/单位）继承教师端业务权限
-  if (to.meta.role && Array.isArray(to.meta.role)) {
-    const effectiveRole = ['REGION_ADMIN', 'UNIT_ADMIN'].includes(authStore.userRole)
-      ? 'TEACHER' : authStore.userRole
-    if (!to.meta.role.includes(authStore.userRole) && !to.meta.role.includes(effectiveRole)) {
-      // Redirect to appropriate dashboard based on role
-      if (authStore.isTeacher) {
-        next('/teacher/dashboard')
-      } else if (authStore.isClassTeacher) {
-        next('/class-teacher/dashboard')
-      } else if (authStore.isStudent) {
-        next('/student/home')
-      } else if (authStore.isReferee) {
-        next('/referee/dashboard')
-      } else {
-        next('/login')
-      }
-      return
-    }
+  // Check role：三级管理员与体育老师路由严格隔离
+  if (to.meta.role && Array.isArray(to.meta.role) && !to.meta.role.includes(authStore.userRole)) {
+    next(await homeFor(authStore.userRole))
+    return
   }
 
   next()
