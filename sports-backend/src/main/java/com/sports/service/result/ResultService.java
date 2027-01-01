@@ -4,6 +4,7 @@ import com.sports.entity.arrange.Arrangement;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.dto.result.ResultVo;
 import com.sports.entity.result.Result;
 import com.sports.repository.arrange.ArrangementRepository;
 import com.sports.repository.athlete.AthleteRepository;
@@ -376,7 +377,7 @@ public class ResultService {
 
     /** Controller: list —— 返回安全扁平 VO（避免 open-in-view=false 下懒加载序列化异常） */
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> list(Long eventId, Integer heat) {
+    public List<ResultVo> list(Long eventId, Integer heat) {
         List<Result> base;
         Long meetId = meetScopeService.currentMeetId();
         if (eventId != null && heat != null) {
@@ -388,35 +389,7 @@ public class ResultService {
         } else {
             base = resultRepository.findAll();
         }
-        return base.stream().map(ResultService::toVo).collect(Collectors.toList());
-    }
-
-    /** 成绩 → 扁平 VO */
-    static Map<String, Object> toVo(Result r) {
-        Athlete a = r.getAthlete();
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", r.getId());
-        m.put("eventId", r.getEvent() != null ? r.getEvent().getId() : null);
-        m.put("athleteId", a != null ? a.getId() : null);
-        m.put("athleteName", a != null ? a.getName() : null);
-        m.put("number", a != null ? a.getNumber() : null);
-        m.put("className", a != null && a.getClassInfo() != null ? a.getClassInfo().getName() : null);
-        m.put("grade", a != null ? a.getGrade() : null);
-        m.put("round", r.getRound());
-        m.put("heat", r.getHeat());
-        m.put("lane", r.getLane());
-        m.put("laneNumber", r.getLane());
-        m.put("rawTime", r.getRawTime());
-        m.put("timeSeconds", r.getTimeSeconds());
-        m.put("heatRank", r.getHeatRank());
-        m.put("rank", r.getTotalRank());
-        m.put("totalRank", r.getTotalRank());
-        m.put("score", r.getScore());
-        m.put("points", r.getScore());
-        m.put("status", r.getStatus());
-        m.put("remark", r.getRemark());
-        m.put("enteredAt", r.getEnteredAt());
-        return m;
+        return base.stream().map(ResultVo::from).collect(Collectors.toList());
     }
 
     /** Controller: enterScore (单条) */

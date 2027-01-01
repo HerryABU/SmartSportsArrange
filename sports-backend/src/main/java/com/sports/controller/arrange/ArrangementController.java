@@ -2,6 +2,7 @@ package com.sports.controller.arrange;
 
 import tools.jackson.databind.ObjectMapper;
 import com.sports.common.web.ApiResponse;
+import com.sports.dto.arrange.ArrangementViewVo;
 import com.sports.service.arrange.ArrangementService;
 import com.sports.service.audit.AuditService;
 import com.sports.service.arrange.ConflictService;
@@ -100,7 +101,7 @@ public class ArrangementController {
     }
 
     @GetMapping("/events/{eventId}")
-    public ApiResponse<?> viewArrangement(@PathVariable Long eventId) {
+    public ApiResponse<ArrangementViewVo> viewArrangement(@PathVariable Long eventId) {
         log.info("查看编排结果: eventId={}", eventId);
         return ApiResponse.success(arrangementService.viewArrangement(eventId));
     }

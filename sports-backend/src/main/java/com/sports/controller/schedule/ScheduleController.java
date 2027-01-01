@@ -1,6 +1,7 @@
 package com.sports.controller.schedule;
 
 import com.sports.common.web.ApiResponse;
+import com.sports.dto.schedule.ScheduleListVo;
 import com.sports.service.schedule.orchestra.PredictivePlannerService;
 import com.sports.service.schedule.orchestra.ScheduleProgressTracker;
 import com.sports.service.schedule.orchestra.ScheduleService;
@@ -32,7 +33,7 @@ public class ScheduleController {
 
     /** 查看当前赛程 */
     @GetMapping
-    public ApiResponse<?> list() {
+    public ApiResponse<ScheduleListVo> list() {
         return ApiResponse.success(scheduleService.list());
     }
 

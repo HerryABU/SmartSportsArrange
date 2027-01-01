@@ -1,6 +1,7 @@
 package com.sports.service.schedule.result;
 
 import com.sports.collab.ScheduleCollaborationService;
+import com.sports.dto.schedule.ScheduleListVo;
 import com.sports.entity.event.Event;
 import com.sports.entity.event.EventSchedule;
 import com.sports.repository.arrange.ArrangementRepository;
@@ -72,7 +73,7 @@ public class ScheduleQueryExportComponent {
 
     // ==================== 以下方法由 scripts/refactor_extract_query_export_component.py 从 ScheduleService 迁入 ====================
 
-    public Map<String, Object> list() {
+    public ScheduleListVo list() {
         return buildResult();
     }
 
@@ -139,7 +140,7 @@ public class ScheduleQueryExportComponent {
         // 无活动事务时（单测直调）直接落审计。
         final int savedCount = order - 1;
         auditAfterCommit(() -> auditService.record("SCHEDULE_SAVE", "SCHEDULE", null, "手动保存赛程 " + savedCount + " 条"));
-        return buildResult();
+        return buildResultMap();
     }
 
     /** 轮次取值三级兜底：入参 → 既有行匹配 → event.needHeats 推断（B09/U09） */
@@ -254,7 +255,12 @@ public class ScheduleQueryExportComponent {
         log.info("导出项目赛程: 共{}条", schedules.size());
     }
 
-    public Map<String, Object> buildResult() {
+    public ScheduleListVo buildResult() {
+        return ScheduleListVo.from(buildResultMap());
+    }
+
+    /** 内部动态拼装（供自动编排结果继续追加 warnings/mode/conflicts 等字段） */
+    public Map<String, Object> buildResultMap() {
         Long meetId = meetScopeService.currentMeetId();
         List<EventSchedule> schedules = meetId == null
                 ? scheduleRepository.findByOrderByDayAscSortOrderAscStartTimeAsc()

@@ -5,6 +5,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.sports.common.util.Grades;
 import com.sports.common.util.QualifyPolicy;
 import com.sports.collab.ScheduleCollaborationService;
+import com.sports.dto.arrange.ArrangementViewVo;
 import com.sports.entity.arrange.Arrangement;
 import com.sports.entity.arrange.ArrangementReservation;
 import com.sports.entity.athlete.Athlete;
@@ -217,8 +218,8 @@ public class ArrangementService {
     }
 
     /** 查看编排结果 */
-    public Map<String, Object> viewArrangement(Long eventId) {
-        return getArrangement(eventId);
+    public ArrangementViewVo viewArrangement(Long eventId) {
+        return ArrangementViewVo.from(getArrangement(eventId));
     }
 
     /** 手动调整编排 */

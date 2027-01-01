@@ -77,6 +77,7 @@ import com.sports.service.schedule.placement.PlacementPassResult;
 import com.sports.service.schedule.placement.SchedulePlacementComponent;
 import com.sports.service.schedule.result.ScheduleBuildComponent;
 import com.sports.service.schedule.result.ScheduleSelfCheckComponent;
+import com.sports.dto.schedule.ScheduleListVo;
 import com.sports.service.schedule.result.ScheduleQueryExportComponent;
 
 /**
@@ -628,7 +629,7 @@ public class ScheduleService {
                     dblVal(worst.get("ratioPercent"), 0), worst.get("deficitMinutes")));
         }
 
-        Map<String, Object> result = queryExportComponent.buildResult();
+        Map<String, Object> result = queryExportComponent.buildResultMap();
         result.put("warnings", warnings);
         // U39/B36：本次编排使用的模式（rule=规则模式 / ai=AI 模式 / optimize=优化模式），供前端展示与核对
         result.put("mode", ruleConfig.aiMode() ? RuleScheduleConfig.MODE_AI
@@ -937,7 +938,7 @@ public class ScheduleService {
     // ==================== 查询 / 手动调整 / 清空 ====================
 
     @Transactional(readOnly = true)
-    public Map<String, Object> list() {
+    public ScheduleListVo list() {
         return queryExportComponent.list();
     }
 

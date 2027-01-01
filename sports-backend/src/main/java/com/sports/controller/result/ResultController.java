@@ -1,6 +1,7 @@
 package com.sports.controller.result;
 
 import com.sports.common.web.ApiResponse;
+import com.sports.dto.result.ResultVo;
 import com.sports.entity.result.Result;
 import com.sports.service.audit.AuditService;
 import com.sports.service.result.ResultService;
@@ -28,7 +29,7 @@ public class ResultController {
     private final AuditService auditService;
 
     @GetMapping
-    public ApiResponse<List<Map<String, Object>>> list(
+    public ApiResponse<List<ResultVo>> list(
             @RequestParam(required = false) Long eventId,
             @RequestParam(required = false) Integer heat) {
         log.info("查询成绩列表: eventId={}, heat={}", eventId, heat);
