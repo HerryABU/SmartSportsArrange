@@ -76,7 +76,7 @@ request.interceptors.response.use(
       const originalRequest = error.config
       const url = originalRequest?.url || ''
       const skipRefresh = originalRequest?._skipAuthRefresh
-        || ['/auth/login', '/auth/refresh', '/auth/logout'].some(p => url.includes(p))
+        || ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/profile'].some(p => url.includes(p))
 
       if (status === 401 && skipRefresh) {
         // 登录/刷新/登出/静默 profile 探测：由调用方自行处理，不自动续期也不弹窗
