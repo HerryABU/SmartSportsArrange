@@ -1,8 +1,8 @@
 # 📋 功能详解
 
-> SmartSportsArrange 全量功能说明（§1–§23）—— README 只给总览，这里保留每项功能的实现细节、参数与边界条件。
+> SmartSportsArrange 全量功能说明（§1–§25）—— README 只给总览，这里保留每项功能的实现细节、参数与边界条件。流程图 / 时序图 / 甘特图等见 [DIAGRAMS.md](DIAGRAMS.md)。
 >
-> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md)
+> 返回 [README](../README.md) · [功能详解](FEATURES.md) · [API](API.md) · [数据库](DATABASE.md) · [部署](DEPLOYMENT.md) · [AI 编排](AI.md) · [架构](ARCHITECTURE.md) · [开发](DEVELOPMENT.md) · [FAQ](FAQ.md) · [图表集](DIAGRAMS.md)
 
 ---
 

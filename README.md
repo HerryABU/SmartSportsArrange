@@ -44,16 +44,59 @@
 
 ---
 
+## 🧭 业务与算法一览
+
+**主业务流程**（从建站到报表；全部业务数据按 `meet_id` 届隔离）：
+
+```mermaid
+flowchart LR
+    A["建站向导"] --> B["基础数据：班级 / 运动员 / 项目 / 场地"]
+    B --> C["报名（班主任 / 学生）→ 审核"]
+    C --> D["分组编排：款型 + 分道 + 裁判 + 自检"]
+    D --> E["赛程调度：预演 → 自动排程 → 校验 → 保存"]
+    E --> F["成绩录入 → 晋级 / 排名 / 积分 / 破纪录"]
+    F --> G["报表：秩序册 / 成绩册 / 统计 / 跨届进步榜"]
+    B -. meet_id 届隔离 .-> C
+    C -.-> D
+    D -.-> E
+    E -.-> F
+    G -.-> H["数据库：SQLite / MySQL / PostgreSQL<br/>备份 · 在线热迁移 · 自动更新"]
+```
+
+**核心编排算法抽象**（四档求解 + 统一代价口径 + 公共下游）：
+
+```mermaid
+flowchart TB
+    I["输入：报名 / 项目 / 场地并发位 / 天×时段 / 规避时间"] --> P["问题建模：可解性检查 → 大单元拆批 → 求解实例"]
+    P --> T{"求解档位"}
+    T --> L1["L1 规则（毫秒级）"]
+    T --> L2["L2 贪心多起点"]
+    T --> L3["L3 优化链：Timefold + GA/LNS/MNSA/ALNS/FixOpt"]
+    T --> L4["L4 AI：L3 + ONNX 推理 / 自对抗"]
+    L1 --> C["统一代价 PlanCost：未排 / 兼项撞 / 超占 / 道次撞 / 碎块 / 工期"]
+    L2 --> C
+    L3 --> C
+    L4 --> C
+    C --> O["公共下游：分道 → 微调 → 裁判 → 自检 → 落库 → 导出"]
+    O --> R["预演诊断：加权代价分解 + 排不下清单 + 建议"]
+    R -. 调整配置重跑 .-> P
+```
+
+> 完整图表集（ER 图、时序图、状态机、类图、甘特图、gitGraph 分支图、用户旅程图、象限图、时间线、思维导图、饼图、需求图）见 [docs/DIAGRAMS.md](docs/DIAGRAMS.md)。
+
+---
+
 ## 📚 文档导航
 
 | 想知道 | 去哪看 |
 |---|---|
 | 功能细节、参数、边界条件（§1–§25） | [docs/FEATURES.md](docs/FEATURES.md) |
-| 所有接口（38 Controller / 296 端点） | [docs/API.md](docs/API.md) |
+| 所有接口（37 Controller / 298 端点） | [docs/API.md](docs/API.md) |
 | 数据表与实体关系 | [docs/DATABASE.md](docs/DATABASE.md) |
 | JAR 运行、反向代理、端口、热迁移 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | AI 编排核心、ONNX 模型与训练 | [docs/AI.md](docs/AI.md) |
 | 技术栈矩阵与系统分层 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 流程图 / 时序图 / 甘特图 / 分支图 / 思维导图 | [docs/DIAGRAMS.md](docs/DIAGRAMS.md) |
 | 构建脚本、发布包、开发指南 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | 常见问题 | [docs/FAQ.md](docs/FAQ.md) |
 | 模型产物分发与校验 | [docs/MODELS.md](docs/MODELS.md) |
@@ -240,4 +283,4 @@ sports/
 
 ---
 
-> **版本**: v3.1.3 | **API 端点**: 38 Controller / 296 个 | **文档更新**: 2027-01-01
+> **版本**: v3.1.3 | **API 端点**: 37 Controller / 298 个 | **文档更新**: 2027-01-01
