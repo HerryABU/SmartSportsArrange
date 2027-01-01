@@ -22,11 +22,11 @@ import java.util.Map;
  * 「单位代码 unit_code」两列，以及地区联赛开关 league_enabled / league_meet_id。
  * Hibernate ddl-auto=update 只会补列不会回填历史数据，本迁移幂等补列并按业务规则回填。</p>
  *
- * <p>顺序 {@code @Order(40)}：晚于届内唯一约束迁移(39)，不影响主业务表结构。</p>
+ * <p>顺序 {@code @Order(10)}：早于所有业务启动迁移，避免旧库缺列导致启动期查询失败。</p>
  */
 @Slf4j
 @Component
-@Order(40)
+@Order(10)
 @RequiredArgsConstructor
 public class SaasColumnMigration implements CommandLineRunner {
 
@@ -55,6 +55,7 @@ public class SaasColumnMigration implements CommandLineRunner {
     public void run(String... args) {
         try (Connection con = dataSource.getConnection(); Statement st = con.createStatement()) {
             String dialect = dialectOf(con);
+            boolean postgres = "postgres".equals(dialect);
             boolean mysql = "mysql".equals(dialect);
             int added = 0;
 
@@ -63,7 +64,8 @@ public class SaasColumnMigration implements CommandLineRunner {
                 if (!tableExists(con, table)) continue;
                 for (ColumnSpec spec : entry.getValue()) {
                     if (hasColumn(con, table, spec.column())) continue;
-                    String type = mysql ? spec.mysqlType() : spec.standardType();
+                    // SQLite 的 ADD COLUMN 不接受 FALSE 作为布尔字面默认值，统一用 DEFAULT 0；PostgreSQL 用 FALSE
+                    String type = postgres ? spec.standardType() : spec.mysqlType();
                     String sql = "ALTER TABLE " + q(table, mysql) + " ADD COLUMN "
                             + q(spec.column(), mysql) + " " + type;
                     st.execute(sql);
