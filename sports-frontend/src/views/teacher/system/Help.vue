@@ -69,7 +69,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { Reading, Top, Guide, Search, Printer } from '@element-plus/icons-vue'
 import OnboardingGuide from '@/components/OnboardingGuide.vue'
 import CherryMarkdown from '@/components/markdown/CherryMarkdown.vue'
-import pkg from '../../../package.json'
+import pkg from '../../../../package.json'
 import { fetchAppVersion } from '@/utils/appVersion'
 import manual from '@/help/manual.md?raw'
 

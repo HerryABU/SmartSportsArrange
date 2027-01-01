@@ -35,133 +35,133 @@ const routes = [
       {
         path: 'dashboard',
         name: 'TeacherDashboard',
-        component: () => import('@/views/teacher/Dashboard.vue'),
+        component: () => import('@/views/teacher/system/Dashboard.vue'),
         meta: { title: '首页' }
       },
       {
         path: 'classes',
         name: 'TeacherClasses',
-        component: () => import('@/views/teacher/Classes.vue'),
+        component: () => import('@/views/teacher/setup/Classes.vue'),
         meta: { title: '班级管理' }
       },
       {
         path: 'athletes',
         name: 'TeacherAthletes',
-        component: () => import('@/views/teacher/Athletes.vue'),
+        component: () => import('@/views/teacher/setup/Athletes.vue'),
         meta: { title: '运动员名单' }
       },
       {
         path: 'events',
         name: 'TeacherEvents',
-        component: () => import('@/views/teacher/Events.vue'),
+        component: () => import('@/views/teacher/setup/Events.vue'),
         meta: { title: '比赛项目' }
       },
       {
         path: 'venues',
         name: 'TeacherVenues',
-        component: () => import('@/views/teacher/VenueManage.vue'),
+        component: () => import('@/views/teacher/setup/VenueManage.vue'),
         meta: { title: '场地管理' }
       },
       {
         path: 'registrations',
         name: 'TeacherRegistrations',
-        component: () => import('@/views/teacher/Registration.vue'),
+        component: () => import('@/views/teacher/system/Registration.vue'),
         meta: { title: '报名表导入·审核' }
       },
       {
         path: 'arrange',
         name: 'TeacherArrange',
-        component: () => import('@/views/teacher/Arrange.vue'),
+        component: () => import('@/views/teacher/schedule/Arrange.vue'),
         meta: { title: '道次编排' }
       },
       {
         path: 'rules',
         name: 'TeacherRuleScripts',
-        component: () => import('@/views/teacher/RuleScripts.vue'),
+        component: () => import('@/views/teacher/schedule/RuleScripts.vue'),
         meta: { title: '规则注入' }
       },
       {
         path: 'bulk-import',
         name: 'TeacherBulkImport',
-        component: () => import('@/views/teacher/BulkImport.vue'),
+        component: () => import('@/views/teacher/system/BulkImport.vue'),
         meta: { title: '多表导入' }
       },
       {
         path: 'order-book',
         name: 'TeacherOrderBook',
-        component: () => import('@/views/teacher/OrderBookDesigner.vue'),
+        component: () => import('@/views/teacher/result/OrderBookDesigner.vue'),
         meta: { title: '秩序册设计' }
       },
       {
         path: 'ball-tournament',
         name: 'TeacherBallTournament',
-        component: () => import('@/views/teacher/BallTournament.vue'),
+        component: () => import('@/views/teacher/schedule/BallTournament.vue'),
         meta: { title: '球类赛程编排' }
       },
       {
         path: 'schedule',
         name: 'TeacherSchedule',
-        component: () => import('@/views/teacher/Schedule.vue'),
+        component: () => import('@/views/teacher/schedule/Schedule.vue'),
         meta: { title: '赛程编排' }
       },
       {
         path: 'scores',
         name: 'TeacherScores',
-        component: () => import('@/views/teacher/Scores.vue'),
+        component: () => import('@/views/teacher/result/Scores.vue'),
         meta: { title: '成绩录入' }
       },
       {
         path: 'ranking',
         name: 'TeacherRanking',
-        component: () => import('@/views/teacher/Ranking.vue'),
+        component: () => import('@/views/teacher/result/Ranking.vue'),
         meta: { title: '合分排行' }
       },
       {
         path: 'custom-projects',
         name: 'TeacherCustomProjects',
-        component: () => import('@/views/teacher/CustomProjects.vue'),
+        component: () => import('@/views/teacher/setup/CustomProjects.vue'),
         meta: { title: '自定义项目区' }
       },
       {
         path: 'reports',
         name: 'TeacherReports',
-        component: () => import('@/views/teacher/Reports.vue'),
+        component: () => import('@/views/teacher/result/Reports.vue'),
         meta: { title: '报表中心' }
       },
       {
         path: 'settings',
         name: 'TeacherSettings',
-        component: () => import('@/views/teacher/Settings.vue'),
+        component: () => import('@/views/teacher/system/Settings.vue'),
         meta: { title: '系统设置' }
       },
       {
         path: 'meets',
         name: 'TeacherMeets',
-        component: () => import('@/views/teacher/MeetManage.vue'),
+        component: () => import('@/views/teacher/setup/MeetManage.vue'),
         meta: { title: '届 / 运动会' }
       },
       {
         path: 'progress',
         name: 'TeacherProgress',
-        component: () => import('@/views/teacher/Progress.vue'),
+        component: () => import('@/views/teacher/result/Progress.vue'),
         meta: { title: '跨届进步榜' }
       },
       {
         path: 'referees',
         name: 'TeacherReferees',
-        component: () => import('@/views/teacher/Referees.vue'),
+        component: () => import('@/views/teacher/setup/Referees.vue'),
         meta: { title: '裁判管理', role: ['SUPER_ADMIN'] }
       },
       {
         path: 'referee-board',
         name: 'TeacherRefereeBoard',
-        component: () => import('@/views/teacher/RefereeBoard.vue'),
+        component: () => import('@/views/teacher/schedule/RefereeBoard.vue'),
         meta: { title: '裁判工作安排' }
       },
       {
         path: 'help',
         name: 'TeacherHelp',
-        component: () => import('@/views/teacher/Help.vue'),
+        component: () => import('@/views/teacher/system/Help.vue'),
         meta: { title: '说明书' }
       }
     ]
@@ -260,7 +260,7 @@ const routes = [
       {
         path: 'board',
         name: 'RefereeBoardAll',
-        component: () => import('@/views/teacher/RefereeBoard.vue'),
+        component: () => import('@/views/teacher/schedule/RefereeBoard.vue'),
         // 全体裁判安排为管理端视图，裁判本人只看看板（自己的安排）
         meta: { title: '全体裁判安排', role: ['TEACHER', 'SUPER_ADMIN'] }
       }
