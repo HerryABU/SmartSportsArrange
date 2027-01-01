@@ -32,6 +32,13 @@
         <template #default="{ row }">{{ levelLabel(row.level) }}</template>
       </el-table-column>
       <el-table-column prop="parentCode" label="上级代码" width="120" />
+      <el-table-column prop="regionCode" label="组织代码" width="140" />
+      <el-table-column prop="unitCode" label="单位代码" width="140" />
+      <el-table-column label="联赛" width="90">
+        <template #default="{ row }">
+          <el-tag :type="row.leagueEnabled ? 'success' : 'info'" size="small">{{ row.leagueEnabled ? '已开启' : '未开启' }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
           <el-tag :type="row.status === 'ACTIVE' ? 'success' : row.status === 'PENDING' ? 'warning' : 'danger'" size="small">
@@ -40,7 +47,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="contact" label="联系人" width="120" />
-      <el-table-column v-if="isAdmin" label="操作" width="160">
+      <el-table-column v-if="isAdmin || isRegion" label="操作" width="160">
         <template #default="{ row }">
           <template v-if="row.status === 'PENDING'">
             <el-button type="success" link size="small" @click="review(row, true)">通过</el-button>
@@ -61,6 +68,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
 const isAdmin = computed(() => authStore.isAdmin)
+const isRegion = computed(() => authStore.userRole === 'REGION_ADMIN')
 const loading = ref(false)
 const submitting = ref(false)
 const rows = ref([])

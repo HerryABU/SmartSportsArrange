@@ -5,7 +5,7 @@
         <span class="pg-ico">🏢</span>
         <div>
           <h3 class="pg-title">SaaS 管理模式</h3>
-          <p class="pg-desc">地区导出审核 · 数据库与日志目录归档 · 压缩包下载与有效期 · 入驻申请审核</p>
+          <p class="pg-desc">服务器总览 · 组织代码与单位代码 · 地区联赛编排 · 异步导出与下载 · 入驻上传安全扫描</p>
         </div>
       </div>
       <div class="pg-actions">
@@ -14,6 +14,10 @@
     </div>
 
     <el-tabs v-model="activeTab">
+      <el-tab-pane v-if="isAdmin" label="服务器总览" name="overview">
+        <SaasOverviewPanel />
+      </el-tab-pane>
+
       <el-tab-pane label="地区导出与审核" name="exports">
         <el-card shadow="never">
           <template #header>
@@ -68,6 +72,14 @@
         <SaasOrganizationsPanel />
       </el-tab-pane>
 
+      <el-tab-pane v-if="isAdmin || isRegion" label="地区联赛编排" name="leagues">
+        <SaasLeaguePanel />
+      </el-tab-pane>
+
+      <el-tab-pane label="异步任务" name="tasks">
+        <SaasTasksPanel />
+      </el-tab-pane>
+
       <el-tab-pane label="地区入驻上传" name="onboarding">
         <SaasOnboardingPanel />
       </el-tab-pane>
@@ -107,7 +119,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { useAuthStore } from '@/stores/auth'
+import SaasOverviewPanel from './components/saas/SaasOverviewPanel.vue'
 import SaasOrganizationsPanel from './components/saas/SaasOrganizationsPanel.vue'
+import SaasLeaguePanel from './components/saas/SaasLeaguePanel.vue'
+import SaasTasksPanel from './components/saas/SaasTasksPanel.vue'
 import SaasOnboardingPanel from './components/saas/SaasOnboardingPanel.vue'
 
 const authStore = useAuthStore()
@@ -165,11 +180,24 @@ async function review (row, approve) {
 async function generate (row) {
   generatingId.value = row.id
   try {
-    await request.post(`/saas/exports/${row.id}/generate`)
-    ElMessage.success('导出包已生成，可下载')
+    const task = await request.post(`/saas/exports/${row.id}/generate-async`)
+    ElMessage.info('异步导出任务已提交，正在生成数据库与日志压缩包…')
+    let done = null
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, 500))
+      done = await request.get(`/saas/tasks/${task.id}`)
+      if (done?.status === 'SUCCESS' || done?.status === 'FAILED') break
+    }
+    if (done?.status === 'SUCCESS') {
+      ElMessage.success('导出包已生成，可下载')
+      await loadLogs()
+    } else if (done?.status === 'FAILED') {
+      ElMessage.error(done.message || '异步生成失败')
+    } else {
+      ElMessage.warning('任务仍在后台执行，可在「异步任务」页签查看进度')
+    }
     await load()
-    await loadLogs()
-  } catch (e) { ElMessage.error(e.message || '生成失败') } finally { generatingId.value = null }
+  } catch (e) { ElMessage.error(e.message || '提交生成失败') } finally { generatingId.value = null }
 }
 async function download (row) {
   try {
