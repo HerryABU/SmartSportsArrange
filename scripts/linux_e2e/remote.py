@@ -16,7 +16,7 @@ MYSQL_ROOT_PW = os.environ.get("SPORTS_MYSQL_ROOT_PW", "1234")
 PG_USER = os.environ.get("SPORTS_PG_USER", "sports")
 PG_PASS = os.environ.get("SPORTS_PG_PASS", "sports123")
 BASE_DIR = "/home/admin/sports-stress"
-JAR_NAME = "sports-3.2.0.jar"
+JAR_NAME = "sports-3.2.1.jar"
 PORT = 18899
 
 MYSQL_URL = (
@@ -93,7 +93,7 @@ class Remote:
         return os.path.getsize(local)
 
     def stop_app(self):
-        self.exec("pkill -f '[s]ports-3.2.0.jar' 2>/dev/null; sleep 2; true", timeout=30)
+        self.exec("pkill -f '[s]ports-3.2.1.jar' 2>/dev/null; sleep 2; true", timeout=30)
         for _ in range(20):
             _, out, _ = self.exec(f"ss -ltn | grep ':{PORT} ' || true", timeout=15)
             if not out.strip():

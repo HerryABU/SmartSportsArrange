@@ -28,9 +28,9 @@
 ```
 release/
 ├─ jdk-21.0.12.1+1/          便携 JDK 21
-├─ sports-3.2.0.jar          嵌入式版：前端静态资源 + 后端 jar
+├─ sports-3.2.1.jar          嵌入式版：前端静态资源 + 后端 jar
     ├─ jdk-21.0.12.1+1/      自带一份便携 JDK（两个版本可各自单独分发）
-    ├─ sports-3.2.0.jar      （≈147 MB，不含模型）
+    ├─ sports-3.2.1.jar      （≈147 MB，不含模型）
     ├─ start.bat / start.ps1 启动时传 --sports.schedule.ai.model-dir=<models 目录>
     └─ 使用说明.txt
 ```
@@ -62,7 +62,7 @@ cd sports-frontend && npm install && npx vite build
 cd sports-backend && .\mvnw.cmd clean package -Dmaven.test.skip=true
 
 # 输出
-copy sports-backend\target\sports-3.2.0.jar .
+copy sports-backend\target\sports-3.2.1.jar .
 ```
 
 > ⚠️ 构建需 `-Dmaven.test.skip=true` 跳过测试编译（`src/test` 缺 `junit-platform-launcher`，既有问题）。

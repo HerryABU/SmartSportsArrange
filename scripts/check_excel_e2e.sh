@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Excel 生成/导入端到端检查：隔离运行目录 + DB 副本，真实库零改动
-# 适配：3.2.0 jar、HttpOnly Cookie 认证 + X-Requested-With 头、运动项目表额外别名库与固定列映射
+# 适配：3.2.1 jar、HttpOnly Cookie 认证 + X-Requested-With 头、运动项目表额外别名库与固定列映射
 set -u
 ROOT="/c/Users/QBZ95/Desktop/tools/codes/sports"
 ROOT_W="C:/Users/QBZ95/Desktop/tools/codes/sports"
-JAR="$ROOT_W/sports-backend/target/sports-3.2.0.jar"
+JAR="$ROOT_W/sports-backend/target/sports-3.2.1.jar"
 REAL_DB="$ROOT/sports-backend/sports_meet.db"
 MD5_BEFORE=$(md5sum "$REAL_DB" | awk '{print $1}')
 export JAVA_HOME="/c/Program Files/Eclipse Adoptium/jdk-21.0.10.7-hotspot"

@@ -105,8 +105,8 @@ phase("P0 健康检查与认证链")
 code, health, _ = anon.call("GET", "/api/system/health")
 ok = check(code == 200 and isinstance(health, dict), "health 200", str(health)[:200])
 if ok:
-    check(str(data_of((code, health, {})) or health.get("data", {}).get("version", "")).find("3.2.0") >= 0,
-          "版本号 3.2.0", json.dumps(health, ensure_ascii=False)[:300])
+    check(str(data_of((code, health, {})) or health.get("data", {}).get("version", "")).find("3.2.1") >= 0,
+          "版本号 3.2.1", json.dumps(health, ensure_ascii=False)[:300])
 
 code, login, hdr = client.call("POST", "/api/auth/login", {"username": "admin", "password": "Smoke@2026"})
 cookies = {c.name: c for c in client.jar}

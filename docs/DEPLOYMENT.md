@@ -10,29 +10,29 @@
 
 ```bash
 # 默认 SQLite（零配置）
-java -jar sports-3.2.0.jar
+java -jar sports-3.2.1.jar
 
 # 生产数据库（MySQL / MariaDB / PostgreSQL，三选一）：账号密码走环境变量 MYSQL_* / POSTGRES_*
-java -jar sports-3.2.0.jar --spring.profiles.active=mysql
-java -jar sports-3.2.0.jar --spring.profiles.active=mariadb    # MariaDB 11.x 使用官方 mariadb-java-client 驱动
-java -jar sports-3.2.0.jar --spring.profiles.active=postgres   # 需先 CREATE DATABASE sports_meet OWNER sports
+java -jar sports-3.2.1.jar --spring.profiles.active=mysql
+java -jar sports-3.2.1.jar --spring.profiles.active=mariadb    # MariaDB 11.x 使用官方 mariadb-java-client 驱动
+java -jar sports-3.2.1.jar --spring.profiles.active=postgres   # 需先 CREATE DATABASE sports_meet OWNER sports
 
 # 开启 SaaS 三级租户（四身份登录入口与三套独立管理台、地区导出审核、入驻上传扫描）
 # 默认关闭，登录页显示原版四类角色入口，供单位或个人单机构部署使用
 # 开启后默认账号：super/super123（服务器）、root/root123（地区）、admin/admin123（单位/原运动会）
-java -jar sports-3.2.0.jar --sports.saas.enabled=true
+java -jar sports-3.2.1.jar --sports.saas.enabled=true
 
 # 自定义端口 + 绑定地址（推荐写法）
-java -jar sports-3.2.0.jar --app.port=8899 --app.host=::
+java -jar sports-3.2.1.jar --app.port=8899 --app.host=::
 
 # 等价的 Spring 标准写法
-java -jar sports-3.2.0.jar --server.port=9090
+java -jar sports-3.2.1.jar --server.port=9090
 
 # 内置帮助页（端口 / 网口 / 数据库选型 / .env 说明）：只打印并退出，不启动 Web 服务
-java -jar sports-3.2.0.jar -h        # 亦可 --help / -? / /?
+java -jar sports-3.2.1.jar -h        # 亦可 --help / -? / /?
 
 # 后台运行
-nohup java -jar sports-3.2.0.jar --app.port=8899 > app.log 2>&1 &
+nohup java -jar sports-3.2.1.jar --app.port=8899 > app.log 2>&1 &
 ```
 
 ### ⬆️ GitHub Release 自动更新
@@ -56,8 +56,8 @@ nohup java -jar sports-3.2.0.jar --app.port=8899 > app.log 2>&1 &
 
 | 方式 | 操作 | 生效方式 |
 |------|------|----------|
-| ① 命令行参数 | `java -jar sports-3.2.0.jar --app.port=8899 --app.host=::`<br>`.\start.ps1 -Port 8899 -Host ::` / `start.bat --app.port=8899`<br>（也可用标准 `--server.port=9090`） | 立即（本次运行） |
-| ② 环境变量 | `SERVER_PORT=9090 java -jar sports-3.2.0.jar`（Linux/macOS）<br>`$env:SERVER_PORT="9090"; java -jar ...`（PowerShell） | 立即（本次运行） |
+| ① 命令行参数 | `java -jar sports-3.2.1.jar --app.port=8899 --app.host=::`<br>`.\start.ps1 -Port 8899 -Host ::` / `start.bat --app.port=8899`<br>（也可用标准 `--server.port=9090`） | 立即（本次运行） |
+| ② 环境变量 | `SERVER_PORT=9090 java -jar sports-3.2.1.jar`（Linux/macOS）<br>`$env:SERVER_PORT="9090"; java -jar ...`（PowerShell） | 立即（本次运行） |
 | ③ 配置文件 | 编辑 `data/app-config.json`：`{"port": 9090, "host": "::"}` | 重启后生效 |
 | ④ 界面操作 | 登录后 **系统设置 → 基本设置 → 服务端口** → 保存 → 重启应用 | 重启后生效 |
 

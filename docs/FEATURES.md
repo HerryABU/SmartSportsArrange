@@ -466,7 +466,7 @@ GET /api/audit/logs?action=SCHEDULE_AUTO&limit=100
 2. **更新接口**：`/api/system/update/**` 仅服务器管理员可调用，前端所有角色均不展示检查更新入口。管理员需升级时可通过更新接口下载安装包并重启服务；启动后前端从 `/api/system/health` 读取运行期版本。
 
 **安全与边界**：
-- 只升不降（本地 3.2.0 面对已发布 v3.1.3 不会回退）；
+- 只升不降（本地 3.2.1 面对已发布 v3.1.3 不会回退）；
 - `/api/system/update/check` 公开只读、后端缓存 60 秒防 GitHub 限流；下载 / 安装仅 `ROLE_SUPER_ADMIN`；
 - 前端启动时静默检查，每 30 分钟最多一次，仅对超管弹通知；
 - 版本配置见 `application.yml` 的 `sports.update.*`（`enabled` / `repo` / `api-url` / `proxy` / 超时），可用 `SPORTS_UPDATE_API_URL` 环境变量覆盖启动脚本的 API 地址（内网镜像或 mock 验证）。

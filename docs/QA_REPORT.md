@@ -156,7 +156,7 @@ if (!cfg.exists()) {
 
 ## 八、Linux 跨数据库全量测试与并发压测（当前版本）
 
-> 测试入口：`scripts/linux_e2e/run.py --db all --suite all`；同一 `sports-3.2.0.jar` 在远端 Linux（192.168.1.191:18899）分别以 `mysql` / `mariadb` / `postgres` profile 运行，均从干净库起步。
+> 测试入口：`scripts/linux_e2e/run.py --db all --suite all`；同一 `sports-3.2.1.jar` 在远端 Linux（192.168.1.191:18899）分别以 `mysql` / `mariadb` / `postgres` profile 运行，均从干净库起步。
 
 | 数据库 | 全链条 | 只读 QPS | 写入 QPS | 登录 QPS | 混合 QPS | 并发错误数 |
 |--------|--------|----------|----------|----------|----------|------------|
