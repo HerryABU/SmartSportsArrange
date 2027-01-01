@@ -80,8 +80,23 @@ public class SaasExportArchiveService {
         return toMap(req);
     }
 
-    /** 审核通过后执行导出：生成数据库快照 + 日志分层归档，打包 zip，设置有效期。 */
+    /** 同步导出入口（兼容既有调用方）；异步入口见 generateAsync 与 SaasTaskController。 */
     public Map<String, Object> generate(Long id) {
+        return doGenerate(id);
+    }
+
+    /** 校验申请已审核通过并可提交异步生成任务，返回所属组织代码。 */
+    public String assertApproved(Long id) {
+        requireEnabled();
+        SaasExportRequest req = find(id);
+        if (!SaasExportRequest.STATUS_APPROVED.equals(req.getStatus())) {
+            throw BusinessException.badRequest("仅审核通过后可生成导出包，当前状态：" + req.getStatus());
+        }
+        return req.getOrganizationCode();
+    }
+
+    /** 审核通过后执行导出：生成数据库快照 + 日志分层归档，打包 zip，设置有效期。 */
+    public Map<String, Object> doGenerate(Long id) {
         requireEnabled();
         SaasExportRequest req = find(id);
         if (!SaasExportRequest.STATUS_APPROVED.equals(req.getStatus())) {

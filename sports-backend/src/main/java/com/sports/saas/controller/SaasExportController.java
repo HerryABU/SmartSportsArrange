@@ -4,6 +4,8 @@ import com.sports.common.web.ApiResponse;
 import com.sports.common.web.BusinessException;
 import com.sports.entity.user.User;
 import com.sports.repository.user.UserRepository;
+import com.sports.saas.entity.SaasAsyncTask;
+import com.sports.saas.service.SaasAsyncTaskService;
 import com.sports.saas.service.SaasExportArchiveService;
 import com.sports.security.jwt.JwtUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +37,7 @@ import java.util.Map;
 public class SaasExportController {
 
     private final SaasExportArchiveService exportService;
+    private final SaasAsyncTaskService taskService;
     private final UserRepository userRepository;
 
     @GetMapping
@@ -68,9 +71,19 @@ public class SaasExportController {
 
     @PostMapping("/{id}/generate")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
-    @Operation(summary = "审核通过后生成数据库与日志压缩包")
+    @Operation(summary = "审核通过后生成数据库与日志压缩包（同步）")
     public ApiResponse<Map<String, Object>> generate(@PathVariable Long id) {
         return ApiResponse.success("导出包已生成", exportService.generate(id));
+    }
+
+    @PostMapping("/{id}/generate-async")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    @Operation(summary = "审核通过后异步生成导出包，返回任务 ID 供轮询")
+    public ApiResponse<Map<String, Object>> generateAsync(@PathVariable Long id) {
+        String orgCode = exportService.assertApproved(id);
+        Map<String, Object> task = taskService.submit(SaasAsyncTask.TYPE_EXPORT_GENERATE,
+                id, orgCode, currentUsername(), () -> exportService.doGenerate(id));
+        return ApiResponse.success("异步导出任务已提交", task);
     }
 
     @GetMapping("/{id}/download")
