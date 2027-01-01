@@ -24,6 +24,7 @@
           <el-button v-if="arrangeMode === 'rule'" :icon="Operation" @click="$emit('open-rule-params')">规则参数</el-button>
           <el-button :icon="Setting" @click="$emit('open-meet-config')">运动会日程配置</el-button>
           <el-button :icon="Calendar" @click="$emit('open-protection')">规避时间</el-button>
+          <el-button type="primary" plain :icon="ChatDotRound" @click="$emit('open-llm-assist')">AI 辅助编排</el-button>
           <el-button type="primary" :icon="MagicStick" data-guide="schedule-auto" @click="$emit('auto-schedule')">
             {{ arrangeMode === 'rule' ? '按规则编排' : '一键编排赛程' }}
           </el-button>
@@ -123,7 +124,7 @@
  *
  * <p>纯展示 + 事件上抛，不持有业务状态；数据与动作均由赛程页（useScheduleRun）注入。
  */
-import { MagicStick, Download, RefreshLeft, Setting, Calendar, Operation } from '@element-plus/icons-vue'
+import { MagicStick, Download, RefreshLeft, Setting, Calendar, Operation, ChatDotRound } from '@element-plus/icons-vue'
 
 defineProps({
   arrangeMode: { type: String, default: 'optimize' },
@@ -144,7 +145,7 @@ defineProps({
 defineEmits([
   'update:arrangeMode', 'update:ruleDecisionsOpen',
   'open-rule-params', 'open-meet-config', 'open-protection',
-  'auto-schedule', 'export-sheet', 'clear-all', 'open-algo-dialog'
+  'auto-schedule', 'export-sheet', 'clear-all', 'open-algo-dialog', 'open-llm-assist'
 ])
 </script>
 
@@ -155,17 +156,6 @@ defineEmits([
 .toolbar-right { display: flex; gap: 8px; flex-wrap: wrap; }
 .mode-switch { margin-right: 4px; }
 .mode-switch :deep(.el-radio-button__inner) { font-weight: 600; }
-/* 模式切换 */
-.mode-switch :deep(.el-radio-button.is-ai-mode .el-radio-button__inner) {
-  background: linear-gradient(135deg, #7c3aed, #c026d3);
-  border-color: var(--accent-violet-text);
-  color: #fff;
-}
-.mode-switch :deep(.el-radio-button.is-ai-mode.is-active .el-radio-button__inner) {
-  background: #6d28d9;
-  border-color: var(--accent-violet-text);
-  box-shadow: -1px 0 0 0 #6d28d9;
-}
     .rule-decisions { margin-bottom: 12px; border: 1px solid var(--border-light); border-radius: 10px; padding: 0 12px; background: var(--bg-elevated); }
     .rule-decisions :deep(.el-collapse-item__header) { font-weight: 600; color: var(--text-primary); }
     @media (max-width: 768px) {

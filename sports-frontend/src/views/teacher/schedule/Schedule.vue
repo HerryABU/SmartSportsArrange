@@ -1,5 +1,6 @@
 <template>
   <div class="schedule-page" v-loading="loading">
+    <LlmAssistantDrawer v-model="llmVisible" initial-scene="schedule-assist" />
     <ScheduleResultBar
       :arrange-mode="arrangeMode" :items-length="items.length"
       :arrange-progress="arrangeProgress" :last-feasibility="lastFeasibility"
@@ -10,7 +11,8 @@
       @update:arrangeMode="v => { arrangeMode = v; onArrangeModeChange() }"
       @open-rule-params="showRuleParams = true" @open-meet-config="openMeetConfig"
       @open-protection="showProtection = true" @auto-schedule="doAutoSchedule"
-      @export-sheet="exportSheet" @clear-all="clearAll" @open-algo-dialog="algoDialog = true" />
+      @export-sheet="exportSheet" @clear-all="clearAll" @open-algo-dialog="algoDialog = true"
+      @open-llm-assist="llmVisible = true" />
 
     <!-- 规划层预演结果：确定性启发 + 前向剪枝 + 局部回退，秒级给出方案与诊断 -->
     <el-dialog v-model="planDialog" title="规划预演（只读，不影响现有赛程）" width="860px">
@@ -872,6 +874,7 @@ import { MagicStick, DataAnalysis } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import { downloadApi } from '@/utils/download'
 import ProtectionManage from '@/components/common/ProtectionManage.vue'
+import LlmAssistantDrawer from '@/components/llm/LlmAssistantDrawer.vue'
 import ScheduleResultBar from './components/ScheduleResultBar.vue'
 import ScheduleParamsDrawer from './components/ScheduleParamsDrawer.vue'
 import { useScheduleParams } from '@/composables/schedule/useScheduleParams'
@@ -879,6 +882,7 @@ import { useScheduleRun } from '@/composables/schedule/useScheduleRun'
 import { useScheduleConflicts } from '@/composables/schedule/useScheduleConflicts'
 
 const loading = ref(false)
+const llmVisible = ref(false)
 const items = ref([])
 
 // 三个领域 composable 共享同一个依赖容器，按「参数 → 执行 → 冲突」顺序装配；
