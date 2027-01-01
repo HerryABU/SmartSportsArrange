@@ -2,6 +2,7 @@ package com.sports.schedule.ai.moe;
 
 import java.util.Optional;
 import com.sports.schedule.ai.encoder.SuperScheduleEncoder;
+import com.sports.service.schedule.orchestra.ScheduleSolveComponent;
 
 /**
  * 主 MoE 的**静态桥**：让「手工装配、不在 Spring 容器里」的编排组件也能用到它。

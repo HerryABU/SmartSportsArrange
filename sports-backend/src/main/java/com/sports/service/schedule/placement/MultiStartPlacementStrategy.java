@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.schedule.core.primitive.Unit;
 
@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 「多起点自适应放置」的**顺序策略族**（2026-10-06 从 {@code ScheduleService} 抽出）。

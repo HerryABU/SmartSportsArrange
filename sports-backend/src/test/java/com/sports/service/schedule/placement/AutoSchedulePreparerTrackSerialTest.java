@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.entity.venue.Venue;
 import com.sports.repository.venue.VenueRepository;
@@ -22,6 +22,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 径赛严格串行（无并行，除非多场地）的回归测试。

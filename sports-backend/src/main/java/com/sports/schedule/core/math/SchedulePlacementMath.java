@@ -17,12 +17,12 @@ import com.sports.schedule.core.primitive.Cursor;
 import com.sports.schedule.core.primitive.Pool;
 import com.sports.schedule.core.primitive.Unit;
 import com.sports.schedule.core.primitive.Window;
-import com.sports.service.schedule.ScheduleBuildComponent;
-import com.sports.service.schedule.SchedulePlacementComponent;
-import com.sports.service.schedule.ScheduleQueryExportComponent;
-import com.sports.service.schedule.ScheduleSelfCheckComponent;
-import com.sports.service.schedule.ScheduleService;
-import com.sports.service.schedule.ScheduleSolveComponent;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
+import com.sports.service.schedule.placement.SchedulePlacementComponent;
+import com.sports.service.schedule.result.ScheduleQueryExportComponent;
+import com.sports.service.schedule.result.ScheduleSelfCheckComponent;
+import com.sports.service.schedule.orchestra.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleSolveComponent;
 
 /**
  * 赛程放置的纯静态数学/判定工具门面（从 {@code ScheduleService} 抽取，行为零变化）。

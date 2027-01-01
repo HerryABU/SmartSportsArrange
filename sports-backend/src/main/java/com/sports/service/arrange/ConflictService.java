@@ -20,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import com.sports.common.util.ExportNaming;
 import com.sports.schedule.core.math.ConflictMath;
-import com.sports.service.schedule.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * B06 / U05：兼项冲突检测。

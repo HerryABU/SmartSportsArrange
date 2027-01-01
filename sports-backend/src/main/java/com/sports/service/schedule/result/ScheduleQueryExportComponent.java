@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.result;
 
 import com.sports.collab.ScheduleCollaborationService;
 import com.sports.entity.event.Event;
@@ -32,6 +32,7 @@ import com.sports.schedule.core.math.SchedulePlacementMath;
 import com.sports.service.arrange.ArrangementService;
 import com.sports.service.audit.AuditService;
 import com.sports.service.meet.MeetScopeService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 赛程查询 / 手动保存 / 清空 / 导出 / 结果组装组件（从 {@code ScheduleService} 抽出）：

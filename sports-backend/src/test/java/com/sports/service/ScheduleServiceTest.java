@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
 import com.sports.entity.result.Result;
 import com.sports.service.arrange.ArrangementService;
 import com.sports.service.arrange.ConflictService;
-import com.sports.service.schedule.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 import com.sports.service.system.SystemService;
 import com.sports.service.protection.AdminTimeProtectionService;
 

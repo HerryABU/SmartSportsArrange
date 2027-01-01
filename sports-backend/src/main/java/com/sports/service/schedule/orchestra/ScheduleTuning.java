@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 /**
  * 精修链（GA / LNS / MNSA / ALNS / Fix-and-Optimize）的调参快照。

@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.result;
 
 import com.sports.entity.event.Event;
 import com.sports.entity.event.EventSchedule;
@@ -19,6 +19,7 @@ import java.util.Set;
 
 import static com.sports.schedule.support.ScheduleSupport.parseMinute;
 import com.sports.schedule.core.primitive.Pool;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 赛程「自检数据装配 / 理论下界评估」组件（从 {@code ScheduleService} 抽出）。

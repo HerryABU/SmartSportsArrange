@@ -15,6 +15,7 @@ import java.util.Map;
 import com.sports.schedule.core.primitive.Cursor;
 import com.sports.service.arrange.ArrangementService;
 import com.sports.service.arrange.ConflictService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 赛程编排的约束定义（约束流）。

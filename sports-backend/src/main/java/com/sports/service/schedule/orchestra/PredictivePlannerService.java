@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,6 +20,7 @@ import com.sports.schedule.plan.PredictivePlanner.PlanUnit;
 import com.sports.service.system.SystemService;
 
 import lombok.extern.slf4j.Slf4j;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 规划层服务：把 {@link PredictivePlanner} 接到**真实赛会数据**上。

@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;

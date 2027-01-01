@@ -4,7 +4,7 @@ import com.sports.entity.event.Event;
 
 import java.util.HashSet;
 import java.util.Set;
-import com.sports.service.schedule.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 一个赛程单元 = 项目 × 年级。

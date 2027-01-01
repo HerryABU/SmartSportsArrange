@@ -17,6 +17,8 @@ import java.util.Random;
 import com.sports.schedule.ai.encoder.ConflictGraphEncoder;
 import com.sports.schedule.ai.inference.OnnxSessionFactory;
 import com.sports.schedule.ai.inference.ModelSource;
+import com.sports.service.schedule.orchestra.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleSolveComponent;
 
 /**
  * <b>推理时的自对抗</b>编排服务——让生成器 G 与判别器 D 在**生成推导过程中**继续博弈

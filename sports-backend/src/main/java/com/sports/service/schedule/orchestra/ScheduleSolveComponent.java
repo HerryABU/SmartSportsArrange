@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 import com.sports.schedule.ai.moe.AdversarialSchemeService;
 import com.sports.schedule.ai.moe.PrimaryMoeBridge;
@@ -39,6 +39,7 @@ import com.sports.entity.event.Event;
 import com.sports.schedule.analysis.ScheduleFeasibilityService;
 import com.sports.schedule.core.math.SchedulePlacementMath;
 import com.sports.service.arrange.ArrangementService;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 赛程求解组件（从 {@code ScheduleService} 抽出）：负责把「每个项目的落位 + 时长」

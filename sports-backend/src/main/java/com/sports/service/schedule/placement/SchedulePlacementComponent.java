@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.entity.event.Event;
 import com.sports.entity.event.EventSchedule;
@@ -25,6 +25,8 @@ import com.sports.schedule.core.placement.split.SlotSplit;
 import com.sports.schedule.core.primitive.Unit;
 import com.sports.schedule.core.primitive.Window;
 import com.sports.service.arrange.ArrangementService;
+import com.sports.service.schedule.orchestra.ScheduleService;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 赛程放置 / 落库 / 道次组件（从 {@code ScheduleService} 抽出）：负责把「求解结果或贪心选择」

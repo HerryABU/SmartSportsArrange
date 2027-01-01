@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.entity.venue.Venue;
@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static com.sports.schedule.support.ScheduleSupport.*;
+import com.sports.service.schedule.orchestra.ScheduleService;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 自动编排的<b>准备阶段</b>（从 {@code ScheduleService.autoSchedule} 抽出，约 190 行内联逻辑）。

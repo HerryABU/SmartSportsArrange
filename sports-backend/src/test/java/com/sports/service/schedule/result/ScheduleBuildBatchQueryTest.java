@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.result;
 
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;

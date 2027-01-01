@@ -8,6 +8,7 @@ import java.util.Map;
 import com.sports.schedule.ai.encoder.SuperScheduleEncoder;
 import com.sports.schedule.ai.advisor.HeatStaggerAdvisorService;
 import com.sports.schedule.ai.advisor.SlotSplitAdvisorService;
+import com.sports.service.schedule.orchestra.ScheduleSolveComponent;
 
 /**
  * AI 分层调度门面：**第一次编排走主 MoE，各微调环节走各自的专项 MoE**。

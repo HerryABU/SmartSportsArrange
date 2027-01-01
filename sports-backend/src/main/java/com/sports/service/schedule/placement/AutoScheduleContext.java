@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.entity.venue.Venue;
@@ -9,6 +9,7 @@ import com.sports.schedule.core.primitive.Window;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 编排「准备阶段」的产出——由 {@link AutoSchedulePreparer} 填充、{@code ScheduleService.autoSchedule} 消费。

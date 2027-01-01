@@ -4,7 +4,7 @@ import com.sports.schedule.opt.solver.Placement;
 
 import java.util.List;
 import com.sports.schedule.opt.solver.ScheduleUnit;
-import com.sports.service.schedule.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 规则模式的编排单元 DTO（公共、不可变）。

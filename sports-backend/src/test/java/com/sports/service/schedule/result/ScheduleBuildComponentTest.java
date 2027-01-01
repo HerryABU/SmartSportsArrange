@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.result;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

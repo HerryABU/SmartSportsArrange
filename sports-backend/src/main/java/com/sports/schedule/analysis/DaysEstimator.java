@@ -3,6 +3,7 @@ package com.sports.schedule.analysis;
 import com.sports.schedule.core.primitive.Unit;
 
 import java.util.List;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 空时间限制（自动推算比赛天数）的纯静态工具。

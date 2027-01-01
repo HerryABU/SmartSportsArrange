@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.result;
 
 import com.sports.common.util.Grades;
 import com.sports.entity.event.Event;
@@ -32,6 +32,8 @@ import static com.sports.schedule.support.ScheduleSupport.shiftDate;
 import static com.sports.schedule.support.ScheduleSupport.str;
 import static com.sports.schedule.support.ScheduleSupport.strList;
 import com.sports.service.system.SystemService;
+import com.sports.service.schedule.orchestra.ScheduleService;
+import com.sports.service.schedule.placement.SchedulePlacementComponent;
 
 /**
  * 赛程编排的「数据构建 / 配置 / 场地池解析」组件（从 {@code ScheduleService} 抽出）。

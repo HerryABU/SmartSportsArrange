@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

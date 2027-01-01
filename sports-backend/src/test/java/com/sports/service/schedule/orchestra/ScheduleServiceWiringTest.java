@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 import com.sports.collab.ScheduleCollaborationService;
 import com.sports.repository.arrange.ArrangementRepository;
@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 装配自检测试：<b>精修链调参必须在「字段注入之后」被读到</b>。

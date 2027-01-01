@@ -22,7 +22,7 @@ import com.sports.schedule.opt.solver.ScheduleOptimizer;
 import com.sports.schedule.rule.RuleBasedScheduler;
 import com.sports.schedule.verify.ScheduleVerifier;
 import com.sports.service.audit.AuditService;
-import com.sports.service.schedule.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 import com.sports.service.system.SystemService;
 import com.sports.service.protection.AdminTimeProtectionService;
 import org.junit.jupiter.api.BeforeEach;

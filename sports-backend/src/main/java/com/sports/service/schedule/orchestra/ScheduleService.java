@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.orchestra;
 
 import com.sports.common.util.Grades;
 import com.sports.collab.ScheduleCollaborationService;
@@ -70,6 +70,14 @@ import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.service.system.SetupService;
 import com.sports.service.system.SystemService;
 import com.sports.schedule.ai.advisor.LaneAdvisorService;
+import com.sports.service.schedule.placement.AutoScheduleContext;
+import com.sports.service.schedule.placement.AutoSchedulePreparer;
+import com.sports.service.schedule.placement.MultiStartPlacementRunner;
+import com.sports.service.schedule.placement.PlacementPassResult;
+import com.sports.service.schedule.placement.SchedulePlacementComponent;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
+import com.sports.service.schedule.result.ScheduleSelfCheckComponent;
+import com.sports.service.schedule.result.ScheduleQueryExportComponent;
 
 /**
  * 项目赛程编排服务（项目编排）
@@ -485,12 +493,12 @@ public class ScheduleService {
         String winningStrategy = outcome.winningStrategy();
         int passesRun = outcome.passesRun();
         portfolioInfo.put("realConflictRefine", outcome.realRefineInfo());
-        List<EventSchedule> saved = best.saved;
+        List<EventSchedule> saved = best.saved();
         List<String> warnings = new ArrayList<>(venueWarnings);
-        warnings.addAll(best.warnings);
-        int[] conflictStat = best.conflictStat;
-        int autoArrangeOk = best.autoArrangeOk;
-        List<String> autoArrangeFails = best.autoArrangeFails;
+        warnings.addAll(best.warnings());
+        int[] conflictStat = best.conflictStat();
+        int autoArrangeOk = best.autoArrangeOk();
+        List<String> autoArrangeFails = best.autoArrangeFails();
         portfolioInfo.put("conflictAvoidancePasses", passesRun);
         portfolioInfo.put("winningStrategy", winningStrategy);
         portfolioInfo.put("unlimitedMode", unlimited);

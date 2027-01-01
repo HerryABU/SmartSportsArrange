@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.repository.event.EventScheduleRepository;
 import com.sports.schedule.core.primitive.Pool;
@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static com.sports.schedule.support.ScheduleSupport.sameGrade;
+import com.sports.service.schedule.orchestra.ScheduleService;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 多趟放置择优 + 真实冲突精修（从 {@code ScheduleService.autoSchedule} 抽出）。

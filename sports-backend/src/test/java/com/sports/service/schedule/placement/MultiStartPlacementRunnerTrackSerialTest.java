@@ -1,4 +1,4 @@
-package com.sports.service.schedule;
+package com.sports.service.schedule.placement;
 
 import com.sports.entity.event.Event;
 import com.sports.repository.event.EventScheduleRepository;
@@ -25,6 +25,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import com.sports.service.schedule.result.ScheduleBuildComponent;
 
 /**
  * 落库路径（MultiStartPlacementRunner）的径赛串行回归测试。

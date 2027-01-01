@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import com.sports.schedule.core.primitive.Unit;
 import com.sports.schedule.core.primitive.Window;
-import com.sports.service.schedule.ScheduleService;
+import com.sports.service.schedule.orchestra.ScheduleService;
 
 /**
  * 赛程可行性 / 时长 / 压缩的纯静态分析工具（从 {@code ScheduleService} 抽取，行为零变化）。
