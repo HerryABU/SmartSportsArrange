@@ -12,6 +12,7 @@ import { apiBase } from '@/utils/base'
  * conflictSummary / loadCooccurrence}（列表与冲突域），本域自身不持有赛程行数据。
  */
 export function useScheduleRun (deps = {}) {
+  const arranging = ref(false)
 // ==================== 编排进度（异步提交 + 轮询） ====================
 // 为什么需要：编排要走「构造启发式 → 算法组合波次 → GA/LNS/MNSA/ALNS/Fix-opt 精修链 →
 // 对抗式自检」，真实学校规模下是秒级到十秒级的阻塞操作。同步等待既会撞 axios 的 30s 超时，

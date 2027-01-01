@@ -71,15 +71,21 @@
       </el-tab-pane>
 
       <!-- Scoring Rules -->
-      <SettingsScoringRules />
+      <el-tab-pane label="积分规则" name="scoring">
+        <SettingsScoringRules />
+      </el-tab-pane>
 
 
       <!-- Number Rule -->
-      <SettingsNumberRule />
+      <el-tab-pane label="号码簿规则" name="number">
+        <SettingsNumberRule />
+      </el-tab-pane>
 
 
       <!-- Arrange Rule -->
-      <SettingsArrangeRules />
+      <el-tab-pane label="编排规则" name="arrange">
+        <SettingsArrangeRules />
+      </el-tab-pane>
 
 
       <!-- Grade Settings -->
@@ -250,11 +256,15 @@
       </el-tab-pane>
 
       <!-- 数据库迁移（仅管理员，WP/Discuz 风格向导） -->
-      <SettingsDatabaseMigration v-if="authStore.isAdmin" />
+      <el-tab-pane v-if="authStore.isAdmin" label="数据库迁移" name="database">
+        <SettingsDatabaseMigration />
+      </el-tab-pane>
 
 
       <!-- 数据库备份（仅管理员） -->
-      <SettingsDatabaseBackup v-if="authStore.isAdmin" />
+      <el-tab-pane v-if="authStore.isAdmin" label="数据库备份" name="backup">
+        <SettingsDatabaseBackup />
+      </el-tab-pane>
 
 
       <!-- 健康检查（仅管理员） -->

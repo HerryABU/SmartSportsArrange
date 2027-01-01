@@ -7,6 +7,7 @@ import request from '@/utils/request'
  * 供 SettingsDatabaseMigration 面板使用；DOM 日志滚动由面板自行处理。
  */
 export function useDbMigration () {
+  let progressTimer = null
 const currentDb = ref({})
 const targetTypes = ref([])
 const step = ref(0)

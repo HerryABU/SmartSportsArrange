@@ -83,7 +83,7 @@ async function resolveConflicts() {
     if (auto) {
       autoTip = `；已自动生成道次编排 ${auto.ok} 个（性别组）${auto.failed ? '，' + auto.failed + ' 个失败' : ''}`
     }
-    const modeTag = lastArrangeMode.value === 'rule' ? '【规则模式】' : '【优化模式】'
+    const modeTag = deps.lastArrangeMode.value === 'rule' ? '【规则模式】' : '【优化模式】'
     const left = (conflictSummary.value && conflictSummary.value.total) || 0
     const severe = (conflictSummary.value && conflictSummary.value.blocker) || 0
     if (left === 0) {

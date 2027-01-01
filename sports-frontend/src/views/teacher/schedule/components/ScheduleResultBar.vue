@@ -34,8 +34,8 @@
           <el-button type="primary" :icon="MagicStick" data-guide="schedule-auto" @click="$emit('auto-schedule')">
             {{ arrangeMode === 'rule' ? '按规则编排' : (arrangeMode === 'ai' ? 'AI 智能编排' : '一键编排赛程') }}
           </el-button>
-          <el-button type="success" :icon="Download" @click="$emit('export-sheet')" :disabled="!items.length">导出赛程表</el-button>
-          <el-button type="warning" :icon="RefreshLeft" @click="$emit('clear-all')" :disabled="!items.length">清空</el-button>
+          <el-button type="success" :icon="Download" @click="$emit('export-sheet')" :disabled="!itemsLength">导出赛程表</el-button>
+          <el-button type="warning" :icon="RefreshLeft" @click="$emit('clear-all')" :disabled="!itemsLength">清空</el-button>
         </div>
       </div>
     </el-card>

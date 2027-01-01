@@ -10,6 +10,7 @@ import request from '@/utils/request'
  * 避免 composable 之间形成循环依赖。
  */
 export function useScheduleParams (deps = {}) {
+  const savingConfig = ref(false)
 // 场地：名称 + 编码（并数上限取决于场地数量）
 const defaultVenueList = () => ([
   { name: '田径场', code: 'TRACK' },
