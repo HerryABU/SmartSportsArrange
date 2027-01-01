@@ -11,6 +11,7 @@ import sys
 from remote import Client, Remote, Report
 from business import auth_chain, clone_meet, install, login, schedule_and_results, seed_import
 from saas import run_saas
+from saas_admin import run_saas_admin
 from llm import run_llm
 
 
@@ -57,7 +58,12 @@ def main():
                 client = boot(remote, db, True, report)
                 if client:
                     seed_import(client, report, db)
-                    run_saas(remote, client, report, db)
+                    ok_saas = run_saas(remote, client, report, db)
+                    if ok_saas:
+                        region_client = Client()
+                        region_client.call("POST", "/api/auth/login", {
+                            "username": "region_admin", "password": "admin123", "entry": "ADMIN"})
+                        run_saas_admin(remote, client, region_client, report, db)
         except Exception as e:
             import traceback
             traceback.print_exc()

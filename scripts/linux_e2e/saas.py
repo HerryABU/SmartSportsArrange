@@ -86,23 +86,23 @@ def dual_login(client, report, remote, db, orgs):
 
     # 地区管理员登录：上级 ID 必填与匹配校验
     rc, out, err = _sql(remote, db, (
-        "INSERT INTO sys_user (username, password, name, role, status, org_id, org_code, created_at, updated_at) "
+        "INSERT INTO sys_user (username, password, name, role, status, org_id, org_code, region_code, unit_code, created_at, updated_at) "
         "SELECT 'region_admin', password, '地区管理员', 'ROLE_REGION_ADMIN', 'active', "
-        f"{orgs['region']}, 'REGION_01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+        f"{orgs['region']}, 'REGION_01', 'REGION_01', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
         "FROM sys_user WHERE username='admin'"))
     report.check(rc == 0, f"[{db}] 创建地区管理员账号", err.strip()[:200])
 
     rc2, out, err = _sql(remote, db, (
-        "INSERT INTO sys_user (username, password, name, role, status, org_id, org_code, created_at, updated_at) "
+        "INSERT INTO sys_user (username, password, name, role, status, org_id, org_code, region_code, unit_code, created_at, updated_at) "
         "SELECT 'unit_admin', password, '单位管理员', 'ROLE_UNIT_ADMIN', 'active', "
-        f"{orgs['unit']}, 'UNIT_01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+        f"{orgs['unit']}, 'UNIT_01', 'REGION_01', 'UNIT_01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
         "FROM sys_user WHERE username='admin'"))
     report.check(rc2 == 0, f"[{db}] 创建单位管理员账号", err.strip()[:200])
 
     rc3, out, err = _sql(remote, db, (
-        "INSERT INTO sys_user (username, password, name, role, status, org_id, org_code, created_at, updated_at) "
+        "INSERT INTO sys_user (username, password, name, role, status, org_id, org_code, region_code, unit_code, created_at, updated_at) "
         "SELECT 'unit_teacher', password, '单位老师', 'ROLE_TEACHER', 'active', "
-        f"{orgs['unit']}, 'UNIT_01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
+        f"{orgs['unit']}, 'UNIT_01', 'REGION_01', 'UNIT_01', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP "
         "FROM sys_user WHERE username='admin'"))
     report.check(rc3 == 0, f"[{db}] 创建单位老师账号", err.strip()[:200])
 
