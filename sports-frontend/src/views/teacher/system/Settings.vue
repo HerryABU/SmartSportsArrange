@@ -6,7 +6,7 @@
         <span class="pg-ico">⚙️</span>
         <div>
           <h3 class="pg-title">系统设置</h3>
-          <p class="pg-desc">基本信息 · 积分规则 · 号码簿 · 年级管理 · 编排规则 · 数据库迁移 · 用户/批量创建（管理员）</p>
+          <p class="pg-desc">{{ showServerOps ? '数据库迁移 · 数据库备份 · 健康检查 · 操作审计 · AI 助手' : '基本信息 · 积分规则 · 号码簿 · 年级管理 · 编排规则' }}</p>
         </div>
       </div>
       <div class="pg-actions">
@@ -15,7 +15,7 @@
     </div>
     <el-tabs v-model="activeTab" :tab-position="isMobile ? 'top' : 'left'">
       <!-- Basic Settings -->
-      <el-tab-pane label="基本设置" name="basic">
+      <el-tab-pane v-if="showBusiness" label="基本设置" name="basic">
         <el-card shadow="never">
           <template #header><span>运动会基本信息</span></template>
           <el-form :model="basicForm" label-width="120px" style="max-width: 600px">
@@ -71,25 +71,25 @@
       </el-tab-pane>
 
       <!-- Scoring Rules -->
-      <el-tab-pane label="积分规则" name="scoring">
+      <el-tab-pane v-if="showBusiness" label="积分规则" name="scoring">
         <SettingsScoringRules />
       </el-tab-pane>
 
 
       <!-- Number Rule -->
-      <el-tab-pane label="号码簿规则" name="number">
+      <el-tab-pane v-if="showBusiness" label="号码簿规则" name="number">
         <SettingsNumberRule />
       </el-tab-pane>
 
 
       <!-- Arrange Rule -->
-      <el-tab-pane label="编排规则" name="arrange">
+      <el-tab-pane v-if="showBusiness" label="编排规则" name="arrange">
         <SettingsArrangeRules />
       </el-tab-pane>
 
 
       <!-- Grade Settings -->
-      <el-tab-pane label="年级设置" name="grade">
+      <el-tab-pane v-if="showBusiness" label="年级设置" name="grade">
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -111,7 +111,7 @@
       </el-tab-pane>
 
       <!-- 批量创建 — 仅管理员可见 -->
-      <el-tab-pane v-if="authStore.isAdmin" label="批量创建" name="batch">
+      <el-tab-pane v-if="showManage" label="批量创建" name="batch">
         <!-- 批量导入中心：管理员四类名单导入入口（班主任 / 学生 / 体育老师 / 裁判） -->
         <el-card shadow="never" style="margin-bottom:16px">
           <template #header><span>📥 批量导入中心（班主任名单 · 学生名单 · 体育老师 · 裁判）</span></template>
@@ -192,7 +192,7 @@
       </el-tab-pane>
 
       <!-- User Management — 仅管理员可见，按角色分类Tab -->
-      <el-tab-pane v-if="authStore.isAdmin" label="用户管理" name="users">
+      <el-tab-pane v-if="showManage" label="用户管理" name="users">
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -256,19 +256,19 @@
       </el-tab-pane>
 
       <!-- 数据库迁移（仅管理员，WP/Discuz 风格向导） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="数据库迁移" name="database">
+      <el-tab-pane v-if="showServerOps" label="数据库迁移" name="database">
         <SettingsDatabaseMigration />
       </el-tab-pane>
 
 
       <!-- 数据库备份（仅管理员） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="数据库备份" name="backup">
+      <el-tab-pane v-if="showServerOps" label="数据库备份" name="backup">
         <SettingsDatabaseBackup />
       </el-tab-pane>
 
 
       <!-- 健康检查（仅管理员） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="健康检查" name="health">
+      <el-tab-pane v-if="showServerOps" label="健康检查" name="health">
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -324,7 +324,7 @@
       </el-tab-pane>
 
       <!-- 操作审计日志（仅超管，U16） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="操作审计" name="audit">
+      <el-tab-pane v-if="showServerOps" label="操作审计" name="audit">
         <el-card shadow="never">
           <template #header>
             <div class="card-header">
@@ -363,14 +363,10 @@
       </el-tab-pane>
 
       <!-- 大语言模型助手（仅超管） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="AI 助手" name="llm">
+      <el-tab-pane v-if="showServerOps" label="AI 助手" name="llm">
         <SettingsLlmAssistant />
       </el-tab-pane>
 
-      <!-- GitHub Release 自动更新（仅超管） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="检查更新" name="update">
-        <UpdatePanel />
-      </el-tab-pane>
     </el-tabs>
 
     <LoginSecurityDrawer v-model="showLoginSecurity" />
@@ -427,15 +423,16 @@
  * 系统设置页：按页签装配自包含配置面板。
  * 积分规则、号码簿规则、编排规则、数据库迁移、数据库备份均已拆至 components/ 与 composables/settings/。
  */
-import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { DocumentCopy, Plus, Delete, Refresh } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { downloadApi } from '@/utils/download'
 import { useAuthStore } from '@/stores/auth'
+import { settingsTabVisible, initialSettingsTab } from '@/utils/settingsAccess'
 import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
-import UpdatePanel from '@/components/update/UpdatePanel.vue'
 import SettingsScoringRules from './components/SettingsScoringRules.vue'
 import SettingsNumberRule from './components/SettingsNumberRule.vue'
 import SettingsArrangeRules from './components/SettingsArrangeRules.vue'
@@ -444,8 +441,18 @@ import SettingsDatabaseBackup from './components/SettingsDatabaseBackup.vue'
 import SettingsLlmAssistant from './components/SettingsLlmAssistant.vue'
 
 const authStore = useAuthStore()
+const route = useRoute()
 const loading = ref(false)
-const activeTab = ref('basic')
+const showBusiness = computed(() => settingsTabVisible('basic', route.path, authStore.userRole))
+const showManage = computed(() => settingsTabVisible('batch', route.path, authStore.userRole))
+const showServerOps = computed(() => settingsTabVisible('database', route.path, authStore.userRole))
+const activeTab = ref(initialSettingsTab(route.path, authStore.userRole))
+watch([() => route.path, () => authStore.userRole], () => {
+  activeTab.value = initialSettingsTab(route.path, authStore.userRole)
+})
+watch(() => route.query.tab, tab => {
+  if (tab && settingsTabVisible(String(tab), route.path, authStore.userRole)) activeTab.value = String(tab)
+}, { immediate: true })
 const showLoginSecurity = ref(false)
 const isMobile = ref(window.innerWidth <= 768)
 
@@ -823,13 +830,15 @@ function downloadUserTemplate() {
 }
 
 onMounted(() => {
-  fetchSettings()
-  fetchGradeList()
-  fetchUserList()
-  fetchClassList()
-  fetchAppConfig()
-  if (authStore.isAdmin) {
-        fetchHealth()
+  if (showBusiness.value) {
+    fetchSettings()
+    fetchGradeList()
+    fetchUserList()
+    fetchClassList()
+    fetchAppConfig()
+  }
+  if (showServerOps.value) {
+    fetchHealth()
     fetchAuditLogs()
   }
 })

@@ -67,8 +67,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/saas-status").permitAll()
                         .requestMatchers("/api/auth/refresh").permitAll()
                         .requestMatchers("/api/system/health").permitAll()
-                        // GitHub Release 版本检查（只读、不泄露凭据；下载/安装仍限超管）
-                        .requestMatchers("/api/system/update/check").permitAll()
+                        // 检查更新：仅服务器管理员可调用，其他角色一律无权
+                        .requestMatchers("/api/system/update/check").hasAuthority("ROLE_SUPER_ADMIN")
                         // 建站向导（安装后由业务层锁定）
                         .requestMatchers("/api/setup/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/api-docs/**").permitAll()

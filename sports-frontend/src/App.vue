@@ -4,14 +4,11 @@
 
 <script setup>
 import { onMounted } from 'vue'
-import { autoCheckUpdate } from '@/utils/updateCheck'
 
 onMounted(() => {
   // Load saved theme preference
   const savedTheme = localStorage.getItem('theme') || 'light'
   document.documentElement.classList.toggle('dark', savedTheme === 'dark')
-  // 延迟启动 GitHub Release 静默检查（失败静默，绝不阻塞页面渲染）
-  setTimeout(() => { autoCheckUpdate() }, 3000)
 })
 </script>
 
