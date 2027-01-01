@@ -71,210 +71,16 @@
       </el-tab-pane>
 
       <!-- Scoring Rules -->
-      <el-tab-pane label="积分规则" name="scoring">
-        <el-card shadow="never">
-          <template #header><span>积分规则设置（完全自定义）</span></template>
-          <el-form label-width="120px" style="max-width: 560px">
-            <div class="section-title">🏅 名次积分</div>
-            <el-form-item v-for="(_, rank) in scoringForm" :key="rank" :label="'第 '+(Number(rank)+1)+' 名积分'">
-              <el-input-number v-model="scoringForm[rank]" :min="0" :max="100" />
-            </el-form-item>
+      <SettingsScoringRules />
 
-            <el-divider />
-            <div class="section-title">⚖️ 特殊规则</div>
-            <el-form-item label="成绩并列处理">
-              <el-select v-model="tieHandling" style="width:200px">
-                <el-option label="同名次并列" value="same_rank" />
-                <el-option label="顺延名次" value="sequential" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="破纪录加分">
-              <el-switch v-model="recordBonusEnabled" />
-              <el-input-number v-if="recordBonusEnabled" v-model="recordBonus" :min="0" :max="50" style="margin-left:12px" />
-              <span v-if="recordBonusEnabled" style="margin-left:8px;color:#909399">分</span>
-            </el-form-item>
-            <el-form-item label="参与基础分">
-              <el-switch v-model="participationEnabled" />
-              <el-input-number v-if="participationEnabled" v-model="participationPoints" :min="0" :max="20" style="margin-left:12px" />
-              <span v-if="participationEnabled" style="margin-left:8px;color:#909399">分</span>
-            </el-form-item>
-            <el-form-item label="接力积分倍数">
-              <el-input-number v-model="relayMultiplier" :min="1" :max="5" :step="0.5" />
-            </el-form-item>
-            <el-form-item label="团体总分口径">
-              <el-select v-model="teamScoreType" style="width:200px">
-                <el-option label="按班级" value="class" />
-                <el-option label="按年级" value="grade" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="团体总分排序">
-              <el-select v-model="teamScoreSort" style="width:200px">
-                <el-option label="总分优先" value="total_score" />
-                <el-option label="金牌优先" value="gold_first" />
-              </el-select>
-            </el-form-item>
-
-            <el-divider />
-            <div class="section-title">📋 报名限制</div>
-            <el-form-item label="每人最多报项">
-              <el-input-number v-model="maxEventsPerAthlete" :min="1" :max="10" />
-              <span style="margin-left:8px;color:#909399">项</span>
-            </el-form-item>
-            <el-form-item label="每班每项最多">
-              <el-input-number v-model="maxAthletesPerEvent" :min="1" :max="20" />
-              <span style="margin-left:8px;color:#909399">人</span>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="saveScoring">保存积分规则</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </el-tab-pane>
 
       <!-- Number Rule -->
-      <el-tab-pane label="号码簿规则" name="number">
-        <el-card shadow="never">
-          <template #header><span>号码簿生成规则（完全自定义）</span></template>
-          <el-form label-width="140px" style="max-width: 760px">
-            <el-form-item label="号码模板">
-              <el-input v-model="numberRuleForm.template" placeholder="如 {grade}{class}{seq:02d}" style="max-width:380px" @input="previewNumber" />
-            </el-form-item>
-            <el-form-item label="可用变量">
-              <div class="var-ref">
-                <el-tag v-for="v in numberVars" :key="v.k" size="small" class="var-tag" type="info" @click="insertVar(v.k)">
-                  {{ v.k }} · {{ v.label }}
-                </el-tag>
-              </div>
-            </el-form-item>
-            <el-form-item label="学校代码">
-              <el-input v-model="numberRuleForm.school_code" style="width:120px" @input="previewNumber" />
-            </el-form-item>
-            <el-form-item label="自动补零">
-              <el-switch v-model="numberRuleForm.auto_pad_zero" @change="previewNumber" />
-            </el-form-item>
-            <el-form-item label="自动提取班级序号">
-              <el-switch v-model="numberRuleForm.auto_extract_class_number" @change="previewNumber" />
-            </el-form-item>
-            <el-form-item label="号码全局唯一">
-              <el-switch v-model="numberRuleForm.unique_global" />
-            </el-form-item>
-            <el-form-item label="允许手动编辑">
-              <el-switch v-model="numberRuleForm.allow_manual_edit" />
-            </el-form-item>
+      <SettingsNumberRule />
 
-            <el-divider content-position="left">年级编号映射</el-divider>
-            <el-form-item label="年级映射">
-              <div style="width:100%">
-                <div v-for="(g, idx) in numberRuleForm.gradeMapping" :key="idx" class="mapping-row">
-                  <el-input v-model="g.name" placeholder="年级名称" style="width:170px" @input="previewNumber" />
-                  <span class="arrow">→</span>
-                  <el-input v-model="g.code" placeholder="编号" style="width:110px" @input="previewNumber" />
-                  <el-button link type="danger" :icon="Delete" @click="removeGradeMapping(idx)" />
-                </div>
-                <el-button size="small" :icon="Plus" @click="addGradeMapping">添加映射</el-button>
-              </div>
-            </el-form-item>
-
-            <el-divider content-position="left">实时预览</el-divider>
-            <el-form-item label="预览年级">
-              <el-select v-model="numberRuleForm.previewGrade" style="width:170px" @change="previewNumber">
-                <el-option v-for="g in numberRuleForm.gradeMapping" :key="g.name" :label="g.name" :value="g.name" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="预览班级">
-              <el-input v-model="numberRuleForm.previewClass" style="width:170px" @input="previewNumber" />
-            </el-form-item>
-            <el-form-item label="预览序号">
-              <el-input-number v-model="numberRuleForm.previewSeq" :min="1" :max="999" @change="previewNumber" />
-            </el-form-item>
-            <el-form-item label="生成结果">
-              <el-input :model-value="numberPreview" disabled style="max-width:260px" />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="saveNumberRule">保存号码簿规则</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-
-        <el-card shadow="never" style="margin-top:12px">
-          <template #header><span>号码簿 · 按名单顺序重排</span></template>
-          <el-alert type="info" :closable="false" style="margin-bottom:12px"
-            title="按「年级（系统设置顺序）→ 班级序号 → 名单（导入顺序）」为运动员重新编号；同一班级内序号从 1 连续递增，号码仍套用上方模板。" />
-          <el-form label-width="140px" style="max-width: 760px">
-            <el-form-item label="范围年级">
-              <el-select v-model="reassignGrade" clearable placeholder="全部年级" style="width:220px">
-                <el-option v-for="g in reassignGradeOptions" :key="g" :label="g" :value="g" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="warning" :loading="reassigning" @click="doReassignNumberBook">
-                生成 / 重排号码簿
-              </el-button>
-              <el-button type="primary" :loading="generating" @click="doGenerateNumberBook">
-                按名单顺序生成（补全空缺）
-              </el-button>
-              <span class="form-tip" style="margin-left:10px">「生成」仅给尚无号码的运动员按名单顺序补号（不覆盖已有）；「重排」则会整体按名单顺序覆盖重编</span>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </el-tab-pane>
 
       <!-- Arrange Rule -->
-      <el-tab-pane label="编排规则" name="arrange">
-        <el-card shadow="never">
-          <template #header><span>编排规则（软约束与算法参数）</span></template>
-          <el-form label-width="170px" style="max-width: 640px">
-            <div class="section-title">🎯 软约束</div>
-            <el-form-item label="同班尽量不同组">
-              <el-switch v-model="arrangeRuleForm.soft.prefer_diff_heat" />
-            </el-form-item>
-            <el-form-item label="同班尽量不同道">
-              <el-switch v-model="arrangeRuleForm.soft.prefer_diff_lane" />
-            </el-form-item>
-            <el-form-item label="禁止同班同组">
-              <el-switch v-model="arrangeRuleForm.soft.ban_same_class_same_lane" />
-            </el-form-item>
-            <el-form-item label="同年级打散">
-              <el-switch v-model="arrangeRuleForm.soft.scramble_across_classes" />
-            </el-form-item>
-            <el-form-item label="成绩优秀者居中">
-              <el-switch v-model="arrangeRuleForm.soft.center_best_athletes" />
-            </el-form-item>
-            <el-form-item label="同班同组最多人数">
-              <el-input-number v-model="arrangeRuleForm.soft.same_class_max_per_heat" :min="0" :max="20" />
-              <span class="rule-desc">0 表示不限制</span>
-            </el-form-item>
+      <SettingsArrangeRules />
 
-            <el-divider content-position="left">🧑‍⚖️ 裁判编排</el-divider>
-            <el-form-item label="启用裁判编排">
-              <el-switch v-model="refereeArrangeEnabled" :loading="refereeArrangeSaving" @change="saveRefereeArrange" />
-              <span class="rule-desc">
-                关闭后编排<b>不分配裁判</b>（组次裁判数量将被忽略）；裁判池为空时同样自动跳过。关闭不影响分组/分道等其它编排
-              </span>
-            </el-form-item>
-
-            <el-divider content-position="left">⚙️ 算法参数</el-divider>
-            <el-form-item label="最大尝试次数">
-              <el-input-number v-model="arrangeRuleForm.params.max_attempts" :min="0" :max="64" :step="1" />
-              <el-button size="small" style="margin-left:8px" @click="arrangeRuleForm.params.max_attempts = 0">设为无限次</el-button>
-              <span class="rule-desc">0 = 无限轮（持续用不同随机顺序收敛到最优，内置安全上限）</span>
-            </el-form-item>
-            <el-form-item label="超时时间(秒)">
-              <el-input-number v-model="arrangeRuleForm.params.timeout_seconds" :min="0" :max="600" />
-              <el-button size="small" style="margin-left:8px" @click="arrangeRuleForm.params.timeout_seconds = 0">设为不限时</el-button>
-              <span class="rule-desc">0 = 不限时（不限制求解时长）</span>
-            </el-form-item>
-            <el-form-item label="局部优化轮数">
-              <el-input-number v-model="arrangeRuleForm.params.optimization_rounds" :min="0" :max="50" />
-              <el-button size="small" style="margin-left:8px" @click="arrangeRuleForm.params.optimization_rounds = 0">设为无限轮</el-button>
-              <span class="rule-desc">0 = 无限轮（持续用不同随机顺序收敛到最优）</span>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="saveArrangeRule">保存编排规则</el-button>
-            </el-form-item>
-          </el-form>
-        </el-card>
-      </el-tab-pane>
 
       <!-- Grade Settings -->
       <el-tab-pane label="年级设置" name="grade">
@@ -444,169 +250,12 @@
       </el-tab-pane>
 
       <!-- 数据库迁移（仅管理员，WP/Discuz 风格向导） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="数据库迁移" name="database">
-        <el-card shadow="never">
-          <template #header><span>数据库迁移（WordPress / Discuz 风格向导）</span></template>
+      <SettingsDatabaseMigration v-if="authStore.isAdmin" />
 
-          <!-- 当前数据库信息 -->
-          <el-alert type="info" :closable="false" show-icon style="margin-bottom:20px">
-            <template #title>
-              当前数据库：<b>{{ currentDb.type || '加载中…' }}</b>
-              <span v-if="currentDb.url"> · {{ currentDb.url }}</span>
-              <span v-if="currentDb.tableCount !== undefined"> · {{ currentDb.tableCount }} 张表</span>
-              <el-tag v-if="currentDb.hasExternalConfig" type="warning" size="small" style="margin-left:8px">已配置外部连接（重启后生效）</el-tag>
-            </template>
-          </el-alert>
-
-          <el-steps :active="step" finish-status="success" align-center style="margin-bottom:28px">
-            <el-step title="选择目标" />
-            <el-step title="连接参数" />
-            <el-step title="测试连接" />
-            <el-step title="执行迁移" />
-          </el-steps>
-
-          <!-- Step 0：选择目标数据库类型 -->
-          <div v-if="step === 0">
-            <div class="target-cards">
-              <div v-for="t in targetTypes" :key="t.type" class="target-card"
-                   :class="{ on: targetForm.type === t.type }" @click="selectTargetType(t.type)">
-                <div class="target-name">{{ t.label }}</div>
-                <div class="target-desc">{{ t.desc }}</div>
-              </div>
-            </div>
-            <el-button type="primary" @click="step = 1">下一步</el-button>
-          </div>
-
-          <!-- Step 1：填写连接参数 -->
-          <el-form v-if="step === 1" :model="targetForm" label-width="120px" style="max-width:520px">
-            <template v-if="targetForm.type === 'mysql' || targetForm.type === 'postgres'">
-              <el-form-item label="主机地址">
-                <el-input v-model="targetForm.host" placeholder="localhost / 127.0.0.1" />
-              </el-form-item>
-              <el-form-item label="端口">
-                <el-input v-model="targetForm.port" :placeholder="targetForm.type === 'postgres' ? '5432' : '3306'" />
-              </el-form-item>
-              <el-form-item label="数据库名">
-                <el-input v-model="targetForm.database" :placeholder="targetForm.type === 'postgres' ? 'sports_meet' : 'sports'" />
-              </el-form-item>
-              <el-form-item label="用户名">
-                <el-input v-model="targetForm.username" :placeholder="targetForm.type === 'postgres' ? 'postgres' : 'root'" />
-              </el-form-item>
-              <el-form-item label="密码">
-                <el-input v-model="targetForm.password" type="password" show-password placeholder="数据库密码" />
-              </el-form-item>
-            </template>
-            <template v-else-if="targetForm.type === 'sqlite'">
-              <el-form-item label="数据库文件">
-                <el-input v-model="targetForm.file" placeholder="./sports_meet.db" />
-              </el-form-item>
-              <div class="rule-desc">SQLite 单文件数据库，无需服务器连接，填写文件路径即可。</div>
-            </template>
-            <div style="margin-top:8px">
-              <el-button @click="step = 0">上一步</el-button>
-              <el-button type="primary" :loading="testing" @click="doTestConnection">测试连接</el-button>
-            </div>
-          </el-form>
-
-          <!-- Step 2：测试连接结果 -->
-          <div v-if="step === 2">
-            <el-result :icon="testResult.ok ? 'success' : 'error'"
-                       :title="testResult.ok ? '连接成功' : '连接失败'"
-                       :sub-title="testResult.message">
-              <template #extra>
-                <el-button @click="step = 1">返回修改</el-button>
-                <el-button v-if="testResult.ok" type="warning" @click="step = 3">继续迁移</el-button>
-              </template>
-            </el-result>
-          </div>
-
-          <!-- Step 3：执行迁移 -->
-          <div v-if="step === 3">
-            <el-alert type="warning" :closable="false" show-icon
-              title="迁移前将自动备份源数据库；迁移过程只读源库、写入目标库，失败可自动回滚。迁移完成后需重启应用以切换连接。"
-              style="margin-bottom:16px" />
-
-            <div v-if="!migrating">
-              <el-button type="danger" :loading="startingMigration" @click="startMigration">开始迁移</el-button>
-              <el-button @click="step = 0">取消</el-button>
-            </div>
-            <div v-else>
-              <div class="mg-head">
-                <span class="mg-pct"
-                      :class="{ 'is-done': migration.status === 'completed', 'is-fail': migration.status === 'failed' }">
-                  {{ migration.progress || 0 }}%
-                </span>
-                <span class="mg-step">当前步骤：{{ migration.step || '准备中…' }}</span>
-              </div>
-              <el-progress :percentage="migration.progress || 0" :stroke-width="14" :show-text="false"
-                           :status="migration.status === 'failed' ? 'exception' : (migration.status === 'completed' ? 'success' : '')" />
-
-              <div class="mg-stats">
-                <div class="mg-stat">
-                  <span class="mg-k">数据表</span>
-                  <span class="mg-v">{{ migration.totalTables || '—' }}<i>张</i></span>
-                </div>
-                <div class="mg-stat">
-                  <span class="mg-k">已迁移数据</span>
-                  <span class="mg-v">{{ migration.rowsDone || 0 }}<i>/ {{ migration.rowsTotal || '—' }} 行 · {{ rowProgressPercent }}%</i></span>
-                </div>
-                <div class="mg-stat">
-                  <span class="mg-k">已用时</span>
-                  <span class="mg-v">{{ formatDuration(migration.elapsedMs) }}</span>
-                </div>
-                <div class="mg-stat">
-                  <span class="mg-k">预计剩余</span>
-                  <span class="mg-v">{{ etaText }}</span>
-                </div>
-              </div>
-
-              <div class="migration-log" ref="migrationLogEl" v-if="migration.logs && migration.logs.length">
-                <div v-for="(l, i) in migration.logs" :key="i" class="log-line">{{ l }}</div>
-              </div>
-
-              <el-alert v-if="migration.status === 'completed'" type="success" :closable="false" show-icon
-                        :title="migration.message" style="margin-top:12px">
-                <template #default>
-                  <p style="margin:0">{{ migration.message }}</p>
-                  <p style="margin:6px 0 0;font-size:12px">
-                    共迁移 <b>{{ migration.rowsDone || 0 }}</b> 行、<b>{{ migration.totalTables || 0 }}</b> 张表，
-                    耗时 <b>{{ formatDuration(migration.elapsedMs) }}</b>。
-                    请重启应用以切换到新数据库（可运行 <code>.\start.ps1</code> 重启）。
-                  </p>
-                </template>
-              </el-alert>
-              <el-alert v-if="migration.status === 'failed'" type="error" :closable="false" show-icon
-                        :title="'迁移失败：' + (migration.message || '未知错误')" style="margin-top:12px" />
-            </div>
-          </div>
-        </el-card>
-      </el-tab-pane>
 
       <!-- 数据库备份（仅管理员） -->
-      <el-tab-pane v-if="authStore.isAdmin" label="数据库备份" name="backup">
-        <el-card shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span>数据库备份（支持定期自动备份）</span>
-              <el-button type="primary" :loading="backingUp" :icon="Upload" @click="doBackupNow">立即备份</el-button>
-            </div>
-          </template>
-          <el-alert type="info" :closable="false" show-icon style="margin-bottom:16px"
-            title="系统每天凌晨 3 点自动备份，备份文件保存在 data/backup 目录，保留最近 30 天。" />
-          <el-table :data="backupList" v-loading="backupLoading" border stripe>
-            <el-table-column prop="fileName" label="文件名" min-width="220" />
-            <el-table-column prop="sizeLabel" label="大小" width="100" align="center" />
-            <el-table-column prop="time" label="备份时间" width="180" align="center" />
-            <el-table-column label="操作" width="160" align="center">
-              <template #default="{ row }">
-                <el-button type="primary" link size="small" @click="downloadBackup(row)">下载</el-button>
-                <el-button type="danger" link size="small" @click="deleteBackup(row)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-          <el-empty v-if="!backupLoading && !backupList.length" description="暂无备份" :image-size="80" />
-        </el-card>
-      </el-tab-pane>
+      <SettingsDatabaseBackup v-if="authStore.isAdmin" />
+
 
       <!-- 健康检查（仅管理员） -->
       <el-tab-pane v-if="authStore.isAdmin" label="健康检查" name="health">
@@ -758,17 +407,25 @@
     </el-dialog>
   </div>
 </template>
-
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
+/**
+ * 系统设置页：按页签装配自包含配置面板。
+ * 积分规则、号码簿规则、编排规则、数据库迁移、数据库备份均已拆至 components/ 与 composables/settings/。
+ */
+import { ref, reactive, onMounted, onBeforeUnmount, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Upload, DocumentCopy, Plus, Delete, Refresh, Download } from '@element-plus/icons-vue'
+import { DocumentCopy, Plus, Delete, Refresh } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { downloadApi } from '@/utils/download'
 import { useAuthStore } from '@/stores/auth'
 import LoginSecurityDrawer from '@/components/security/LoginSecurityDrawer.vue'
 import UpdatePanel from '@/components/update/UpdatePanel.vue'
+import SettingsScoringRules from './components/SettingsScoringRules.vue'
+import SettingsNumberRule from './components/SettingsNumberRule.vue'
+import SettingsArrangeRules from './components/SettingsArrangeRules.vue'
+import SettingsDatabaseMigration from './components/SettingsDatabaseMigration.vue'
+import SettingsDatabaseBackup from './components/SettingsDatabaseBackup.vue'
 
 const authStore = useAuthStore()
 const loading = ref(false)
@@ -787,238 +444,15 @@ const editingGrade = ref(null)
 const basicForm = reactive({ name:'', dateRange:[], location:'', organizer:'', status:'PREPARING' })
 const appConfig = reactive({ port: 8080, bindMode: 'all', host: '' })
 const currentPort = ref(window.location.port || '8080')
-const scoringForm = reactive({ '0':9,'1':7,'2':6,'3':5,'4':4,'5':3,'6':2,'7':1 })
-const recordBonus = ref(5)
-const participationPoints = ref(1)
-const maxEventsPerAthlete = ref(3)
-const maxAthletesPerEvent = ref(3)
-const tieHandling = ref('same_rank')
-const recordBonusEnabled = ref(false)
-const participationEnabled = ref(false)
-const relayMultiplier = ref(2)
-const teamScoreType = ref('class')
-const teamScoreSort = ref('total_score')
 
-// 号码簿规则
-const numberVars = [
-  { k: '{grade}', label: '年级编号' },
-  { k: '{grade_name}', label: '年级名称' },
-  { k: '{class}', label: '班级编号' },
-  { k: '{class_name}', label: '班级名称' },
-  { k: '{seq}', label: '序号' },
-  { k: '{seq:02d}', label: '2位序号' },
-  { k: '{seq:03d}', label: '3位序号' },
-  { k: '{gender}', label: '性别代码' },
-  { k: '{gender_ch}', label: '性别中文' },
-  { k: '{year}', label: '年份后两位' },
-  { k: '{school_code}', label: '学校代码' }
-]
-const numberRuleForm = reactive({
-  template: '{grade}{class}{seq:02d}',
-  school_code: '01',
-  auto_pad_zero: true,
-  auto_extract_class_number: true,
-  unique_global: true,
-  allow_manual_edit: true,
-  gradeMapping: [],
-  previewGrade: '高一年级',
-  previewClass: '高一1班',
-  previewSeq: 1
-})
-const numberPreview = ref('')
 
-// 编排规则
-const arrangeRuleForm = reactive({
-  // 「自定义规则」款型（class / snake / snakeSeed / ai / plan）：此处仅做整份回写时的保留，
-  // 避免保存其它规则时被清掉；款型的选择入口在「道次编排」页（那里从 /api/arrange/styles
-  // 动态拉取目录，新增款型无需改前端），选择后自动持久化到本配置。
-  styleRule: 'class',
-  soft: {
-    prefer_diff_heat: true,
-    prefer_diff_lane: true,
-    ban_same_class_same_lane: true,
-    scramble_across_classes: false,
-    center_best_athletes: false,
-    same_class_max_per_heat: 0
-  },
-  params: {
-    max_attempts: 4,
-    timeout_seconds: 30,
-    optimization_rounds: 3
-  }
-})
 
-// ============ 数据库迁移（WP/Discuz 风格向导） ============
-const currentDb = ref({})
-const targetTypes = ref([])
-const step = ref(0)
-const targetForm = reactive({
-  type: 'mysql', host: 'localhost', port: '3306',
-  database: 'sports', username: 'root', password: '', file: './sports_meet.db'
-})
-const testing = ref(false)
-const testResult = reactive({ ok: false, message: '' })
-const startingMigration = ref(false)
-const migrating = ref(false)
-const migration = reactive({
-  status: '', progress: 0, step: '', message: '', logs: [],
-  rowsDone: 0, rowsTotal: 0, elapsedMs: 0, totalTables: 0
-})
-const rowProgressPercent = computed(() => {
-  if (!migration.rowsTotal) return 0
-  return Math.round(100 * (migration.rowsDone || 0) / migration.rowsTotal)
-})
 
-/** 毫秒 → mm:ss（超过一小时则 h:mm:ss） */
-function formatDuration(ms) {
-  const total = Math.max(0, Math.floor((ms || 0) / 1000))
-  const h = Math.floor(total / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = total % 60
-  const pad = (n) => String(n).padStart(2, '0')
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
-}
 
-/** 按「已迁移行/总行数」与已用时线性外推剩余时间；样本不足时返回 null */
-const etaMs = computed(() => {
-  const done = migration.rowsDone || 0
-  const total = migration.rowsTotal || 0
-  const elapsed = migration.elapsedMs || 0
-  if (!done || !total || done >= total || elapsed <= 0) return null
-  return Math.round(elapsed * (total - done) / done)
-})
-const etaText = computed(() => {
-  if (migration.status === 'completed') return '已完成'
-  if (migration.status === 'failed') return '—'
-  const ms = etaMs.value
-  return ms == null ? '估算中…' : formatDuration(ms)
-})
 
-/** 迁移日志自动滚到最新一行，省去长迁移里用户手动翻到底 */
-const migrationLogEl = ref(null)
-watch(() => migration.logs.length, async () => {
-  await nextTick()
-  const el = migrationLogEl.value
-  if (el) el.scrollTop = el.scrollHeight
-})
-let progressTimer = null
 
-/** 选择目标库类型：在 MySQL ↔ PostgreSQL 间切换时同步默认端口，避免沿用上一个库的端口 */
-function selectTargetType(type) {
-  const prev = targetForm.type
-  targetForm.type = type
-  if (type === 'postgres' && (targetForm.port === '3306' || prev === 'mysql')) targetForm.port = '5432'
-  if (type === 'mysql' && (targetForm.port === '5432' || prev === 'postgres')) targetForm.port = '3306'
-  if (prev !== type) {
-    if (type === 'mysql') { targetForm.database = 'sports'; targetForm.username = 'root' }
-    else if (type === 'postgres') { targetForm.database = 'sports_meet'; targetForm.username = 'postgres' }
-  }
-}
 
-async function fetchDbMigrationInfo() {
-  try {
-    const [cur, targets] = await Promise.all([
-      request.get('/db-migration/current'),
-      request.get('/db-migration/targets')
-    ])
-    currentDb.value = cur || {}
-    targetTypes.value = targets || []
-    if (targetTypes.value.length && !targetTypes.value.some(t => t.type === targetForm.type)) {
-      targetForm.type = targetTypes.value[0].type
-    }
-  } catch (e) { console.error(e) }
-}
 
-async function doTestConnection() {
-  testing.value = true
-  try {
-    const res = await request.post('/db-migration/test', { ...targetForm })
-    testResult.ok = !!res.ok
-    testResult.message = res.message || ''
-    step.value = 2
-  } catch (e) { console.error(e) } finally { testing.value = false }
-}
-
-async function startMigration() {
-  startingMigration.value = true
-  try {
-    const res = await request.post('/db-migration/start', { ...targetForm })
-    migrating.value = true
-    migration.status = 'running'
-    migration.progress = 0
-    migration.rowsDone = 0
-    migration.rowsTotal = 0
-    migration.elapsedMs = 0
-    migration.totalTables = 0
-    migration.logs = []
-    migration.message = ''
-    pollProgress(res.taskId)
-  } catch (e) { console.error(e) } finally { startingMigration.value = false }
-}
-
-function pollProgress(taskId) {
-  if (progressTimer) clearInterval(progressTimer)
-  progressTimer = setInterval(async () => {
-    try {
-      const res = await request.get('/db-migration/progress/' + taskId)
-      migration.status = res.status
-      migration.progress = res.progress || 0
-      migration.step = res.step || ''
-      migration.message = res.message || ''
-      migration.logs = res.logs || []
-      migration.rowsDone = res.rowsDone || 0
-      migration.rowsTotal = res.rowsTotal || 0
-      migration.elapsedMs = res.elapsedMs || 0
-      migration.totalTables = res.totalTables || 0
-      if (res.status === 'completed' || res.status === 'failed' || res.status === 'not_found') {
-        clearInterval(progressTimer)
-        progressTimer = null
-        if (res.status === 'completed') ElMessage.success('数据库迁移完成，请重启应用切换连接')
-        else if (res.status === 'failed') ElMessage.error('数据库迁移失败')
-      }
-    } catch (e) { /* 轮询失败忽略 */ }
-  }, 1000)
-}
-
-// ============ 数据库备份 ============
-const backupList = ref([])
-const backupLoading = ref(false)
-const backingUp = ref(false)
-
-async function fetchBackupList() {
-  backupLoading.value = true
-  try {
-    const res = await request.get('/backup/list')
-    backupList.value = Array.isArray(res) ? res : []
-  } catch (e) { console.error(e); backupList.value = [] }
-  finally { backupLoading.value = false }
-}
-
-async function doBackupNow() {
-  backingUp.value = true
-  try {
-    await request.post('/backup/now')
-    ElMessage.success('备份完成')
-    fetchBackupList()
-  } catch (e) { console.error(e) }
-  finally { backingUp.value = false }
-}
-
-async function deleteBackup(row) {
-  try {
-    await ElMessageBox.confirm(`确定删除备份「${row.fileName}」吗？`, '提示', { type: 'warning' })
-    await request.delete('/backup/' + encodeURIComponent(row.fileName))
-    ElMessage.success('删除成功')
-    fetchBackupList()
-  } catch (e) { if (e !== 'cancel') console.error(e) }
-}
-
-async function downloadBackup(row) {
-  try {
-    await downloadApi('/backup/download/' + encodeURIComponent(row.fileName), row.fileName || 'backup.zip')
-    ElMessage.success('备份下载中')
-  } catch (e) { ElMessage.error(e?.message || '备份下载失败，请重新登录后再试') }
-}
 
 // ============ 健康检查 ============
 const health = ref({})
@@ -1277,238 +711,11 @@ async function saveAppConfig() {
   finally { loading.value = false }
 }
 
-async function saveScoring() {
-  loading.value = true
-  try {
-    const rankScores = {}
-    for (let i = 0; i < 8; i++) rankScores[String(i + 1)] = scoringForm[String(i)] || 0
-    // 保存完整积分规则（scoring_rule）
-    await request.put('/system/scoring-rule', {
-      rank_scores: rankScores,
-      tie_handling: tieHandling.value,
-      record_bonus_enabled: recordBonusEnabled.value,
-      record_bonus: recordBonus.value,
-      participation_score_enabled: participationEnabled.value,
-      participation_score: participationPoints.value,
-      relay_multiplier: relayMultiplier.value,
-      team_score_type: teamScoreType.value,
-      team_score_sort: teamScoreSort.value
-    })
-    // 兼容旧配置（报名限制等独立 key）
-    await request.put('/system/config/scoring', {
-      scoringRules: { ...scoringForm },
-      recordBonus: recordBonus.value,
-      participationPoints: participationPoints.value,
-      maxEventsPerAthlete: maxEventsPerAthlete.value,
-      maxAthletesPerEvent: maxAthletesPerEvent.value
-    })
-    ElMessage.success('积分规则与报名限制保存成功')
-  } catch (e) { console.error(e) }
-  finally { loading.value = false }
-}
 
-// ---- 号码簿规则 ----
-function addGradeMapping() {
-  numberRuleForm.gradeMapping.push({ name: '', code: '' })
-}
-function removeGradeMapping(idx) {
-  numberRuleForm.gradeMapping.splice(idx, 1)
-  previewNumber()
-}
-function insertVar(k) {
-  numberRuleForm.template += k
-  previewNumber()
-}
-function previewNumber() {
-  const tpl = numberRuleForm.template || ''
-  const pad = numberRuleForm.auto_pad_zero
-  const mapping = {}
-  numberRuleForm.gradeMapping.forEach(g => { if (g.name) mapping[g.name] = g.code })
-  const grade = numberRuleForm.previewGrade
-  const gradeCode = mapping[grade] || '00'
-  const classNum = (numberRuleForm.previewClass.match(/(\d+)/g) || []).pop() || '1'
-  const seq = numberRuleForm.previewSeq
-  const year = String(new Date().getFullYear() % 100)
 
-  const raw = {
-    grade: pad ? padNum(gradeCode) : String(gradeCode),
-    grade_name: grade,
-    class: pad ? padNum(classNum) : String(classNum),
-    class_name: numberRuleForm.previewClass,
-    seq: pad ? padNum(seq) : String(seq),
-    gender: 'M', gender_ch: '男',
-    year, school_code: numberRuleForm.school_code
-  }
-  const num = {
-    grade: parseInt(gradeCode) || 0,
-    class: parseInt(classNum) || 0,
-    seq: parseInt(seq) || 0,
-    year: parseInt(year) || 0,
-    school_code: parseInt(numberRuleForm.school_code) || 0
-  }
-  numberPreview.value = tpl.replace(/\{([a-z_]+)(?::(\d+)d)?\}/g, (m, v, w) => {
-    if (w && num[v] !== undefined) return String(num[v]).padStart(parseInt(w), '0')
-    return raw[v] !== undefined ? raw[v] : ''
-  })
-}
-function padNum(n) {
-  return String(n).length < 2 ? '0' + String(n) : String(n)
-}
-async function fetchNumberRule() {
-  try {
-    const res = await request.get('/system/number-rule')
-    if (res) {
-      numberRuleForm.template = res.template || numberRuleForm.template
-      numberRuleForm.school_code = res.school_code || '01'
-      numberRuleForm.auto_pad_zero = res.auto_pad_zero !== false
-      numberRuleForm.auto_extract_class_number = res.auto_extract_class_number !== false
-      numberRuleForm.unique_global = res.unique_global !== false
-      numberRuleForm.allow_manual_edit = res.allow_manual_edit !== false
-      const gm = res.grade_mapping || {}
-      const list = Object.entries(gm).map(([name, code]) => ({ name, code: String(code) }))
-      numberRuleForm.gradeMapping = list.length ? list : defaultGradeMapping()
-      if (!numberRuleForm.gradeMapping.some(g => g.name === numberRuleForm.previewGrade)) {
-        numberRuleForm.previewGrade = numberRuleForm.gradeMapping[0]?.name || '高一年级'
-      }
-      previewNumber()
-    }
-  } catch (e) { console.error(e) }
-}
-function defaultGradeMapping() {
-  return [['一年级','1'],['二年级','2'],['三年级','3'],['四年级','4'],['五年级','5'],['六年级','6'],
-    ['初一年级','7'],['初二年级','8'],['初三年级','9'],['高一年级','10'],['高二年级','11'],['高三年级','12']]
-    .map(([name, code]) => ({ name, code }))
-}
-async function saveNumberRule() {
-  loading.value = true
-  try {
-    const grade_mapping = {}
-    numberRuleForm.gradeMapping.forEach(g => { if (g.name) grade_mapping[g.name] = g.code })
-    await request.put('/system/number-rule', {
-      template: numberRuleForm.template,
-      school_code: numberRuleForm.school_code,
-      auto_pad_zero: numberRuleForm.auto_pad_zero,
-      auto_extract_class_number: numberRuleForm.auto_extract_class_number,
-      unique_global: numberRuleForm.unique_global,
-      allow_manual_edit: numberRuleForm.allow_manual_edit,
-      grade_mapping
-    })
-    ElMessage.success('号码簿规则保存成功')
-  } catch (e) { console.error(e) }
-  finally { loading.value = false }
-}
 
-// ---- 号码簿 · 按名单顺序重排 ----
-const reassignGrade = ref('')
-const reassigning = ref(false)
-const generating = ref(false)
-const reassignGradeOptions = computed(() => {
-  const s = new Set()
-  ;(numberRuleForm.gradeMapping || []).forEach(g => { if (g && g.name && g.name.trim()) s.add(g.name.trim()) })
-  return [...s]
-})
-async function doReassignNumberBook() {
-  try {
-    await ElMessageBox.confirm(
-      '将按「年级顺序 → 班级顺序 → 名单顺序」为范围内运动员重新生成号码簿并覆盖现有号码。是否继续？',
-      '号码簿重排确认', { confirmButtonText: '开始重排', cancelButtonText: '取消', type: 'warning' })
-  } catch { return }
-  reassigning.value = true
-  try {
-    const res = await request.post('/system/number-rule/reassign', { grade: reassignGrade.value || '' })
-    ElMessage.success(`号码簿重排完成：${res?.totalClasses ?? 0} 个班级、更新 ${res?.updated ?? 0} 人`)
-    if (res?.sample && res.sample.length) {
-      console.info('号码簿重排样例', res.sample)
-    }
-  } catch (e) { console.error(e) }
-  finally { reassigning.value = false }
-}
 
-// ---- 号码簿 · 按名单顺序生成（仅补全空缺，不覆盖已有） ----
-async function doGenerateNumberBook() {
-  generating.value = true
-  try {
-    const res = await request.post('/system/number-rule/generate', { grade: reassignGrade.value || '' })
-    const skipped = res?.skipped ?? 0
-    ElMessage.success(`号码簿生成完成：${res?.totalClasses ?? 0} 个班级、新增 ${res?.generated ?? 0} 人（原有 ${res?.already ?? 0} 人保留）`
-      + (skipped > 0 ? `，${skipped} 人因号码被占用而跳过` : ''))
-    if (res?.sample && res.sample.length) {
-      console.info('号码簿生成样例', res.sample)
-    }
-  } catch (e) { console.error(e); ElMessage.error('号码簿生成失败: ' + (e.response?.data?.message || e.message || '')) }
-  finally { generating.value = false }
-}
 
-// ---- 编排规则 ----
-// 裁判编排开关（独立持久化，切换即保存）
-const refereeArrangeEnabled = ref(true)
-const refereeArrangeSaving = ref(false)
-async function fetchRefereeArrangeEnabled() {
-  try {
-    const res = await request.get('/arrange/referee-arrange-enabled')
-    refereeArrangeEnabled.value = res?.enabled !== false
-  } catch (e) { /* 默认开启 */ }
-}
-async function saveRefereeArrange(val) {
-  refereeArrangeSaving.value = true
-  try {
-    await request.put('/arrange/referee-arrange-enabled', { enabled: !!val })
-    ElMessage.success(val ? '已启用裁判编排' : '已关闭裁判编排（编排不分配裁判）')
-  } catch (e) {
-    refereeArrangeEnabled.value = !val // 回滚
-    ElMessage.error(e.response?.data?.message || e.message || '保存失败')
-  } finally {
-    refereeArrangeSaving.value = false
-  }
-}
-
-async function fetchArrangeRule() {
-  await fetchRefereeArrangeEnabled()
-  try {
-    const res = await request.get('/system/arrange-rule')
-    if (res) {
-      if (res.soft_constraints) Object.assign(arrangeRuleForm.soft, res.soft_constraints)
-      if (res.algorithm_params) Object.assign(arrangeRuleForm.params, res.algorithm_params)
-      const savedStyle = res.style_rule ?? res.style_rule
-      if (savedStyle) arrangeRuleForm.styleRule = String(savedStyle)
-    }
-  } catch (e) { console.error(e) }
-}
-async function saveArrangeRule() {
-  loading.value = true
-  try {
-    await request.put('/system/arrange-rule', {
-      style_rule: arrangeRuleForm.styleRule,
-      soft_constraints: { ...arrangeRuleForm.soft },
-      algorithm_params: { ...arrangeRuleForm.params }
-    })
-    ElMessage.success('编排规则保存成功')
-  } catch (e) { console.error(e) }
-  finally { loading.value = false }
-}
-
-// ---- 积分规则（高级项）加载 ----
-async function fetchScoringRule() {
-  try {
-    const res = await request.get('/system/scoring-rule')
-    if (res) {
-      if (res.rank_scores) {
-        for (let i = 0; i < 8; i++) {
-          const v = res.rank_scores[String(i + 1)]
-          if (v !== undefined) scoringForm[String(i)] = Number(v)
-        }
-      }
-      if (res.tie_handling) tieHandling.value = res.tie_handling
-      if (res.record_bonus_enabled !== undefined) recordBonusEnabled.value = !!res.record_bonus_enabled
-      if (res.record_bonus !== undefined) recordBonus.value = Number(res.record_bonus)
-      if (res.participation_score_enabled !== undefined) participationEnabled.value = !!res.participation_score_enabled
-      if (res.participation_score !== undefined) participationPoints.value = Number(res.participation_score)
-      if (res.relay_multiplier !== undefined) relayMultiplier.value = Number(res.relay_multiplier)
-      if (res.team_score_type) teamScoreType.value = res.team_score_type
-      if (res.team_score_sort) teamScoreSort.value = res.team_score_sort
-    }
-  } catch (e) { console.error(e) }
-}
 
 // ---- grades ----
 function openAddGrade() {
@@ -1604,23 +811,15 @@ onMounted(() => {
   fetchGradeList()
   fetchUserList()
   fetchClassList()
-  fetchScoringRule()
-  fetchNumberRule()
-  fetchArrangeRule()
   fetchAppConfig()
   if (authStore.isAdmin) {
-    fetchDbMigrationInfo()
-    fetchBackupList()
-    fetchHealth()
+        fetchHealth()
     fetchAuditLogs()
   }
 })
 
-onBeforeUnmount(() => {
-  if (progressTimer) clearInterval(progressTimer)
-})
-</script>
 
+</script>
 <style scoped>
 .settings-page { min-height:100%; }
 .settings-page :deep(.el-tabs) { min-height:100%; }
@@ -1628,32 +827,6 @@ onBeforeUnmount(() => {
 .settings-page :deep(.el-tabs__header) { margin-right:8px; }
 .card-header { display:flex; justify-content:space-between; align-items:center; }
 .header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
-.section-title { font-size:14px; font-weight:600; color: var(--text-primary); margin-bottom:12px; }
-.var-ref { display:flex; flex-wrap:wrap; gap:6px; }
-.var-tag { cursor:pointer; }
-.var-tag:hover { opacity:.8; }
-.mapping-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
-.arrow { color: var(--text-muted); }
-.rule-desc { font-size:12px; color: var(--text-muted); margin-left:8px; }
-.target-cards { display:flex; gap:16px; margin-bottom:20px; flex-wrap:wrap; }
-.target-card { flex:1; min-width:200px; padding:20px 16px; border:2px solid #e4e7ed; border-radius:12px; cursor:pointer; transition:all .2s; background: var(--bg-subtle); }
-.target-card:hover { border-color:#93c5fd; background:var(--tint-primary); }
-.target-card.on { border-color:#409eff; background:var(--tint-primary); box-shadow:0 2px 12px rgba(64,158,255,.18); }
-.target-name { font-size:16px; font-weight:700; color: var(--text-primary); margin-bottom:8px; }
-.target-desc { font-size:12px; color: var(--text-muted); line-height:1.6; }
-.migration-log { max-height:260px; overflow-y:auto; background:#0f172a; color:#a5f3fc; border-radius:8px; padding:12px 14px; font-family:Consolas,Monaco,monospace; font-size:12px; margin-top:12px; }
-/* 迁移执行中：进度表头 + 四项统计卡 */
-.mg-head { display:flex; align-items:baseline; gap:12px; margin-bottom:10px; }
-.mg-pct { font-size:26px; font-weight:600; color: var(--text-primary); line-height:1; }
-.mg-pct.is-done { color:#67c23a; }
-.mg-pct.is-fail { color:#f56c6c; }
-.mg-step { flex:1; color: var(--text-secondary); font-size:13px; }
-.mg-stats { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0 0; }
-.mg-stat { flex:1 1 150px; min-width:150px; background: var(--bg-subtle); border: 1px solid var(--border-light); border-radius:8px; padding:10px 12px; }
-.mg-k { display:block; color: var(--text-muted); font-size:12px; margin-bottom:6px; }
-.mg-v { display:block; color: var(--text-primary); font-size:17px; font-weight:600; line-height:1.2; }
-.mg-v i { display:block; font-style:normal; font-size:11px; font-weight:400; color: var(--text-muted); margin-top:4px; }
-.log-line { line-height:1.7; white-space:pre-wrap; word-break:break-all; }
 @media(max-width:768px) {
   .settings-page { height:auto; overflow:visible; }
   .settings-page :deep(.el-tabs) { height:auto; }
