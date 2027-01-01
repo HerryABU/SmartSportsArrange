@@ -806,7 +806,7 @@ public class DatabaseMigrationService {
         String l = url.toLowerCase();
         if (l.contains("sqlite")) return "sqlite";
         if (l.contains("postgres")) return "postgres";
-        if (l.contains("mysql")) return "mysql";
+        if (l.contains("mysql") || l.contains("mariadb")) return "mysql";
         if (l.contains("h2")) return "h2";
         return "unknown";
     }
