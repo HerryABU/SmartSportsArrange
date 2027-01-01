@@ -115,17 +115,17 @@ if [ "$READY" != "1" ]; then echo "FAIL: jar 未在 120s 内就绪"; tail -25 sm
 # health 200 早于 CommandLineRunner 的 backfill/目录初始化完成；静置避免登录写 last_login 时撞 SQLite 写锁
 sleep 5
 
-# 3) 登录（LoginResponse 字段是 data.accessToken）；偶发 SQLITE_BUSY 时重试
-TOKEN=""
+# 3) 登录（3.1 起 JWT 只走 HttpOnly Cookie，写请求需带 X-Requested-With）；偶发 SQLITE_BUSY 时重试
+LOGIN_OK=0
 for attempt in 1 2 3; do
-  LOGIN=$(curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/auth/login" \
-    -H 'Content-Type: application/json' -d '{"username":"admin","password":"Smoke@2026"}')
-  TOKEN=$(printf '%s' "$LOGIN" | python3 -c "import sys,json;print(json.load(sys.stdin).get('data',{}).get('accessToken',''))" 2>/dev/null)
-  if [ -n "$TOKEN" ]; then break; fi
+  LOGIN=$(curl -s --noproxy '*' -c cookie.txt -X POST "http://127.0.0.1:$PORT/api/auth/login" \
+    -H 'Content-Type: application/json' -H 'X-Requested-With: XMLHttpRequest' \
+    -d '{"username":"admin","password":"Smoke@2026"}')
+  if grep -q 'sports_access_token' cookie.txt 2>/dev/null; then LOGIN_OK=1; break; fi
   echo "login attempt $attempt failed: ${LOGIN:0:180}"; sleep 3
 done
-echo "token len=${#TOKEN}"
-if [ -z "$TOKEN" ]; then echo "FAIL: 登录未拿到 token"; kill $PID 2>/dev/null; exit 9; fi
+if [ "$LOGIN_OK" != "1" ]; then echo "FAIL: 登录未拿到 HttpOnly Cookie"; kill $PID 2>/dev/null; exit 9; fi
+echo "login OK (HttpOnly Cookie)"
 
 cat > body_one_day.json <<'JSON'
 {
@@ -166,7 +166,7 @@ JSON
 
 run_auto () {
   curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/schedule/auto" \
-    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' \
     -d @"$2" -o "auto_$1.json"
   echo "[$1] auto bytes=$(wc -c < auto_$1.json 2>/dev/null)"
 }
@@ -216,7 +216,7 @@ c.commit(); print("[C] 加入田赛 2 项，与径赛共享 16 名运动员，�
 PY
 run_auto C body_two_days.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/conflicts" \
-  -H "Authorization: Bearer $TOKEN" -o conflicts_C.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o conflicts_C.json
 echo "[C] conflicts bytes=$(wc -c < conflicts_C.json 2>/dev/null)"
 
 # ===== 场景 D/E：days=0 不限 / days=-1 尽可能减少，必须把无约束口径交给算法 =====
@@ -257,7 +257,7 @@ run_auto F body_one_day.json
 
 # ===== 场景 H1：人数累计口径（班主任逐条上报，未插更） =====
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/registrations/headcount-plan" \
-  -H "Authorization: Bearer $TOKEN" -o headcount_before.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o headcount_before.json
 
 # ===== 场景 H2：人数统计 Excel 插更（按项目编码更新，不是整行跳过） =====
 # 用标准库直接生成最小 xlsx（不依赖 openpyxl）：表头「项目编码/每组需要人数/上报人数」
@@ -297,10 +297,10 @@ with zipfile.ZipFile('headcount.xlsx', 'w', zipfile.ZIP_DEFLATED) as z:
 print('[H2] 生成固定人数统计 xlsx: SMK-60 / 每组4人 / 上报10人')
 PY
 curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/excel/import-multi" \
-  -H "Authorization: Bearer $TOKEN" -F "files=@headcount.xlsx" -o excel_import.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -F "files=@headcount.xlsx" -o excel_import.json
 echo "[H2] import bytes=$(wc -c < excel_import.json 2>/dev/null)"
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/registrations/headcount-plan" \
-  -H "Authorization: Bearer $TOKEN" -o headcount_after.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o headcount_after.json
 
 # ===== 场景 G：固定重叠的径赛 + 田赛，验证「不严重但显式标记」 =====
 python3 - <<'PY'
@@ -334,30 +334,30 @@ for eid, sid, st, en, venue in [(9308,98001,'09:00','09:30','冒烟跑道A'),
 c.commit(); print('[G] 固定重叠赛程：SMK-G01 径赛 09:00-09:30 / 田赛 09:10-09:40'); c.close()
 PY
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/conflicts" \
-  -H "Authorization: Bearer $TOKEN" -o conflicts_G.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o conflicts_G.json
 echo "[G] conflicts bytes=$(wc -c < conflicts_G.json 2>/dev/null)"
 
 # ===== I/J：新届统计必须归零 + 班级软删后同名重建（issue #1） =====
 # 旧届（seed 报名由 MeetBackfillInitializer 回填 meet_id）统计应先有数据
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/registration" \
-  -H "Authorization: Bearer $TOKEN" -o stats_before.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o stats_before.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/todo" \
-  -H "Authorization: Bearer $TOKEN" -o todo_before.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o todo_before.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/meets/active" \
-  -H "Authorization: Bearer $TOKEN" -o meet_active_before.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o meet_active_before.json
 # 新建一个当前届：新届没有任何报名，五项统计必须全部为 0
 curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/meets" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' \
   -d '{"edition":99,"season":"春季","year":2030,"active":true}' -o meet_new.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/registration" \
-  -H "Authorization: Bearer $TOKEN" -o stats_after.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o stats_after.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/todo" \
-  -H "Authorization: Bearer $TOKEN" -o todo_after.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o todo_after.json
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/multi-event?limit=1" \
-  -H "Authorization: Bearer $TOKEN" -o multi_after.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o multi_after.json
 # 取一个已有班级：删掉（软删）后用同名同编码重建，验证不再撞唯一索引 500
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/classes?page=1&size=200" \
-  -H "Authorization: Bearer $TOKEN" -o classes_before.json
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o classes_before.json
 python3 - <<'PY'
 import json
 d = json.load(open('classes_before.json', encoding='utf-8'))
@@ -374,9 +374,9 @@ PY
 CID=$(cat class_revive_id.txt 2>/dev/null || echo '')
 if [ -n "$CID" ]; then
   curl -s --noproxy '*' -X DELETE "http://127.0.0.1:$PORT/api/classes/$CID" \
-    -H "Authorization: Bearer $TOKEN" -o class_delete.json
+    -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o class_delete.json
   curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/classes" \
-    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' \
     --data-binary @class_revive_payload.json -o class_recreate.json
 else
   echo '{}' > class_delete.json; echo '{}' > class_recreate.json
