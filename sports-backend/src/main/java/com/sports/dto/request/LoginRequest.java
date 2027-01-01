@@ -17,6 +17,14 @@ public class LoginRequest {
 
     public static final String ENTRY_ADMIN = "ADMIN";
     public static final String ENTRY_UNIT = "UNIT";
+    /** 服务器管理员入口 */
+    public static final String ENTRY_SERVER = "SERVER";
+    /** 地区管理员入口 */
+    public static final String ENTRY_REGION = "REGION";
+    /** 单位管理员入口 */
+    public static final String ENTRY_UNIT_ADMIN = "UNIT_ADMIN";
+    /** 单位成员（老师/个人）入口 */
+    public static final String ENTRY_MEMBER = "MEMBER";
 
     @NotBlank(message = "用户名不能为空")
     private String username;
@@ -24,7 +32,7 @@ public class LoginRequest {
     @NotBlank(message = "密码不能为空")
     private String password;
 
-    /** SaaS 登录入口：ADMIN（管理员登录）/ UNIT（单位登录）；单机构模式忽略 */
+    /** SaaS 登录入口：SERVER/REGION/UNIT_ADMIN/MEMBER；ADMIN/UNIT 为历史兼容别名；单机构模式忽略 */
     private String entry;
 
     /** 单位登录时的区组织代码（无上级可空选） */

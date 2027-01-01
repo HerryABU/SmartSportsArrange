@@ -33,6 +33,11 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    /** 业务编排与 LLM 助手权限：体育老师 + 三级管理员（地区/单位管理员需进入联赛与本单位编排） */
+    private static final String[] BUSINESS_AUTHORITIES = {
+            "ROLE_TEACHER", "ROLE_SUPER_ADMIN", "ROLE_REGION_ADMIN", "ROLE_UNIT_ADMIN"
+    };
+
     @org.springframework.beans.factory.annotation.Value("${sports.cors.allowed-origins:}")
     private String allowedOrigins;
 
@@ -93,7 +98,7 @@ public class SecurityConfig {
                         // 读（含 GET）允许 学生/班主任/老师/超管；写（POST/PUT/DELETE，如 save/auto/clear）仅 老师/超管
                         .requestMatchers(HttpMethod.GET, "/api/schedule/**").hasAnyAuthority("ROLE_STUDENT", "ROLE_CLASS_TEACHER", "ROLE_TEACHER", "ROLE_SUPER_ADMIN")
                         // 上一行已放行 GET；本行兜底非 GET 的写操作（save/auto/clear），仅老师/超管可写，不覆盖上一行
-                        .requestMatchers("/api/schedule/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/schedule/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // ===== 班主任端 =====
                         .requestMatchers("/api/class-teacher/**").hasAnyAuthority("ROLE_CLASS_TEACHER", "ROLE_TEACHER", "ROLE_SUPER_ADMIN")
@@ -106,44 +111,44 @@ public class SecurityConfig {
 
                         // 自定义项目区：班主任/学生可查项目列表与得分，写（新建/编辑/删除项目）仅老师/超管
                         .requestMatchers(HttpMethod.GET, "/api/custom-project/**").hasAnyAuthority("ROLE_STUDENT", "ROLE_CLASS_TEACHER", "ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/custom-project/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/custom-project/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // 秩序册：预览（GET）全校可读，目录/细则的编排与其导出仅体育老师与超管
                         .requestMatchers(HttpMethod.GET, "/api/order-book/**").hasAnyAuthority("ROLE_STUDENT", "ROLE_CLASS_TEACHER", "ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/order-book/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/order-book/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // ===== 体育老师端 - 管理 =====
-                        .requestMatchers("/api/classes/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/athletes/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/events/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/arrange/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/results/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/ranking/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/statistics/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/excel/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/parade-score/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/classes/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/athletes/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/events/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/arrange/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/results/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/ranking/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/statistics/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/excel/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/parade-score/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // ===== 体育老师可访问的系统配置 =====
                         // 运动会日程（日期/时段/年级顺序/串行并行）与编排规则由体育老师调整
-                        .requestMatchers("/api/system/config/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/system/grades/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/system/meet-schedule/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/system/grade-order/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/system/arrange-rule/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/system/config/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/system/grades/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/system/meet-schedule/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/system/grade-order/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/system/arrange-rule/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
                         // 命名预设方案（编排顺序 / 项目模板）：体育老师可维护
-                        .requestMatchers("/api/system/order-presets/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
-                        .requestMatchers("/api/system/template-presets/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/system/order-presets/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/system/template-presets/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // ===== 数据一致性校验（U10/B15）：体育老师及以上 =====
-                        .requestMatchers("/api/validate/**").hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                        .requestMatchers("/api/validate/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // ===== 大语言模型助手（流式辅助编排 / 秩序册改写 / Markdown 转 Word）=====
                         .requestMatchers(HttpMethod.GET, "/api/llm/status", "/api/llm/prompts")
-                            .hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                            .hasAnyAuthority(BUSINESS_AUTHORITIES)
                         .requestMatchers("/api/llm/config", "/api/llm/prompts/**")
                             .hasAuthority("ROLE_SUPER_ADMIN")
                         .requestMatchers("/api/llm/**")
-                            .hasAnyAuthority("ROLE_TEACHER", "ROLE_SUPER_ADMIN")
+                            .hasAnyAuthority(BUSINESS_AUTHORITIES)
 
                         // ===== SaaS 租户管理（审核/生成由 @PreAuthorize 限超管）=====
                         .requestMatchers("/api/saas/**")

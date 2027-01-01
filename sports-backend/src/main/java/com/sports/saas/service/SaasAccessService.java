@@ -38,21 +38,40 @@ public class SaasAccessService {
     public void verifyLogin(LoginRequest request, User user) {
         if (!properties.isEnabled()) return;
 
-        String entry = request.getEntry() == null || request.getEntry().isBlank()
-                ? LoginRequest.ENTRY_ADMIN : request.getEntry().trim().toUpperCase();
-        if (LoginRequest.ENTRY_UNIT.equals(entry)) {
+        String entry = normalizeEntry(request.getEntry());
+        if (LoginRequest.ENTRY_UNIT.equals(entry) || LoginRequest.ENTRY_MEMBER.equals(entry)) {
             verifyUnitEntry(request, user);
         } else {
-            verifyAdminEntry(request, user);
+            verifyAdminEntry(entry, request, user);
         }
     }
 
+    private String normalizeEntry(String raw) {
+        if (raw == null || raw.isBlank()) return LoginRequest.ENTRY_ADMIN;
+        String entry = raw.trim().toUpperCase();
+        if (LoginRequest.ENTRY_SERVER.equals(entry) || LoginRequest.ENTRY_REGION.equals(entry)
+                || LoginRequest.ENTRY_UNIT_ADMIN.equals(entry) || LoginRequest.ENTRY_ADMIN.equals(entry)
+                || LoginRequest.ENTRY_UNIT.equals(entry) || LoginRequest.ENTRY_MEMBER.equals(entry)) {
+            return entry;
+        }
+        throw BusinessException.badRequest("未知的登录入口: " + entry);
+    }
+
     /** 管理员入口：服务器 / 地区 / 单位管理员；有上级单位必须填写上级 ID。 */
-    private void verifyAdminEntry(LoginRequest request, User user) {
+    private void verifyAdminEntry(String entry, LoginRequest request, User user) {
         String role = user.getRole();
         if (!"ROLE_SUPER_ADMIN".equals(role) && !"ROLE_REGION_ADMIN".equals(role)
                 && !"ROLE_UNIT_ADMIN".equals(role)) {
-            throw BusinessException.forbidden("该账号不是管理员，请从「单位登录」入口进入");
+            throw BusinessException.forbidden("该账号不是管理员，请从「单位成员登录」入口进入");
+        }
+        if (LoginRequest.ENTRY_SERVER.equals(entry) && !"ROLE_SUPER_ADMIN".equals(role)) {
+            throw BusinessException.forbidden("该账号不是服务器管理员，请选择对应登录入口");
+        }
+        if (LoginRequest.ENTRY_REGION.equals(entry) && !"ROLE_REGION_ADMIN".equals(role)) {
+            throw BusinessException.forbidden("该账号不是地区管理员，请选择对应登录入口");
+        }
+        if (LoginRequest.ENTRY_UNIT_ADMIN.equals(entry) && !"ROLE_UNIT_ADMIN".equals(role)) {
+            throw BusinessException.forbidden("该账号不是单位管理员，请选择对应登录入口");
         }
         SaasOrganization org = orgOf(user);
         if (org == null) {
@@ -60,6 +79,18 @@ public class SaasAccessService {
             throw BusinessException.forbidden("账号未绑定组织，请联系服务器管理员");
         }
         requireActive(org);
+        if (LoginRequest.ENTRY_SERVER.equals(entry)
+                && !SaasOrganization.LEVEL_SERVER.equals(org.getLevel())) {
+            throw BusinessException.forbidden("该账号不属于服务器管理员组织");
+        }
+        if (LoginRequest.ENTRY_REGION.equals(entry)
+                && !SaasOrganization.LEVEL_REGION.equals(org.getLevel())) {
+            throw BusinessException.forbidden("该账号不属于地区管理员组织");
+        }
+        if (LoginRequest.ENTRY_UNIT_ADMIN.equals(entry)
+                && !SaasOrganization.LEVEL_UNIT.equals(org.getLevel())) {
+            throw BusinessException.forbidden("该账号不属于单位管理员组织");
+        }
         if (org.getParentId() != null && request.getParentId() == null) {
             throw BusinessException.badRequest("该组织存在上级组织，登录时必须填写上级 ID");
         }
