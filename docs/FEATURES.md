@@ -466,7 +466,7 @@ GET /api/audit/logs?action=SCHEDULE_AUTO&limit=100
 2. **界面手动更新**（系统设置 → 检查更新，仅超管可下载/安装）：查看当前版本、最新版本、发布时间、Release 说明与附件大小；「检查更新」/「下载更新包」/「安装并自动重启」三步完成升级。安装时生成平台脚本（Windows 的 PowerShell / Linux 的 sh），等待当前 JVM 退出后替换 jar 并拉起 `start.ps1 -NoUpdate`，前端轮询 `/api/system/health` 直到新版本就绪。
 
 **安全与边界**：
-- 只升不降（本地 3.1.3 面对已发布 v3.0.4 不会回退）；
+- 只升不降（本地 3.2.0 面对已发布 v3.1.3 不会回退）；
 - `/api/system/update/check` 公开只读、后端缓存 60 秒防 GitHub 限流；下载 / 安装仅 `ROLE_SUPER_ADMIN`；
 - 前端启动时静默检查，每 30 分钟最多一次，仅对超管弹通知；
 - 版本配置见 `application.yml` 的 `sports.update.*`（`enabled` / `repo` / `api-url` / `proxy` / 超时），可用 `SPORTS_UPDATE_API_URL` 环境变量覆盖启动脚本的 API 地址（内网镜像或 mock 验证）。

@@ -60,7 +60,7 @@ def login(client, report, db, username="admin", password="admin123", entry=None,
 
 def auth_chain(client, report, db):
     code, health, _ = client.call("GET", "/api/system/health")
-    report.check(code == 200 and "3.1.3" in json.dumps(health, ensure_ascii=False),
+    report.check(code == 200 and "3.2.0" in json.dumps(health, ensure_ascii=False),
                  f"[{db}] 健康检查与版本", f"{code} {str(health)[:200]}")
     code, profile, _ = client.call("GET", "/api/auth/profile")
     report.check(code == 200 and (data_of(profile) or {}).get("username") == "admin",

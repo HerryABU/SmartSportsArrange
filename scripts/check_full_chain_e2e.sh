@@ -4,7 +4,7 @@
 set -u
 ROOT="/c/Users/QBZ95/Desktop/tools/codes/sports"
 ROOT_W="C:/Users/QBZ95/Desktop/tools/codes/sports"
-JAR="${FULL_CHAIN_JAR:-$ROOT_W/sports-backend/target/sports-3.1.3.jar}"
+JAR="${FULL_CHAIN_JAR:-$ROOT_W/sports-backend/target/sports-3.2.0.jar}"
 REAL_DB="$ROOT/sports-backend/sports_meet.db"
 export JAVA_HOME="${JAVA_HOME:-/c/Program Files/Eclipse Adoptium/jdk-21.0.10.7-hotspot}"
 TMP="${TMPDIR:-/c/Users/QBZ95/AppData/Local/Temp}"
