@@ -1,5 +1,6 @@
 package com.sports.config.init;
 
+import com.sports.entity.meet.SportsMeet;
 import com.sports.service.meet.MeetScopeService;
 import jakarta.persistence.PrePersist;
 import org.springframework.beans.factory.ObjectProvider;
@@ -29,14 +30,28 @@ public class MeetEntityListener {
     public void prePersist(Object entity) {
         if (scopeProvider == null) return;
         Field f = findField(entity.getClass(), "meetId");
-        if (f == null) return;
+        if (f != null) {
+            try {
+                f.setAccessible(true);
+                if (f.get(entity) != null) return;  // 已显式赋值（顺延复制）则不覆盖
+                MeetScopeService scope = scopeProvider.getIfAvailable();
+                if (scope == null) return;
+                Long meetId = scope.currentMeetId();
+                if (meetId != null) f.set(entity, meetId);
+            } catch (Exception ignored) {
+                // 填充失败不阻断业务写入
+            }
+            return;
+        }
+        Field assoc = findField(entity.getClass(), "meet");
+        if (assoc == null || !SportsMeet.class.isAssignableFrom(assoc.getType())) return;
         try {
-            f.setAccessible(true);
-            if (f.get(entity) != null) return;  // 已显式赋值（顺延复制）则不覆盖
+            assoc.setAccessible(true);
+            if (assoc.get(entity) != null) return;  // 已显式赋值则不覆盖
             MeetScopeService scope = scopeProvider.getIfAvailable();
             if (scope == null) return;
-            Long meetId = scope.currentMeetId();
-            if (meetId != null) f.set(entity, meetId);
+            SportsMeet meet = scope.currentMeet();
+            if (meet != null) assoc.set(entity, meet);
         } catch (Exception ignored) {
             // 填充失败不阻断业务写入
         }

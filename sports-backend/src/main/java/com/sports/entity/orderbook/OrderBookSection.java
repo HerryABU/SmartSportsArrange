@@ -2,6 +2,7 @@ package com.sports.entity.orderbook;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.init.MeetEntityListener;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.SQLRestriction;
@@ -27,6 +28,7 @@ import com.sports.config.migration.SqliteForeignKeyMigrator;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@EntityListeners(MeetEntityListener.class)
 @Table(name = "order_book_section",
         indexes = {
                 @Index(name = "idx_ob_section_meet", columnList = "meet_id"),

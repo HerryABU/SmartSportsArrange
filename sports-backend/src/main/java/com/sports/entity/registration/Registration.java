@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.init.MeetEntityListener;
 import com.sports.config.migration.SqliteConstraintInitializer;
 import com.sports.config.migration.MeetBackfillInitializer;
 
@@ -18,6 +19,7 @@ import com.sports.config.migration.MeetBackfillInitializer;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@EntityListeners(MeetEntityListener.class)
 @Table(name = "registration",
         // 复合唯一以 @UniqueConstraint 声明（H2/MySQL 由 Hibernate 自动建约束）。
         // ⚠️ SQLite 不支持 ALTER TABLE ADD CONSTRAINT，Hibernate 会静默丢弃该约束 →

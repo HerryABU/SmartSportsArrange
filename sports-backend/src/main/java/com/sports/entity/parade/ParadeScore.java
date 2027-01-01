@@ -11,6 +11,7 @@ import org.hibernate.annotations.SQLRestriction;
 import java.time.LocalDateTime;
 import com.sports.entity.clazz.ClassInfo;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.init.MeetEntityListener;
 import com.sports.config.migration.MeetBackfillInitializer;
 
 /**
@@ -22,6 +23,7 @@ import com.sports.config.migration.MeetBackfillInitializer;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@EntityListeners(MeetEntityListener.class)
 @Table(name = "parade_score",
         indexes = {
                 @Index(name = "idx_parade_score_class", columnList = "class_info_id"),

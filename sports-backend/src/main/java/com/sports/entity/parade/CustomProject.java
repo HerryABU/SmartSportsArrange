@@ -10,6 +10,7 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.time.LocalDateTime;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.init.MeetEntityListener;
 import com.sports.config.migration.SqliteConstraintInitializer;
 
 /**
@@ -23,6 +24,7 @@ import com.sports.config.migration.SqliteConstraintInitializer;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@EntityListeners(MeetEntityListener.class)
 @Table(name = "custom_project",
         indexes = {
                 @Index(name = "idx_custom_project_meet", columnList = "meet_id"),

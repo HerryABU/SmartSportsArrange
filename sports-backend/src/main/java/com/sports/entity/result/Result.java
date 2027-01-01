@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import com.sports.entity.athlete.Athlete;
 import com.sports.entity.event.Event;
 import com.sports.entity.meet.SportsMeet;
+import com.sports.config.init.MeetEntityListener;
 import com.sports.config.migration.SqliteConstraintInitializer;
 import com.sports.config.migration.MeetBackfillInitializer;
 
@@ -18,6 +19,7 @@ import com.sports.config.migration.MeetBackfillInitializer;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@EntityListeners(MeetEntityListener.class)
 @Table(name = "result",
         // ⚠️ SQLite 下 Hibernate 会丢弃该复合唯一（见 Registration 注释），由 SqliteConstraintInitializer 落地。
         uniqueConstraints = @UniqueConstraint(name = "ux_result_event_athlete_round_meet",
