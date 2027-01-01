@@ -188,8 +188,9 @@ public class MeetDataCloneService {
     /** 按方言引用列名，避免 MySQL 8 保留字（如 parade_score.rank）在顺延复制 SQL 中语法错误。 */
     private String quoteAll(Connection con, List<String> cols) throws SQLException {
         String product = con.getMetaData().getDatabaseProductName();
-        boolean mysql = product != null && product.toLowerCase(Locale.ROOT).contains("mysql");
-        String q = mysql ? "`" : "\"";
+        String p = product == null ? "" : product.toLowerCase(Locale.ROOT);
+        boolean mysqlFamily = p.contains("mysql") || p.contains("mariadb");
+        String q = mysqlFamily ? "`" : "\"";
         return cols.stream().map(c -> q + c + q).collect(java.util.stream.Collectors.joining(","));
     }
 
