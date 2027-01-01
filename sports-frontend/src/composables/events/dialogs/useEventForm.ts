@@ -1,7 +1,7 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
-import { syncQualifyPair } from '@/composables/events/useQualifyBase'
+import { syncQualifyPair } from '@/composables/events/core/useQualifyBase'
 import type { FormInstance, FormRules } from 'element-plus'
 import type { EventItem, TemplateItem, QualifyBaseMode } from '@/types/event'
 

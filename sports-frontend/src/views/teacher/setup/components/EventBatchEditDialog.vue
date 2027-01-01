@@ -96,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEventBatchEdit } from '@/composables/events/useEventBatchEdit'
+import { useEventBatchEdit } from '@/composables/events/dialogs/useEventBatchEdit'
 import type { EventItem, QualifyBaseMode } from '@/types/event'
 import '@/styles/events-dialogs.css'
 

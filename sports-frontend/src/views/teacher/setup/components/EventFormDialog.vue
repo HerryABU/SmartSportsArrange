@@ -212,7 +212,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEventForm } from '@/composables/events/useEventForm'
+import { useEventForm } from '@/composables/events/dialogs/useEventForm'
 import type { EventItem, TemplateItem, QualifyBaseMode } from '@/types/event'
 import '@/styles/events-dialogs.css'
 

@@ -124,7 +124,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { Plus } from '@element-plus/icons-vue'
-import { useEventTemplates } from '@/composables/events/useEventTemplates'
+import { useEventTemplates } from '@/composables/events/dialogs/useEventTemplates'
 import type { TemplateItem } from '@/types/event'
 import '@/styles/events-dialogs.css'
 

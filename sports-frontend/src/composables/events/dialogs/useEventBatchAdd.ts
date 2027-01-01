@@ -1,7 +1,7 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
-import { syncQualifyPair } from '@/composables/events/useQualifyBase'
+import { syncQualifyPair } from '@/composables/events/core/useQualifyBase'
 import type { QualifyBaseMode } from '@/types/event'
 
 /** 批量新增：公共字段 + 每行项目名[可选,编码] 解析、预览与提交。 */
