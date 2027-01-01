@@ -447,7 +447,7 @@ class ExcelImportDynamicCaseTest {
         assertEquals(1, track.getCapacity());
         assertEquals(8, track.getParallelMax());
         assertEquals(1, track.getSortOrder());
-        assertTrue(track.isEnabled(), "「是」应解析为启用");
+        assertTrue(Boolean.TRUE.equals(track.getEnabled()), "「是」应解析为启用");
         Venue field = cap.getAllValues().get(1);
         assertEquals("FIELD_A", field.getCode());
         assertEquals(3, field.getParallelMax());

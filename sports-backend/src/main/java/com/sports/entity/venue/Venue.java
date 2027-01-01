@@ -47,18 +47,18 @@ public class Venue {
 
     /** 该场地可容纳的项目数（冗余展示用，编排以 parallelMax 为准） */
     @Builder.Default
-    private int capacity = 1;
+    private Integer capacity = 1;
 
     /** 该场地最大并行数：同一时刻可同时进行的项目数（1=串行，n=并行） */
     @Builder.Default
-    private int parallelMax = 1;
+    private Integer parallelMax = 1;
 
     /** 展示/排序顺序 */
     @Builder.Default
-    private int sortOrder = 0;
+    private Integer sortOrder = 0;
 
     @Builder.Default
-    private boolean enabled = true;
+    private Boolean enabled = true;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

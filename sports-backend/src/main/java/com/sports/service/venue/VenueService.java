@@ -44,10 +44,10 @@ public class VenueService {
                 .code(venue.getCode().trim())
                 .name(venue.getName() == null ? venue.getCode().trim() : venue.getName().trim())
                 .type(venue.getType() == null || venue.getType().isBlank() ? "other" : venue.getType().trim())
-                .capacity(venue.getCapacity() > 0 ? venue.getCapacity() : 1)
-                .parallelMax(venue.getParallelMax() > 0 ? venue.getParallelMax() : 1)
-                .sortOrder(venue.getSortOrder())
-                .enabled(venue.isEnabled())
+                .capacity(venue.getCapacity() != null && venue.getCapacity() > 0 ? venue.getCapacity() : 1)
+                .parallelMax(venue.getParallelMax() != null && venue.getParallelMax() > 0 ? venue.getParallelMax() : 1)
+                .sortOrder(venue.getSortOrder() != null ? venue.getSortOrder() : 0)
+                .enabled(!Boolean.FALSE.equals(venue.getEnabled()))
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
@@ -89,8 +89,8 @@ public class VenueService {
         log.info("删除(软删)场地: id={}, code={}", id, v.getCode());
     }
 
-    private static int intOf(Object v, int def) {
-        if (v == null) return def;
-        try { return Integer.parseInt(String.valueOf(v).trim()); } catch (NumberFormatException e) { return def; }
+    private static int intOf(Object v, Integer def) {
+        if (v == null) return def == null ? 0 : def;
+        try { return Integer.parseInt(String.valueOf(v).trim()); } catch (NumberFormatException e) { return def == null ? 0 : def; }
     }
 }
