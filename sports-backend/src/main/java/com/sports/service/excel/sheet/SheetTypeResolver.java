@@ -1,7 +1,7 @@
 package com.sports.service.excel.sheet;
 
 import com.sports.service.excel.importing.ExcelColumnMapping;
-import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.excel.importing.ExcelPreviewService;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -185,7 +185,7 @@ public final class SheetTypeResolver {
         if (notice != null) {
             return notice;
         }
-        return ExcelService.detectTypeOrNull(sheetName);
+        return ExcelPreviewService.detectTypeOrNull(sheetName);
     }
 
     /**

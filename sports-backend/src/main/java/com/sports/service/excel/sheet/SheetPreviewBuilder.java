@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.excel.importing.ExcelPreviewService;
 import com.sports.service.excel.importing.MultiTableImportService;
 import com.sports.service.excel.importing.ImportColumnAdvisor;
 import com.sports.service.excel.importing.ExcelColumnMapping;
@@ -80,7 +80,7 @@ public final class SheetPreviewBuilder {
         if (SheetTypeResolver.inferByHeader(job.headers()) != null) {
             return "header";
         }
-        return ExcelService.detectTypeOrNull(job.sheetName()) != null ? "name" : null;
+        return ExcelPreviewService.detectTypeOrNull(job.sheetName()) != null ? "name" : null;
     }
 
     /** 不能导的原因（能导返回 null）。前端据此提示「可在列表里手动指定类型 / 列映射」。 */

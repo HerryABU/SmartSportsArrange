@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.sports.service.excel.importing.ExcelService;
+import com.sports.service.excel.importing.ExcelTemplateService;
 import com.sports.service.excel.importing.ExcelColumnMapping;
 
 /**
@@ -56,7 +56,7 @@ class ExcelSheetInspectorTest {
     /** 现场生成夹具：直接调生产模板生成器，不再依赖任何磁盘上的手工文件。 */
     private static MockMultipartFile workbook() {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        ExcelService.writeMultiWorkbook(bos);
+        ExcelTemplateService.writeMultiWorkbook(bos);
         assertTrue(bos.size() > 0, "多表模板生成器必须产出非空工作簿");
         return new MockMultipartFile("files", "multi_template_test.xlsx",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
