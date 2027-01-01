@@ -273,7 +273,8 @@ public class UserService {
         map.put("role", unmapRole(u.getRole()));
         map.put("phone", u.getPhone());
         map.put("status", "active".equals(u.getStatus()) ? "ACTIVE" : u.getStatus().toUpperCase());
-        map.put("lastLogin", u.getLastLogin());
+        LocalDateTime lastLogin = loginLogService.lastLoginAt(u.getId());
+        map.put("lastLogin", lastLogin != null ? lastLogin : u.getLastLogin());
         return map;
     }
 }

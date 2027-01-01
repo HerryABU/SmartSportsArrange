@@ -100,6 +100,14 @@ public class LoginLogService {
         repository.revokeAllByUserId(userId);
     }
 
+    /** 用户最近一次成功登录时间（登录主流程不再回写 sys_user.last_login，展示以此为权威） */
+    @Transactional(readOnly = true)
+    public LocalDateTime lastLoginAt(Long userId) {
+        if (userId == null) return null;
+        return repository.findFirstByUserIdAndStatusOrderByCreatedAtDesc(userId, "SUCCESS")
+                .map(LoginLog::getCreatedAt).orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public List<LoginLog> historyForUser(Long userId) {
         if (userId == null) return List.of();

@@ -27,6 +27,8 @@ public interface LoginLogRepository extends JpaRepository<LoginLog, Long> {
 
     Optional<LoginLog> findFirstByJtiOrderByCreatedAtDesc(String jti);
 
+    Optional<LoginLog> findFirstByUserIdAndStatusOrderByCreatedAtDesc(Long userId, String status);
+
     List<LoginLog> findByUserIdAndRevokedFalse(Long userId);
 
     @Modifying
