@@ -4,6 +4,7 @@ import com.sports.common.web.ApiResponse;
 import com.sports.common.web.BusinessException;
 import com.sports.dto.request.LoginRequest;
 import com.sports.dto.request.LoginResponse;
+import com.sports.saas.service.SaasAccessService;
 import com.sports.security.jwt.JwtUserDetails;
 import com.sports.service.user.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,6 +28,13 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final SaasAccessService saasAccessService;
+
+    /** 登录页据此决定显示双入口（SaaS）还是原版单机构角色选择 */
+    @GetMapping("/saas-status")
+    public ApiResponse<Map<String, Object>> saasStatus() {
+        return ApiResponse.success(saasAccessService.status());
+    }
 
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@RequestBody @Valid LoginRequest request,

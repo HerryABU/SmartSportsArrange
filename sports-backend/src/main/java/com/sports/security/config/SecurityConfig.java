@@ -59,7 +59,7 @@ public class SecurityConfig {
                         }).permitAll()
 
                         // 公开 API
-                        .requestMatchers("/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/saas-status").permitAll()
                         .requestMatchers("/api/auth/refresh").permitAll()
                         .requestMatchers("/api/system/health").permitAll()
                         // GitHub Release 版本检查（只读、不泄露凭据；下载/安装仍限超管）

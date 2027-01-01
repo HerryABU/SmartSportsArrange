@@ -6,6 +6,7 @@ import com.sports.entity.user.User;
 import com.sports.repository.user.UserRepository;
 import com.sports.security.jwt.AuthCookieService;
 import com.sports.security.jwt.JwtUtil;
+import com.sports.saas.service.SaasAccessService;
 import com.sports.service.security.LoginAnomalyDetector;
 import com.sports.service.security.LoginLogService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,6 +35,7 @@ public class AuthService {
     private final AuthCookieService authCookieService;
     private final LoginLogService loginLogService;
     private final LoginAnomalyDetector anomalyDetector;
+    private final SaasAccessService saasAccessService;
 
     /**
      * 用户登录：JWT 仅通过 HttpOnly Cookie 下发；记录登录日志与异常环境告警。
@@ -42,6 +44,7 @@ public class AuthService {
                                HttpServletResponse httpResponse) {
         User user = userRepository.findByUsername(request.getUsername())
                 .orElseThrow(() -> new BadCredentialsException("用户名或密码错误"));
+        saasAccessService.verifyLogin(request, user);
 
         LoginAnomalyDetector.ClientEnv env = parseEnv(httpRequest);
         // 失败日志由 AuthController 在外层事务回滚后独立记录，避免 SQLite 嵌套写冲突
