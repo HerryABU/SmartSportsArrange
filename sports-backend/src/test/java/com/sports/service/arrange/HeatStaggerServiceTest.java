@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import com.sports.schedule.ai.moe.AiTiers;
 
 /**
  * {@link HeatStaggerService} 接线测试：读库 → 组次时间轴 → 求解 → 落库。
@@ -50,7 +51,7 @@ class HeatStaggerServiceTest {
      * 算法内部自动走**规则兜底**，所以本类断言测的仍是纯规则行为 ——
      * 这正是我们要的：缺模型不能影响功能可用性。</p>
      */
-    @Mock private com.sports.schedule.ai.AiTiers aiTiers;
+    @Mock private com.sports.schedule.ai.moe.AiTiers aiTiers;
 
     private HeatStaggerService service;
 

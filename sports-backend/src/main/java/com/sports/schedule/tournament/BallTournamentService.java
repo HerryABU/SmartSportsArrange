@@ -1,8 +1,8 @@
 package com.sports.schedule.tournament;
 
 import com.sports.entity.protection.AdminTimeProtection;
-import com.sports.schedule.ai.SuperMoeService;
-import com.sports.schedule.ai.SuperScheduleEncoder;
+import com.sports.schedule.ai.moe.SuperMoeService;
+import com.sports.schedule.ai.encoder.SuperScheduleEncoder;
 import com.sports.schedule.support.protection.ProtectionMath;
 import com.sports.service.protection.AdminTimeProtectionService;
 import lombok.extern.slf4j.Slf4j;

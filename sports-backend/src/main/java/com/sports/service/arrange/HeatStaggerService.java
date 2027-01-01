@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.sports.schedule.ai.moe.AiTiers;
 
 /**
  * 组次错开消解（微调算法的<b>组次维度</b>）：项目时间窗一分不动，
@@ -59,7 +60,7 @@ public class HeatStaggerService {
      * <p>模型只在<b>已判定合法</b>的候选里重排，不参与合法性判断；
      * 模型缺失/推理失败时自动回退规则择优（间隔最大者）。</p>
      */
-    private final com.sports.schedule.ai.AiTiers aiTiers;
+    private final com.sports.schedule.ai.moe.AiTiers aiTiers;
 
     /**
      * 消解组次级兼项冲突。

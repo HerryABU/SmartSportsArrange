@@ -8,7 +8,7 @@ import com.sports.repository.event.EventRepository;
 import com.sports.repository.event.EventScheduleRepository;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.venue.VenueRepository;
-import com.sports.schedule.ai.AdversarialSchemeService;
+import com.sports.schedule.ai.moe.AdversarialSchemeService;
 import com.sports.schedule.analysis.LowerBoundEstimator;
 import com.sports.schedule.opt.alns.AlnsImprover;
 import com.sports.schedule.opt.fixopt.FixAndOptimizer;

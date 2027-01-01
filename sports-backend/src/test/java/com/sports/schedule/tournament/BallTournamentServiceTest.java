@@ -1,7 +1,7 @@
 package com.sports.schedule.tournament;
 
 import com.sports.entity.protection.AdminTimeProtection;
-import com.sports.schedule.ai.SuperMoeService;
+import com.sports.schedule.ai.moe.SuperMoeService;
 import com.sports.service.protection.AdminTimeProtectionService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

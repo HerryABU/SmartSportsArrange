@@ -1,9 +1,9 @@
 package com.sports.service.schedule;
 
-import com.sports.schedule.ai.AdversarialSchemeService;
-import com.sports.schedule.ai.PrimaryMoeBridge;
-import com.sports.schedule.ai.SuperMoeService;
-import com.sports.schedule.ai.SuperScheduleEncoder;
+import com.sports.schedule.ai.moe.AdversarialSchemeService;
+import com.sports.schedule.ai.moe.PrimaryMoeBridge;
+import com.sports.schedule.ai.moe.SuperMoeService;
+import com.sports.schedule.ai.encoder.SuperScheduleEncoder;
 import com.sports.schedule.core.primitive.Pool;
 import com.sports.schedule.core.primitive.Unit;
 import com.sports.schedule.core.primitive.Window;
@@ -105,7 +105,7 @@ public class ScheduleSolveComponent {
      * AI 模式专属的推理时自对抗服务（G↔D 在推理时继续博弈），可为 null = 未接入，自动跳过。
      *
      * <p>用 supplier 而非构造参数，是为了让求解链仍然可独立构造（单测传 {@code () -> null}）；
-     * 生产侧由 facade 传 {@link com.sports.schedule.ai.AdversarialSchemeService#current()}。</p>
+     * 生产侧由 facade 传 {@link com.sports.schedule.ai.moe.AdversarialSchemeService#current()}。</p>
      *
      * <p>⚠️ 同样不能缓存静态入口的<b>当时</b>返回值：{@code AdversarialSchemeService} 在自身构造器里
      * 写 {@code CURRENT}，与 facade 的创建先后由 Spring 决定——谁先谁后都可能。缓存一次就可能永久拿到

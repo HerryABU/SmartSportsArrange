@@ -54,7 +54,7 @@ import java.util.stream.Collectors;
 import static com.sports.schedule.support.ScheduleSupport.*;
 
 import com.sports.controller.arrange.ArrangementController;
-import com.sports.schedule.ai.AdversarialSchemeService;
+import com.sports.schedule.ai.moe.AdversarialSchemeService;
 import com.sports.schedule.core.math.ScheduleAnalysisMath;
 import com.sports.schedule.core.math.SchedulePlacementMath;
 import com.sports.schedule.core.primitive.Pool;
@@ -69,6 +69,7 @@ import com.sports.schedule.support.protection.ProtectionMath;
 import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.service.system.SetupService;
 import com.sports.service.system.SystemService;
+import com.sports.schedule.ai.advisor.LaneAdvisorService;
 
 /**
  * 项目赛程编排服务（项目编排）

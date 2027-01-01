@@ -1,9 +1,9 @@
 package com.sports.controller.ai;
 
 import com.sports.common.web.ApiResponse;
-import com.sports.schedule.ai.AdversarialSchemeService;
-import com.sports.schedule.ai.OnnxInferenceService;
-import com.sports.schedule.ai.SchemeGeneratorService;
+import com.sports.schedule.ai.moe.AdversarialSchemeService;
+import com.sports.schedule.ai.inference.OnnxInferenceService;
+import com.sports.schedule.ai.moe.SchemeGeneratorService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.sports.schedule.ai.inference.OnnxSessionFactory;
+import com.sports.schedule.ai.moe.SuperMoeService;
+import com.sports.schedule.ai.moe.AiTiers;
+import com.sports.schedule.ai.advisor.HeatStaggerAdvisorService;
+import com.sports.schedule.ai.advisor.LaneAdvisorService;
+import com.sports.schedule.ai.advisor.SlotSplitAdvisorService;
 
 /**
  * AI 编排核心状态接口：可观测 ONNX 模型的加载状态与**模型来源**。
@@ -30,16 +36,16 @@ public class AiController {
     private final OnnxInferenceService inference;
     private final SchemeGeneratorService schemeGenerator;
     private final AdversarialSchemeService adversarial;
-    private final com.sports.schedule.ai.LaneAdvisorService laneAdvisor;
+    private final com.sports.schedule.ai.advisor.LaneAdvisorService laneAdvisor;
     /** 组次错开建议模型（2026-10-05）：只排序，合法性仍由 HeatStaggerMath 裁定 */
-    private final com.sports.schedule.ai.HeatStaggerAdvisorService heatStaggerAdvisor;
+    private final com.sports.schedule.ai.advisor.HeatStaggerAdvisorService heatStaggerAdvisor;
     /** 跨时段拆分优先级模型（2026-10-05）：只排序「先拆谁」，不判能否拆 */
-    private final com.sports.schedule.ai.SlotSplitAdvisorService slotSplitAdvisor;
+    private final com.sports.schedule.ai.advisor.SlotSplitAdvisorService slotSplitAdvisor;
     /**
      * AI 分层调度门面（2026-10-05）：第一次编排走主 MoE，微调环节走专项 MoE。
      * 存在的意义是让「哪一环该用哪个模型」有唯一答案，并集中暴露调用次数。
      */
-    private final com.sports.schedule.ai.AiTiers tiers;
+    private final com.sports.schedule.ai.moe.AiTiers tiers;
 
     @GetMapping("/status")
     @Operation(summary = "查询 AI 模型加载状态")
@@ -84,7 +90,7 @@ public class AiController {
 
         // 推理后端（CPU / DirectML / CUDA）与降级原因——「机器有显卡却没跑在显卡上」
         // 是最常见的困惑点，这里直接给出实际生效的 EP、探测过程与 OS 架构。
-        out.put("execution", com.sports.schedule.ai.OnnxSessionFactory.get().describe());
+        out.put("execution", com.sports.schedule.ai.inference.OnnxSessionFactory.get().describe());
 
         // 冲突图规模：AI 在多大规模的编排上真正参与了（超过单层上限会自动启用分层推理）
         Object adv = models.get("advisory");
@@ -101,7 +107,7 @@ public class AiController {
         }
 
         // 超级编排模型（一个模型覆盖九类编排）：加载状态 + 覆盖范围
-        out.put("superMoe", com.sports.schedule.ai.SuperMoeService.superModelInfo());
+        out.put("superMoe", com.sports.schedule.ai.moe.SuperMoeService.superModelInfo());
 
         return ApiResponse.success(out);
     }

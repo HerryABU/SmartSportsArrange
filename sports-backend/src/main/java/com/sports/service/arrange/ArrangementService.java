@@ -54,6 +54,7 @@ import com.sports.service.system.SystemService;
 import com.sports.service.protection.AdminTimeProtectionService;
 import com.sports.entity.protection.AdminTimeProtection;
 import com.sports.schedule.support.protection.ProtectionMath;
+import com.sports.schedule.ai.advisor.LaneAdvisorService;
 
 /**
  * 编排服务
@@ -101,7 +102,7 @@ public class ArrangementService {
      * 道次编排 AI（派遣顺序建议）。可选依赖：模型缺失或组件未装配（单测）时为 null，
      * 代码内一律判空后回退既有排序 —— 新增能力不得让既有路径变脆。
      */
-    private final com.sports.schedule.ai.LaneAdvisorService laneAdvisorService;
+    private final com.sports.schedule.ai.advisor.LaneAdvisorService laneAdvisorService;
 
     private static final ObjectMapper REF_MAPPER = new ObjectMapper();
 
@@ -136,7 +137,7 @@ public class ArrangementService {
                               ScheduleCollaborationService collaborationService,
                               RuleInjectionService ruleInjectionService,
                               AdminTimeProtectionService protectionService,
-                              com.sports.schedule.ai.LaneAdvisorService laneAdvisorService) {
+                              com.sports.schedule.ai.advisor.LaneAdvisorService laneAdvisorService) {
         this.arrangementRepository = arrangementRepository;
         this.registrationRepository = registrationRepository;
         this.resultRepository = resultRepository;

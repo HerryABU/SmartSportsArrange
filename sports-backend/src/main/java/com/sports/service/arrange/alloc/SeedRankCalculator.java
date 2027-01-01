@@ -7,7 +7,7 @@ import com.sports.entity.registration.Registration;
 import com.sports.entity.result.Result;
 import com.sports.repository.registration.RegistrationRepository;
 import com.sports.repository.result.ResultRepository;
-import com.sports.schedule.ai.LaneAdvisorService;
+import com.sports.schedule.ai.advisor.LaneAdvisorService;
 
 import java.util.*;
 

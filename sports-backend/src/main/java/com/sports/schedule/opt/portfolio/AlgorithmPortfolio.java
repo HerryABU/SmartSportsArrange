@@ -1,7 +1,7 @@
 package com.sports.schedule.opt.portfolio;
 
 import ai.timefold.solver.core.config.localsearch.LocalSearchType;
-import com.sports.schedule.ai.AiAdvisory;
+import com.sports.schedule.ai.inference.AiAdvisory;
 import com.sports.schedule.opt.solver.Placement;
 import com.sports.schedule.opt.solver.ScheduleUnit;
 
