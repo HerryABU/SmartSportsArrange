@@ -833,10 +833,10 @@ onMounted(() => {
   if (showBusiness.value) {
     fetchSettings()
     fetchGradeList()
-    fetchUserList()
     fetchClassList()
     fetchAppConfig()
   }
+  if (showManage.value) fetchUserList()
   if (showServerOps.value) {
     fetchHealth()
     fetchAuditLogs()

@@ -131,6 +131,8 @@ public class SecurityConfig {
                         // ===== 体育老师可访问的系统配置 =====
                         // 运动会日程（日期/时段/年级顺序/串行并行）与编排规则由体育老师调整
                         .requestMatchers("/api/system/config/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
+                        .requestMatchers("/api/system/scoring-rule/**", "/api/system/number-rule/**",
+                                "/api/system/app-config/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
                         .requestMatchers("/api/system/grades/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
                         .requestMatchers("/api/system/meet-schedule/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
                         .requestMatchers("/api/system/grade-order/**").hasAnyAuthority(BUSINESS_AUTHORITIES)
