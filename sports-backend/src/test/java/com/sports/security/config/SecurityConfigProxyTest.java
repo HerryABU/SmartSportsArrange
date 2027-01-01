@@ -1,6 +1,7 @@
 package com.sports.security.config;
 
 import com.sports.security.jwt.JwtAuthenticationFilter;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -12,25 +13,27 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 反向代理（cpolar / nginx SSL）场景下的安全配置回归测试。
+ * 反向代理（cpolar / nginx SSL）与 HttpOnly Cookie 认证下的安全配置回归测试。
  *
- * <p>纯单测，不启 Spring 上下文：只钉「代理下必须开的两条配置」没被人改回去。
+ * <p>纯单测，不启 Spring 上下文：钉住「代理下必须开的两条配置」以及 Cookie 认证后的 CORS 收紧策略。
  *
  * <p>背景：本系统前端产物带 {@code crossorigin} 的 module script，浏览器会给<strong>同源</strong>的
- * JS/CSS 请求也带上 {@code Origin} 头。直连时 Origin 与后端所见地址天然同源，CorsFilter 直接放行；
- * 一旦挂到 {@code https://xxx.cpolar.cn} 后面，Origin 是 https、后端自认 http://host:8080
- * （除非开了 forward-headers），两者被判跨域 → 403 → index.html 能回来但 assets 全 403 → 整页白屏。
- * 接口本身不受影响，所以现象常被误判成「前端坏了」。
+ * JS/CSS 请求也带上 {@code Origin} 头。挂到 {@code https://xxx.cpolar.cn} 后面时，Origin 是 https、
+ * 后端若自认 http://host:8080 就会被判跨域 → 403 → 整页白屏。因此 application.yml 必须开
+ * {@code server.forward-headers-strategy=FRAMEWORK}，由 Spring 按 X-Forwarded-* 识别同源；
+ * 同源请求直接放行，无需放宽跨域白名单。
  *
- * <p>于是这里钉死两件事：① SecurityConfig 必须给出显式 CORS 配置（而不是空的
- * {@code .cors(cors -> {})}）；② application.yml 必须开 {@code forward-headers-strategy}。
+ * <p>启用 HttpOnly Cookie 后，CORS 绝不能配 {@code *}（任意站点都能带凭据跨域读响应），
+ * 也不再需要暴露 {@code Authorization} 响应头（JWT 只走 Cookie）。仅在前后端分域部署时，
+ * 通过 {@code sports.cors.allowed-origins} 显式列出可信源。
  */
 class SecurityConfigProxyTest {
 
-    /** 任意 cpolar 随机子域都该放行，所以允许源只能用 pattern 而非写死域名。 */
+    /** 任意 cpolar 随机子域都属于未显式配置的跨域来源。 */
     private static final String PROXY_ORIGIN = "https://abc123.rpc.cpolar.top";
 
     private final SecurityConfig config = new SecurityConfig((JwtAuthenticationFilter) null);
@@ -44,36 +47,66 @@ class SecurityConfigProxyTest {
         return cfg;
     }
 
-    @Test
-    @DisplayName("CORS 覆盖 /**，且允许 https 代理来源（pattern * 而非写死域名）")
-    void allowsProxyOriginViaPattern() {
-        CorsConfiguration cfg = corsFor("/**");
-        assertNotNull(cfg.checkOrigin(PROXY_ORIGIN),
-                "cpolar 来源被拒：" + PROXY_ORIGIN + " —— 反向代理下会整页白屏");
-        // 换成自有域名 / 局域网 http 调试地址也该通
-        assertNotNull(cfg.checkOrigin("https://sports.example.com"));
-        assertNotNull(cfg.checkOrigin("http://192.168.1.10:8080"));
+    private static Field allowedOriginsField() throws Exception {
+        Field field = SecurityConfig.class.getDeclaredField("allowedOrigins");
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static void setAllowedOrigins(SecurityConfig config, String value) throws Exception {
+        allowedOriginsField().set(config, value);
+    }
+
+    private static String getAllowedOrigins(SecurityConfig config) throws Exception {
+        return (String) allowedOriginsField().get(config);
     }
 
     @Test
-    @DisplayName("暴露 Authorization：登录把 JWT 放响应头里返回，前端必须能读到")
-    void exposesAuthorizationHeader() {
+    @DisplayName("默认仅同源：未配置白名单时拒绝任意跨域源，配置后精确放行")
+    void allowsOnlySameOriginByDefaultOrExplicitWhitelist() throws Exception {
+        CorsConfiguration cfg = corsFor("/**");
+        assertNull(cfg.checkOrigin(PROXY_ORIGIN),
+                "HttpOnly Cookie 下不得放行未配置的跨域源：" + PROXY_ORIGIN);
+        assertNull(cfg.checkOrigin("https://sports.example.com"));
+        assertNull(cfg.checkOrigin("http://192.168.1.10:8080"));
+
+        String original = getAllowedOrigins(config);
+        try {
+            setAllowedOrigins(config, "https://sports.example.com, https://admin.example.com");
+            CorsConfiguration configured = new CorsConfigurationSourceHolder(config).of("/**");
+            assertNotNull(configured.checkOrigin("https://sports.example.com"));
+            assertNotNull(configured.checkOrigin("https://admin.example.com"));
+            assertNull(configured.checkOrigin(PROXY_ORIGIN), "白名单之外的来源仍应拒绝");
+        } finally {
+            setAllowedOrigins(config, original);
+        }
+    }
+
+    @Test
+    @DisplayName("不暴露 Authorization：JWT 仅走 HttpOnly Cookie，不向 JS 暴露令牌")
+    void doesNotExposeAuthorizationHeader() {
         List<String> exposed = corsFor("/**").getExposedHeaders();
-        assertTrue(exposed.contains("Authorization"),
-                "未暴露 Authorization，登录响应头里的 JWT 读不到 → 一登录就被踢回登录页：" + exposed);
+        assertNull(exposed, "Cookie 认证下不应暴露 Authorization 响应头：" + exposed);
     }
 
     @Test
-    @DisplayName("带 credentials 的配置集必须通过 Spring 校验（allowCredentials + pattern 组合）")
-    void credentialsConfigurationIsValid() {
+    @DisplayName("带 credentials 的配置集必须通过 Spring 校验（allowCredentials + 显式源组合）")
+    void credentialsConfigurationIsValid() throws Exception {
         CorsConfiguration cfg = corsFor("/**");
-        assertTrue(cfg.getAllowCredentials(), "代理下带凭据的请求会被拒");
+        assertTrue(cfg.getAllowCredentials(), "代理下带凭据的同源/白名单请求会被拒");
         assertDoesNotThrow(cfg::validateAllowCredentials,
                 "allowCredentials 与允许源的组合非法，启动期就会抛");
+        String original = getAllowedOrigins(config);
+        try {
+            setAllowedOrigins(config, "https://sports.example.com");
+            assertDoesNotThrow(new CorsConfigurationSourceHolder(config).of("/**")::validateAllowCredentials);
+        } finally {
+            setAllowedOrigins(config, original);
+        }
     }
 
     @Test
-    @DisplayName("application.yml 开启 forward-headers-strategy：否则后端永远自认 http://host:8080")
+    @DisplayName("application.yml 开启 forward-headers-strategy：同源代理下 assets 不再 403")
     void applicationDeclaresForwardHeadersStrategy() throws Exception {
         Path yml = Path.of("src", "main", "resources", "application.yml");
         assertTrue(Files.exists(yml), "找不到 " + yml);
@@ -83,6 +116,8 @@ class SecurityConfigProxyTest {
                         + "Spring 不识别 X-Forwarded-*，代理下 Origin(scheme=https) 与后端自认(http) 判跨域 → 白屏");
         assertTrue(text.lines().anyMatch(l -> l.trim().startsWith("forward-headers-strategy:")),
                 "forward-headers-strategy 必须写在 server 块下");
+        assertTrue(text.contains("allowed-origins: \"\""),
+                "默认跨域白名单应为空（仅同源），不可配 *");
     }
 
     @Test
