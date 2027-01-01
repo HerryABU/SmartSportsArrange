@@ -434,311 +434,114 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+/**
+ * 道次编排页：视图装配与项目树。
+ *
+ * <p>业务域拆分在 composables/arrange/：数据（useArrangeData）、执行（useArrangeRun）、
+ * 预赛淘汰（usePrelimQualify）、裁判（useRefereeAdjust）、辅助工具（useArrangeTools）。
+ * 各域通过共享 deps 容器按「数据 → 裁判 → 执行 → 预赛 → 工具」顺序装配并互相注入回调。</p>
+ */
+import { ref, reactive, onMounted, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Search, Trophy, MagicStick, View, Download, Delete, Grid, Setting, Switch, RefreshLeft, Timer, Medal, CircleCheck } from '@element-plus/icons-vue'
 import request from '@/utils/request'
-import { apiBase } from '@/utils/base'
-import { downloadApi } from '@/utils/download'
 import HeatGrid from './components/HeatGrid.vue'
+import { useArrangeData } from '@/composables/arrange/useArrangeData'
+import { useArrangeRun } from '@/composables/arrange/useArrangeRun'
+import { usePrelimQualify } from '@/composables/arrange/usePrelimQualify'
+import { useRefereeAdjust } from '@/composables/arrange/useRefereeAdjust'
+import { useArrangeTools } from '@/composables/arrange/useArrangeTools'
 
+// ==================== 项目树（本页持有的装配状态） ====================
 // 年级列表：动态来自 系统设置·年级管理（严禁硬编码）
 const gradeOptions = ref([])
 const searchKeyword = ref('')
 const eventTree = ref([])
 const treeRef = ref(null)
 const treeRefMobile = ref(null)
-const selectedEvent = ref(null)
-const arranged = ref(false)
 
-// 编排自检（对抗式校验）
-const verifyDialogVisible = ref(false)
-const verifyResult = ref(null)
-const verifying = ref(false)
-const selfCheck = async () => {
-  if (!selectedEvent.value) { ElMessage.warning('请先选择项目'); return }
-  verifying.value = true
-  try {
-    const r = await request.get('/arrange/events/' + selectedEvent.value.id + '/verify')
-    verifyResult.value = r
-    verifyDialogVisible.value = true
-    if (r.valid) ElMessage.success('自检通过：编排满足全部硬约束')
-    else ElMessage.warning('自检发现 ' + (r.violationCount || 0) + ' 处问题')
-  } catch (e) {
-    ElMessage.error('自检失败: ' + (e.response?.data?.message || e.message || '未知错误'))
-  } finally {
-    verifying.value = false
-  }
-}
+// 各领域按依赖顺序装配：后面的域可以读到前面域注入的回调与状态
+const arrangeDeps = { selectedEvent: ref(null), gradeOptions }
+const arrData = useArrangeData(arrangeDeps)
+Object.assign(arrangeDeps, arrData)
+const referee = useRefereeAdjust(arrangeDeps)
+Object.assign(arrangeDeps, referee)
+const run = useArrangeRun(arrangeDeps)
+Object.assign(arrangeDeps, run)
+const prelim = usePrelimQualify(arrangeDeps)
+Object.assign(arrangeDeps, prelim)
+const tools = useArrangeTools(arrangeDeps)
+Object.assign(arrangeDeps, tools)
 
-// 模拟空位（项目级编排预留）与两阶段「重排全部决赛」
-const reservationDialogVisible = ref(false)
-const reservations = ref([])
-const resvSubmitting = ref(false)
-const rebuildingFinals = ref(false)
-const resvForm = reactive({ grade: '', gender: '', round: 'final', heat: 1, count: 1, scheduledTime: null, note: '' })
+const {
+  selectedEvent, arranged, heats, statistics, mobileDrawer, isFieldEvent,
+  roundsData, activeRound, applyActiveRound, refreshArrangement,
+  toggleLock, clearArrange, rollbackArrange
+} = arrData
 
-const loadReservations = async () => {
-  if (!selectedEvent.value) return
-  try {
-    reservations.value = (await request.get('/arrange/events/' + selectedEvent.value.id + '/reservations')) || []
-  } catch (e) {
-    reservations.value = []
-  }
-}
-const openReservationDialog = async () => {
-  if (!selectedEvent.value) { ElMessage.warning('请先选择项目'); return }
-  if (!resvForm.grade) resvForm.grade = arrangeConfig.grade || gradeOptions.value[0] || ''
-  reservationDialogVisible.value = true
-  await loadReservations()
-}
-const submitReservation = async () => {
-  if (!resvForm.grade) { ElMessage.warning('请选择年级'); return }
-  resvSubmitting.value = true
-  try {
-    await request.post('/arrange/events/' + selectedEvent.value.id + '/reservations/reserve', {
-      grade: resvForm.grade,
-      gender: resvForm.gender || null,
-      round: resvForm.round,
-      heat: resvForm.heat,
-      count: resvForm.count,
-      scheduledTime: resvForm.scheduledTime || null,
-      note: resvForm.note || null
-    })
-    ElMessage.success('已预留模拟空位')
-    await loadReservations()
-    await refreshArrangement()
-  } catch (e) {
-    ElMessage.error(e.response?.data?.message || e.message || '预留失败')
-  } finally {
-    resvSubmitting.value = false
-  }
-}
-const removeReservation = async (row) => {
-  try {
-    await request.delete('/arrange/reservations/' + row.id)
-    ElMessage.success('已删除')
-    await loadReservations()
-    await refreshArrangement()
-  } catch (e) {
-    ElMessage.error(e?.message || '删除失败')
-  }
-}
-const rebuildAllFinals = async () => {
-  try {
-    await ElMessageBox.confirm('将对全部已录入预赛成绩的项目重新计算晋级并重排决赛，是否继续？', '重排全部决赛', { type: 'warning' })
-  } catch {
-    return
-  }
-  rebuildingFinals.value = true
-  try {
-    const r = await request.post('/arrange/finals/rebuild-all')
-    ElMessage.success('决赛重排完成：重排 ' + (r?.rebuiltSlices || 0) + ' 个年级×性别切片')
-    await refreshArrangement()
-  } catch (e) {
-    ElMessage.error(e.response?.data?.message || e.message || '重排失败')
-  } finally {
-    rebuildingFinals.value = false
-  }
-}
-const heats = ref([])
-const statistics = ref(null)
-const dialogVisible = ref(false)
-const arranging = ref(false)
-const previewData = ref(null)
-const mobileDrawer = ref(false)
+const {
+  refereeAssignments, allReferees, refereeArrangeEnabled, refereeDialogVisible,
+  refereeAdjusting, refereeEditItems, needReferees,
+  loadRefereeAssignments, openRefereeDialog, saveRefereeAdjust
+} = referee
 
-// ===== 裁判分配（查看 + 手工调整） =====
-const refereeAssignments = ref(null)   // { items:[{grade,gender,round,heat,referees:[{id,name}]}], refereesPerGroup }
-const allReferees = ref([])             // 裁判池（/system/referees）
-const refereeArrangeEnabled = ref(true) // 全局「裁判编排」开关（设置 → 编排规则）
-const refereeDialogVisible = ref(false)
-const refereeAdjusting = ref(false)
-const refereeEditItems = ref([])        // 可编辑副本
-// 是否需要裁判：项目设置了组次裁判数量 > 0
-const needReferees = computed(() =>
-  refereeAssignments.value && refereeAssignments.value.refereesPerGroup > 0
-)
+const {
+  dialogVisible, arranging, previewData,
+  arrangeConfig, styleRules, styleRuleDesc,
+  aiStyleReady, aiStyleHint,
+  loadArrangeStyles, refreshAiAvailability, useAiStyle, useAiArrangeMode,
+  initArrangeRule, showArrangeDialog, executeArrange, previewArrange, exportSheet
+} = run
 
-// 是否田赛：田赛不占道次，网格徽标改显示「出场顺序」（position）而非道次
-const isFieldEvent = computed(() => !!selectedEvent.value && selectedEvent.value.isTrack === false)
+const {
+  prelimGrade, prelimGender, prelimWorking, autoOrderBook, prelimAdvance,
+  qualifiers, prelimTimeMap, prelimEnabled, prelimHeats,
+  loadAutoOrderBook, saveAutoOrderBook,
+  generatePrelim, submitPrelimTimes, computeQualify, loadQualifiers
+} = prelim
 
-// ===== 预赛淘汰 =====
-const roundsData = ref([])
-const activeRound = ref('final')
-const prelimGrade = ref('')
-const prelimGender = ref('M')
-const prelimWorking = ref(false)
-const autoOrderBook = ref(false)
-const prelimAdvance = ref(8)
-const qualifiers = ref([])
-const prelimTimeMap = reactive({})
-const prelimEnabled = computed(() =>
-  selectedEvent.value && selectedEvent.value.isTrack !== false && selectedEvent.value.needHeats !== false
-)
-const prelimHeats = computed(() => {
-  const r = roundsData.value.find(x => x.round === 'preliminary')
-  return (r && r.heats) || []
-})
+const {
+  verifyDialogVisible, verifyResult, verifying, selfCheck,
+  reservationDialogVisible, reservations, resvSubmitting, rebuildingFinals, resvForm,
+  loadReservations, openReservationDialog, submitReservation, removeReservation, rebuildAllFinals
+} = tools
 
-const applyActiveRound = () => {
-  const r = roundsData.value.find(x => x.round === activeRound.value)
-  if (r) {
-    heats.value = r.heats || []
-    statistics.value = r.statistics || null
-  }
-}
-
-/** 拉取编排结果并解析 rounds（兼容旧数据：单一赛次无 rounds） */
-const refreshArrangement = async () => {
-  try {
-    const result = await request.get('/arrange/events/' + selectedEvent.value.id)
-    roundsData.value = result.rounds || []
-    if (result.rounds && result.rounds.length) {
-      // 默认展示决赛
-      const def = result.rounds.find(r => r.round === 'final') || result.rounds[result.rounds.length - 1]
-      activeRound.value = def.round
-      heats.value = def.heats || []
-      statistics.value = def.statistics || null
-      arranged.value = heats.value.length > 0
-    } else if (result.heats && result.heats.length) {
-      roundsData.value = [{ round: 'final', heats: result.heats, statistics: result.statistics || null }]
-      heats.value = result.heats
-      statistics.value = result.statistics || null
-      arranged.value = true
-    } else {
-      roundsData.value = []
-      heats.value = []
-      statistics.value = null
-      arranged.value = false
-    }
-  } catch (e) {
-    roundsData.value = []
-    heats.value = []
-    statistics.value = null
-    arranged.value = false
-  }
-}
-
-/**
- * U12/B18：锁定 / 解锁单条编排。
- * 锁定后 isManual=true，后续自动编排会「为锁定项占位/让道」而不是覆盖它，
- * 二次编排重建决赛时也会保留被锁定的道次。
- */
-const toggleLock = async (lane) => {
-  if (!lane || !lane.arrangementId) return
-  const next = !lane.locked
-  try {
-    await request.put(`/arrange/${lane.arrangementId}/lock`, null, { params: { locked: next } })
-    ElMessage.success(next
-      ? '已锁定：后续自动编排不再覆盖此项'
-      : '已解锁：此项将重新参与自动编排')
-    await refreshArrangement()
-  } catch (e) {
-    console.error(e)
-  }
-}
-
-const arrangeConfig = reactive({
-  grade: '',
-  gender: 'M',
-  lanes: 8,
-  // 对抗重排次数：自检不通过时换随机种子重排的最大轮数（后端默认 5，可在 application.yml 调整）
-  adversarialRounds: 5,
-  ruleConfig: {
-    preferDiffHeat: true,
-    preferDiffLane: true,
-    banSameClassSameLane: true,
-    // 「自定义规则」款型：class=班级均衡（默认）；snake=蛇形排布。可在「分组款型」下拉里选择。
-    styleRule: 'class'
-  }
-})
-
-// 分组款型目录（后端拉取，动态渲染可选项；后端新增款型无需改前端）
-const styleRules = ref([])
-const styleRuleDesc = computed(
-  () => styleRules.value.find(r => r.id === arrangeConfig.ruleConfig.styleRule)?.description || ''
-)
-async function loadArrangeStyles() {
-  try {
-    const rs = await request.get('/arrange/styles')
-    styleRules.value = Array.isArray(rs) ? rs : (rs?.records || [])
-    // 仅在目录非空且不含当前款型时回退默认（目录未就绪时不覆盖，避免冲掉服务端已保存的款型）
-    if (styleRules.value.length && !styleRules.value.some(r => r.id === arrangeConfig.ruleConfig.styleRule)) {
-      arrangeConfig.ruleConfig.styleRule = 'class'
-    }
-  } catch (e) {
-    // 拉取失败时保底两款，避免下拉空白
-    styleRules.value = [
-      { id: 'class', label: '班级均衡', description: '同组不同班，组内按班级错开道次（默认）' },
-      { id: 'snake', label: '蛇形排布', description: '按年级→班级排序后 S 形分散到各组' }
-    ]
-  }
-}
-
-// ---- AI 模式（道次编排）：切到「AI 派遣」款型，并如实告知模型是否就绪 ----
-// 只换「谁先派」（模型给出的派遣优先级），分组/分道的既有规则不变，因此不会破坏硬约束校验。
-const aiStyleReady = ref(false)
-const aiStyleHint = computed(() => {
-  if (arrangeConfig.ruleConfig.styleRule !== 'ai') return ''
-  return aiStyleReady.value
-    ? 'AI 派遣款型已生效：按模型输出的派遣优先级依次落位（模型不可用时自动回退成绩种子）'
-    : 'AI 派遣款型已生效，但模型当前未就绪，本次编排将自动回退成绩种子'
-})
-
-async function refreshAiAvailability() {
-  try {
-    const st = (await request.get('/api/ai/status')) || {}
-    const d = st?.data ?? st
-    aiStyleReady.value = !!(d?.laneAdvisorAvailable || d?.models?.laneAdvisorAvailable || d?.models?.laneAdvisor?.loaded)
-  } catch {
-    aiStyleReady.value = false
-  }
-}
-
-function useAiStyle() {
-  arrangeConfig.ruleConfig.styleRule = 'ai'
-  refreshAiAvailability()
-  ElMessage.success('已切换为「AI 派遣」款型：点「开始编排」即按模型输出的派遣优先级排道')
-}
-
-/** 工具条「AI 模式」：切款型 + 打开既有编排弹窗（复用同一条编排链路，不另造流程） */
-function useAiArrangeMode() {
-  useAiStyle()
-  showArrangeDialog()
-}
-
-// ----  款型持久化：记住上次选的款型 ----
-// 已保存的编排规则快照（写回时合并，避免覆盖其它规则项——后端 saveArrangeRule 是整份替换）
-let savedArrangeRule = null
-async function persistArrangeStyle(id) {
-  try {
-    const base = savedArrangeRule || (await request.get('/system/arrange-rule')) || {}
-    const body = { ...base, style_rule: id }
-    await request.put('/system/arrange-rule', body)
-    savedArrangeRule = body
-  } catch (e) {
-    console.error('保存  款型失败', e)
-  }
-}
-watch(() => arrangeConfig.ruleConfig.styleRule, (id) => {
-  if (!id) return
-  if (savedArrangeRule && savedArrangeRule.style_rule === id) return // 与已保存一致，无需回写
-  persistArrangeStyle(id)
-})
-
-// 搜索过滤
 watch(searchKeyword, (val) => {
   treeRef.value?.filter(val)
 })
 
+const filterNode = (value, node) => node.label.includes(value)
+
+/** 选中项目：复位预赛输入与赛次视图，刷新编排结果与裁判分配 */
+const onEventClick = async (treeNode) => {
+  if (!treeNode.event) return
+  selectedEvent.value = {
+    id: treeNode.event.id,
+    name: treeNode.event.name,
+    gender: treeNode.event.genderLimit,
+    isTrack: treeNode.event.isTrack !== false && treeNode.event.category !== '田赛',
+    needHeats: treeNode.event.needHeats !== false,
+    advanceCount: treeNode.event.advanceCount ?? 8,
+    drawLots: treeNode.event.drawLots === true,
+    refereesPerGroup: treeNode.event.refereesPerGroup ?? 0
+  }
+  prelimAdvance.value = selectedEvent.value.advanceCount
+  previewData.value = null
+  qualifiers.value = []
+  Object.keys(prelimTimeMap).forEach(k => delete prelimTimeMap[k])
+  activeRound.value = 'final'
+  await refreshArrangement()
+  await loadRefereeAssignments()
+}
+
 onMounted(async () => {
-  // 「自定义规则」款型目录
+  // 「自定义规则」款型目录 + AI 派遣款型就绪状态（进页即探，按钮置灰有据）
   loadArrangeStyles()
-  // AI 派遣款型的就绪状态（进入页就探一次，用户在「AI 模式」按钮上点下去之前就知道模型在不在）
   refreshAiAvailability()
-  // 年级列表：来自系统设置·年级管理（不硬编码），默认选第一个
+  // 秩序册自动生成开关
   await loadAutoOrderBook()
+
+  // 年级列表：来自系统设置·年级管理（不硬编码），默认选第一个
   try {
     const gs = await request.get('/system/grades')
     const list = Array.isArray(gs) ? gs : (gs?.records || [])
@@ -751,6 +554,7 @@ onMounted(async () => {
     gradeOptions.value = []
   }
 
+  // 项目树：按分类分组
   try {
     const events = await request.get('/events')
     if (Array.isArray(events)) {
@@ -770,330 +574,10 @@ onMounted(async () => {
     console.error('加载项目列表失败', e)
   }
 
-  // 加载已保存的编排规则，作为默认编排参数（含  款型 style_rule —— 记住上次选的款型）
-  try {
-    const rule = await request.get('/system/arrange-rule')
-    savedArrangeRule = rule || null
-    if (rule && rule.soft_constraints) {
-      const s = rule.soft_constraints
-      if (s.prefer_diff_heat !== undefined) arrangeConfig.ruleConfig.preferDiffHeat = !!s.prefer_diff_heat
-      if (s.prefer_diff_lane !== undefined) arrangeConfig.ruleConfig.preferDiffLane = !!s.prefer_diff_lane
-      if (s.ban_same_class_same_lane !== undefined) arrangeConfig.ruleConfig.banSameClassSameLane = !!s.ban_same_class_same_lane
-    }
-    const savedStyle = rule.style_rule ?? rule.style_rule
-    if (rule && savedStyle) arrangeConfig.ruleConfig.styleRule = String(savedStyle)
-  } catch (e) {
-    console.error('加载编排规则失败', e)
-  }
-
-  // 全局「裁判编排」开关（关闭时编排不分配裁判）
-  try {
-    const flag = await request.get('/arrange/referee-arrange-enabled')
-    refereeArrangeEnabled.value = flag?.enabled !== false
-  } catch (e) {
-    refereeArrangeEnabled.value = true
-  }
+  // 已保存的编排规则（默认编排参数与款型）+ 全局裁判编排开关
+  await initArrangeRule()
+  await referee.initRefereeFlag()
 })
-
-const filterNode = (value, data) => data.label.includes(value)
-
-const onEventClick = async (data) => {
-  if (!data.event) return
-  selectedEvent.value = {
-    id: data.event.id,
-    name: data.event.name,
-    gender: data.event.genderLimit,
-    isTrack: data.event.isTrack !== false && data.event.category !== '田赛',
-    needHeats: data.event.needHeats !== false,
-    advanceCount: data.event.advanceCount ?? 8,
-    drawLots: data.event.drawLots === true,
-    refereesPerGroup: data.event.refereesPerGroup ?? 0
-  }
-  prelimAdvance.value = selectedEvent.value.advanceCount
-  previewData.value = null
-  qualifiers.value = []
-  Object.keys(prelimTimeMap).forEach(k => delete prelimTimeMap[k])
-  activeRound.value = 'final'
-  await refreshArrangement()
-  await loadRefereeAssignments()
-}
-
-/** 拉取某项目全部组次裁判分配（含裁判数量配置） */
-const loadRefereeAssignments = async () => {
-  if (!selectedEvent.value) return
-  try {
-    refereeAssignments.value = await request.get('/arrange/events/' + selectedEvent.value.id + '/referees')
-  } catch (e) {
-    refereeAssignments.value = null
-  }
-}
-
-const showArrangeDialog = () => {
-  if (!selectedEvent.value) {
-    ElMessage.warning('请先选择项目')
-    return
-  }
-  dialogVisible.value = true
-}
-
-const executeArrange = async () => {
-  arranging.value = true
-  try {
-    const result = await request.post(
-      '/arrange/events/' + selectedEvent.value.id,
-      {
-        grade: arrangeConfig.grade,
-        gender: arrangeConfig.gender,
-        lanes: arrangeConfig.lanes,
-        adversarialRounds: arrangeConfig.adversarialRounds,
-        ruleConfig: arrangeConfig.ruleConfig
-      }
-    )
-    await refreshArrangement()
-    await loadRefereeAssignments()
-    previewData.value = null
-    dialogVisible.value = false
-    const timeInfo = result.executionTimeMs != null
-      ? '，耗时 ' + result.executionTimeMs + 'ms'
-      : ''
-    ElMessage.success('编排完成！共 ' + (result.statistics?.totalHeats || 0) + ' 组' + timeInfo)
-    // 规则注入（形态一）：把命中情况如实反馈（规则已作为动态约束参与编排）
-    if (result.ruleInjection && result.ruleInjection.hitCount > 0) {
-      const ri = result.ruleInjection
-      const msg = `规则注入：命中 ${ri.hitCount} 条（hard=${ri.hard}，medium=${ri.medium}，`
-        + `soft=${ri.soft}，否决=${ri.veto ? '是' : '否'}）`
-      if (ri.veto || ri.hard > 0) ElMessage.warning(msg)
-      else ElMessage.info(msg)
-    }
-    // 编排后对抗式自检：后端已在校验不通过时自动重排，此处仅把结果反馈给操作者
-    if (result.selfCheck) {
-      if (result.selfCheck.valid) {
-        if (result.selfCheck.rearrangeCount > 0) {
-          ElMessage.info('对抗式自检通过：自动重排 ' + result.selfCheck.rearrangeCount + ' 次后满足全部硬约束')
-        }
-      } else {
-        ElMessage.warning('自检仍发现 ' + (result.selfCheck.violations?.length || 0)
-          + ' 处硬约束违反，请点击「自检」查看详情并人工处理')
-      }
-    }
-  } catch (e) {
-    ElMessage.error('编排失败: ' + (e.response?.data?.message || e.message || '未知错误'))
-  } finally {
-    arranging.value = false
-  }
-}
-
-const previewArrange = async () => {
-  if (!selectedEvent.value) {
-    ElMessage.warning('请先选择项目')
-    return
-  }
-  try {
-    const result = await request.post('/arrange/preview', {
-      eventId: selectedEvent.value.id,
-      grade: arrangeConfig.grade,
-      gender: arrangeConfig.gender,
-      lanes: arrangeConfig.lanes
-    })
-    previewData.value = result
-    ElMessage.success('预览生成成功（未保存）')
-  } catch (e) {
-    ElMessage.error('预览失败: ' + (e.response?.data?.message || e.message || '未知错误'))
-  }
-}
-
-const clearArrange = async () => {
-  try {
-    await ElMessageBox.confirm('确定要清除编排结果吗？此操作不可恢复。', '确认清除', { type: 'warning' })
-    await request.delete('/arrange/events/' + selectedEvent.value.id)
-    roundsData.value = []
-    heats.value = []
-    statistics.value = null
-    arranged.value = false
-    previewData.value = null
-    qualifiers.value = []
-    ElMessage.success('编排已清除')
-  } catch (e) {
-    if (e !== 'cancel') ElMessage.error('清除失败')
-  }
-}
-
-const rollbackArrange = async () => {
-  try {
-    await ElMessageBox.confirm('确定要回滚到上一版本的编排结果吗？', '确认回滚', { type: 'warning' })
-    await request.post('/arrange/events/' + selectedEvent.value.id + '/rollback')
-    ElMessage.success('回滚成功')
-    await refreshArrangement()
-  } catch (e) {
-    if (e !== 'cancel') ElMessage.error('回滚失败: ' + (e.response?.data?.message || e.message || '未知错误'))
-  }
-}
-
-// ==================== 秩序册自动生成开关（自动编排设置） ====================
-const loadAutoOrderBook = async () => {
-  try {
-    const r = await request.get('/excel/order-book/auto')
-    autoOrderBook.value = !!(r && r.enabled)
-  } catch (e) { /* 忽略：默认关闭 */ }
-}
-const saveAutoOrderBook = async (val) => {
-  try {
-    await request.post('/excel/order-book/auto', { enabled: !!val })
-    ElMessage.success('已' + (val ? '开启' : '关闭') + '「生成预赛后自动生成秩序册」')
-  } catch (e) {
-    ElMessage.error('保存开关失败: ' + (e.response?.data?.message || e.message || ''))
-    autoOrderBook.value = !val
-  }
-}
-
-// ==================== 预赛淘汰动作 ====================
-const generatePrelim = async () => {
-  if (!selectedEvent.value) return
-  prelimWorking.value = true
-  try {
-    await request.post('/arrange/events/' + selectedEvent.value.id + '/preliminary', {
-      grade: prelimGrade.value,
-      gender: prelimGender.value
-    })
-    await refreshArrangement()
-    activeRound.value = 'preliminary'
-    applyActiveRound()
-    // 预赛成绩回填到输入框
-    const items = []
-    prelimHeats.value.forEach(h => (h.lanes || []).forEach(l => {
-      if (l.athleteId && l.prelimTime) {
-        items.push([l.athleteId, l.prelimTime])
-      }
-    }))
-    Object.keys(prelimTimeMap).forEach(k => delete prelimTimeMap[k])
-    items.forEach(([id, t]) => { prelimTimeMap[id] = t })
-    qualifiers.value = []
-    ElMessage.success('预赛编排完成，请在下方录入各组预赛成绩')
-  } catch (e) {
-    ElMessage.error('生成预赛失败: ' + (e.response?.data?.message || e.message || ''))
-  } finally {
-    prelimWorking.value = false
-  }
-}
-
-const submitPrelimTimes = async () => {
-  const items = []
-  prelimHeats.value.forEach(h => (h.lanes || []).forEach(l => {
-    const t = (prelimTimeMap[l.athleteId] || '').trim()
-    if (l.athleteId && t) items.push({ athleteId: l.athleteId, time: t })
-  }))
-  if (!items.length) {
-    ElMessage.warning('请先填写预赛成绩')
-    return
-  }
-  prelimWorking.value = true
-  try {
-    await request.post('/arrange/events/' + selectedEvent.value.id + '/prelim-results', {
-      grade: prelimGrade.value,
-      gender: prelimGender.value,
-      items
-    })
-    ElMessage.success(`已保存 ${items.length} 条预赛成绩，点击「③ 立即计算晋级」生成决赛`)
-    await loadQualifiers(true)
-  } catch (e) {
-    ElMessage.error('保存预赛成绩失败: ' + (e.response?.data?.message || e.message || ''))
-  } finally {
-    prelimWorking.value = false
-  }
-}
-
-const computeQualify = async () => {
-  prelimWorking.value = true
-  try {
-    const res = await request.post('/arrange/events/' + selectedEvent.value.id + '/qualify', {
-      grade: prelimGrade.value,
-      gender: prelimGender.value,
-      advanceCount: prelimAdvance.value
-    })
-    await refreshArrangement()
-    qualifiers.value = res.qualifiers || []
-    activeRound.value = 'final'
-    applyActiveRound()
-    const fs = res.finalSchedule
-    const slotInfo = fs ? `，决赛已排入赛程表（第${fs.day}天 ${fs.timeSlot || ''} ${fs.startTime || ''}-${fs.endTime || ''} @${fs.venue || '-'}）` : ''
-    ElMessage.success(`晋级计算完成：${res.participants || 0} 人参赛，前 ${res.qualifierCount || 0} 名晋级，决赛已自动排好${slotInfo}`, { duration: 6000 })
-  } catch (e) {
-    ElMessage.error('晋级计算失败: ' + (e.response?.data?.message || e.message || ''))
-  } finally {
-    prelimWorking.value = false
-  }
-}
-
-const loadQualifiers = async (silent) => {
-  try {
-    const res = await request.get('/arrange/events/' + selectedEvent.value.id + '/qualifiers', {
-      params: { grade: prelimGrade.value, gender: prelimGender.value }
-    })
-    qualifiers.value = Array.isArray(res) ? res : (res.records || [])
-    if (!silent) ElMessage.success('晋级名单已加载')
-  } catch (e) {
-    qualifiers.value = []
-  }
-}
-
-const exportSheet = async () => {
-  if (!selectedEvent.value) { ElMessage.warning('请先选择项目'); return }
-  try {
-    await downloadApi('/arrange/events/' + selectedEvent.value.id + '/export', '编排道次.xlsx')
-    ElMessage.success('导出成功')
-  } catch (e) { ElMessage.error(e?.message || '导出失败，请重新登录后再试') }
-}
-
-// ==================== 裁判调整（手工覆盖智能编排的自动分配） ====================
-/** 打开裁判调整对话框：拉取裁判池 + 当前分配，构建可编辑副本 */
-const openRefereeDialog = async () => {
-  if (!selectedEvent.value) { ElMessage.warning('请先选择项目'); return }
-  refereeDialogVisible.value = true
-  refereeAdjusting.value = false
-  // 拉取裁判池（兼作专长提示）
-  try {
-    const list = await request.get('/system/referees')
-    allReferees.value = Array.isArray(list) ? list : (list?.records || [])
-  } catch (e) {
-    allReferees.value = []
-  }
-  // 用当前分配初始化可编辑副本
-  const items = (refereeAssignments.value && refereeAssignments.value.items) || []
-  refereeEditItems.value = items.map(it => ({
-    grade: it.grade,
-    gender: it.gender,
-    round: it.round,
-    heat: it.heat,
-    selectedIds: (it.referees || []).map(r => r.id)
-  }))
-}
-
-/** 保存裁判调整：逐组次 PUT（仅在该项目下更新对应组次裁判） */
-const saveRefereeAdjust = async () => {
-  if (!selectedEvent.value) return
-  refereeAdjusting.value = true
-  try {
-    let ok = 0
-    for (const it of refereeEditItems.value) {
-      await request.put('/arrange/events/' + selectedEvent.value.id + '/referees/heat', {
-        grade: it.grade,
-        gender: it.gender,
-        round: it.round,
-        heat: it.heat,
-        refereeIds: it.selectedIds || []
-      })
-      ok++
-    }
-    ElMessage.success(`已更新 ${ok} 个组次的裁判安排`)
-    refereeDialogVisible.value = false
-    await loadRefereeAssignments()
-    await refreshArrangement()
-  } catch (e) {
-    ElMessage.error('裁判调整失败: ' + (e.response?.data?.message || e.message || '未知错误'))
-  } finally {
-    refereeAdjusting.value = false
-  }
-}
 </script>
 
 <style scoped>
@@ -1385,3 +869,4 @@ const saveRefereeAdjust = async () => {
 .ref-adjust-tip .el-icon { color: #1d6fc4; margin-top: 2px; flex-shrink: 0; }
 .ref-adjust-tip b { color: #1d6fc4; }
 </style>
+
