@@ -253,7 +253,14 @@ for j in range(1, 7):
         (96000 + j, aid, 9307, FIXED, FIXED, FIXED))
 c.commit(); print("[F] 加入 6 人 / 8 跑道项目 SMK-60"); c.close()
 PY
-run_auto F body_one_day.json
+# F 场景显式指定 PERFORMANCE 道次策略（默认 REGISTRATION 为顺序道 1..n）
+python3 -c '
+import json
+d=json.load(open("body_one_day.json",encoding="utf-8"))
+d["ruleLanePolicy"]="performance"
+json.dump(d,open("body_f.json","w",encoding="utf-8"),ensure_ascii=False)
+'
+run_auto F body_f.json
 
 # ===== 场景 H1：人数累计口径（班主任逐条上报，未插更） =====
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/registrations/headcount-plan" \
@@ -356,6 +363,9 @@ curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/statistics/todo" \
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/arrange/multi-event?limit=1" \
   -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o multi_after.json
 # 取一个已有班级：删掉（软删）后用同名同编码重建，验证不再撞唯一索引 500
+# 先切回第 1 届（新届无班级数据，否则拿到空列表）
+curl -s --noproxy '*' -X POST "http://127.0.0.1:$PORT/api/meets/1/activate" \
+  -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' >/dev/null
 curl -s --noproxy '*' "http://127.0.0.1:$PORT/api/classes?page=1&size=200" \
   -b cookie.txt -H 'X-Requested-With: XMLHttpRequest' -o classes_before.json
 python3 - <<'PY'
