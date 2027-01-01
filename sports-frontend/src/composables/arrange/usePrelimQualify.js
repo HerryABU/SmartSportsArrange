@@ -7,7 +7,7 @@ import request from '@/utils/request'
  */
 export function usePrelimQualify (deps = {}) {
 const selectedEvent = deps.selectedEvent
-const { refreshArrangement, applyActiveRound, activeRound } = deps
+const { refreshArrangement, applyActiveRound, activeRound, roundsData } = deps
 const prelimGrade = ref('')
 const prelimGender = ref('M')
 const prelimWorking = ref(false)

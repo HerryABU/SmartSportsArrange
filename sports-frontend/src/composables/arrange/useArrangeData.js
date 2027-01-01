@@ -8,6 +8,7 @@ import request from '@/utils/request'
  */
 export function useArrangeData (deps = {}) {
 const selectedEvent = deps.selectedEvent
+const arranged = ref(false)
 const heats = ref([])
 const statistics = ref(null)
 const mobileDrawer = ref(false)
@@ -17,20 +18,6 @@ const isFieldEvent = computed(() => !!selectedEvent.value && selectedEvent.value
 // ===== 预赛淘汰 =====
 const roundsData = ref([])
 const activeRound = ref('final')
-const prelimGrade = ref('')
-const prelimGender = ref('M')
-const prelimWorking = ref(false)
-const autoOrderBook = ref(false)
-const prelimAdvance = ref(8)
-const qualifiers = ref([])
-const prelimTimeMap = reactive({})
-const prelimEnabled = computed(() =>
-  selectedEvent.value && selectedEvent.value.isTrack !== false && selectedEvent.value.needHeats !== false
-)
-const prelimHeats = computed(() => {
-  const r = roundsData.value.find(x => x.round === 'preliminary')
-  return (r && r.heats) || []
-})
 
 const applyActiveRound = () => {
   const r = roundsData.value.find(x => x.round === activeRound.value)
