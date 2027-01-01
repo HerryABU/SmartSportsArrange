@@ -1,9 +1,0 @@
-{
-  "val_fmt_ce": 0.5195555090904236,
-  "val_fmt_acc": 1.0,
-  "val_seed_mse": 0.0034355358220636845,
-  "val_seed_spearman": 0.9972163315862417,
-  "val_fair_mse": 0.0010905417148023844,
-  "hidden": 160,
-  "layers": 5
-}
