@@ -64,6 +64,14 @@
         </el-card>
       </el-tab-pane>
 
+      <el-tab-pane label="组织申请与审核" name="organizations">
+        <SaasOrganizationsPanel />
+      </el-tab-pane>
+
+      <el-tab-pane label="地区入驻上传" name="onboarding">
+        <SaasOnboardingPanel />
+      </el-tab-pane>
+
       <el-tab-pane label="日志目录与归档" name="logs">
         <el-card shadow="never">
           <template #header>
@@ -99,6 +107,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 import { apiBase } from '@/utils/base'
 import { useAuthStore } from '@/stores/auth'
+import SaasOrganizationsPanel from './components/saas/SaasOrganizationsPanel.vue'
+import SaasOnboardingPanel from './components/saas/SaasOnboardingPanel.vue'
 
 const authStore = useAuthStore()
 const isAdmin = computed(() => authStore.isAdmin)
