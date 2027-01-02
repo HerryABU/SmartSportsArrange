@@ -104,6 +104,13 @@ final class ServerProcess {
                 "-XX:+UseSerialGC",
                 "-jar", jar.getAbsolutePath(),
                 "--spring.profiles.active=" + AppConfig.DATABASE_PROFILE,
+                // 钉死 H2 数据源：Android 上 SQLite 驱动（glibc 原生库）不可用，
+                // 命令行参数优先级最高，避免安装向导/ db-config.json 把数据源切走
+                "--spring.datasource.url=jdbc:h2:file:./data/sports_meet;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;AUTO_RECONNECT=TRUE",
+                "--spring.datasource.driver-class-name=org.h2.Driver",
+                "--spring.datasource.username=sa",
+                "--spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+                "--spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
                 "--app.port=" + AppConfig.PORT,
                 "--app.host=127.0.0.1");
         pb.directory(files);

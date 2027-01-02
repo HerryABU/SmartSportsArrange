@@ -43,6 +43,8 @@ bash build_apk.sh x86_64  ../sports-backend/target/sports-3.2.4.jar build/runtim
 ## 运行机制与边界
 
 - 首次打开会解压约 300MB 运行时到 `/data/data/com.sports.mobile/files/runtime`（界面显示进度，仅首次）；之后直接启动。
+- 全新数据库首次启动会自动完成建站安装（等价安装向导，`dbType=sqlite` 进程内口径）：默认管理员 `admin` / `admin123`，直接进入登录页；之后可在系统设置修改密码。
+- 启动参数固定 H2 数据源（url/driver/方言逐项钉死，优先级高于 `db-config.json` 与 System property），手机版不使用 SQLite/外部库。
 - 启动命令：`<files>/runtime/jdk/bin/java -Xmx512m -XX:+UseSerialGC -jar <files>/app.jar --spring.profiles.active=h2 --app.port=8899 --app.host=127.0.0.1`，工作目录为应用私有 files 目录（数据落在 `<files>/data`）。
 - 健康检查 `GET /api/system/health` 通过后 WebView 打开 `http://127.0.0.1:8899/`；超时或进程退出时展示日志尾部并支持重试。
 - `targetSdkVersion=28`：Android 10+ 禁止 targetSdk≥29 的应用执行私有目录中的可执行文件，内嵌 JRE 需按 Termux 的做法保留 28。

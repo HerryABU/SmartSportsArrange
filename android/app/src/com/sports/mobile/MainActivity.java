@@ -83,6 +83,8 @@ public class MainActivity extends Activity {
                         runOnUiThread(() -> showError("本地服务启动失败", tail));
                         return;
                     }
+                    // 全新数据库：自动完成建站（默认管理员 admin / admin123），免去小屏上走向导
+                    SetupBootstrap.ensureInstalled();
                 }
                 runOnUiThread(() -> webView.loadUrl(AppConfig.SERVER_URL));
             } catch (Throwable e) {
@@ -119,6 +121,12 @@ public class MainActivity extends Activity {
                 + "<pre>" + Html.escapeHtml(logTail == null || logTail.isEmpty() ? "(无日志输出)" : logTail)
                 + "</pre><button onclick=\"AndroidHost.retry()\">重试</button></body></html>";
         webView.loadDataWithBaseURL(null, body, "text/html", "utf-8", null);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     @Override

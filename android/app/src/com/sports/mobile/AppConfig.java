@@ -6,7 +6,8 @@ import java.io.File;
 final class AppConfig {
 
     static final int PORT = 8899;
-    static final String SERVER_URL = "http://127.0.0.1:" + PORT + "/";
+    static final String BASE_URL = "http://127.0.0.1:" + PORT + "/";
+    static final String SERVER_URL = BASE_URL;
     static final String HEALTH_URL = "http://127.0.0.1:" + PORT + "/api/system/health";
 
     static final String DATABASE_PROFILE = "h2";
