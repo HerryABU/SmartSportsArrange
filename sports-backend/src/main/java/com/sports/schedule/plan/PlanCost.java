@@ -25,8 +25,9 @@ import com.sports.service.schedule.orchestra.PredictivePlannerService;
  * 换比较口径**不应该**顺手改搜索目标，那是另一件需要单独实测的事
  * （改了搜索目标必须重新验证「重启更多不更差」这类不变量）。</p>
  *
- * <p>权重表与 Python 侧 {@code sports_ai/metrics.py::WEIGHTS} **逐位一致**，
- * 任何一边改动都必须同步另一边（{@code PlanCostTest} 会把数字钉住）。</p>
+ * <p>⚠️ 优化器内的兼项间隔分档罚分见
+ * {@code ScheduleConstraintProvider#sharedAthleteGap}：那是搜索目标的一部分，
+ * 与本表的比较口径相互独立。</p>
  *
  * @param unplaced      任何可行时段都放不下的单元（硬失败）
  * @param athleteClash  同一运动员被排进同一时段（方案本身是错的）

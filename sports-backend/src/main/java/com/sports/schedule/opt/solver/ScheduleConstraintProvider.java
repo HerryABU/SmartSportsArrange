@@ -363,6 +363,46 @@ public class ScheduleConstraintProvider implements ConstraintProvider {
     }
 
     /**
+     * 软：无法消除的兼项按「同日间隔」分档计价（先保留、再拉开）。
+     *
+     * <p>语义：同一运动员的两个项目若被迫落在同一天，两个组批时间窗的间隔越小罚分越高，
+     * 驱动求解器在同一天内把两个项目尽量拉远；跨天由 {@code spreadSharedAcrossDays} 处理，
+     * 这里只管「同一天躲不掉」的部分。分档：</p>
+     * <ul>
+     *   <li>区间交叉（gap &lt; 0）→ 200：比块断裂 120 更重，含径田交叉（此前免费）；</li>
+     *   <li>间隔 &lt; 缓冲 15 分钟 → 150：等于贴着跑；</li>
+     *   <li>间隔 &lt; 30 分钟 → 80；间隔 &lt; 60 分钟 → 30；其余 → 0。</li>
+     * </ul>
+     *
+     * <p>权重刻意压过「同批无同班人」的道次班级分散偏好（结构层小整数代价）：
+     * 宁可班级分散差一点，也要给兼项运动员留出赶场时间。</p>
+     */
+    private Constraint sharedAthleteGap(ConstraintFactory cf) {
+        return cf.forEachIncludingUnassigned(ScheduleUnit.class)
+                .filter(u -> u.isPlaced() && u.hasAthletes())
+                .join(ScheduleUnit.class, Joiners.lessThan(ScheduleUnit::getKey))
+                .filter((a, b) -> b.isPlaced() && b.hasAthletes()
+                        && a.sharesAthlete(b)
+                        && a.getPlacement().getDay() == b.getPlacement().getDay())
+                .penalize(HardMediumSoftScore.ONE_SOFT, ScheduleConstraintProvider::sharedAthleteGapPenalty)
+                .asConstraint("sharedAthleteGap");
+    }
+
+    /** 同日兼项间隔罚分（供测试与解释性上报复用同一口径） */
+    public static int sharedAthleteGapPenalty(ScheduleUnit a, ScheduleUnit b) {
+        int startA = a.getPlacement().getAbsoluteStartMinute();
+        int endA = startA + a.getDuration();
+        int startB = b.getPlacement().getAbsoluteStartMinute();
+        int endB = startB + b.getDuration();
+        int gap = Math.max(startA, startB) - Math.min(endA, endB);   // <0 即区间交叉
+        if (gap < 0) return 200;
+        if (gap < CONFLICT_BUFFER_MIN) return 150;
+        if (gap < 30) return 80;
+        if (gap < 60) return 30;
+        return 0;
+    }
+
+    /**
      * 软：径赛优先、田赛后放——同一运动员的田赛若早于/紧贴径赛结束，记软罚分。
      * 只影响排序偏好，不改变「径田可顺延」的非致命分级。
      */
