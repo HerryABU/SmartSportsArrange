@@ -75,7 +75,7 @@ def run_one(remote, db):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--db", choices=["mysql", "mariadb", "postgres", "all"], default="all")
+    ap.add_argument("--db", choices=["mysql", "mariadb", "postgres", "h2", "all"], default="all")
     args = ap.parse_args()
     dbs = ["mysql", "mariadb", "postgres"] if args.db == "all" else [args.db]
     remote = Remote()

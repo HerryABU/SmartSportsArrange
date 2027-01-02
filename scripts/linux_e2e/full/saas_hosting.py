@@ -39,11 +39,13 @@ def run(client, report, db, clients):
         report.check(False, f"[{db}] 托管脱托管（管理台会话缺失）")
         return
 
-    # 1. 能力探测
+    # 1. 能力探测：入驻上传仅限 MySQL/PG（分布式库）；SQLite 保留但禁用；H2 等其它库同样禁用
     c, r, _ = region_client.call("GET", "/api/saas/onboarding/capabilities")
     cap = data_of(r) or {}
-    report.check(c == 200 and cap.get("uploadEnabled") is True,
-                 f"[{db}] MySQL/PG 允许托管入驻上传", f"{c} {json.dumps(cap, ensure_ascii=False)[:200]}")
+    upload_allowed = db in ("mysql", "postgres")
+    report.check(c == 200 and cap.get("uploadEnabled") is upload_allowed,
+                 f"[{db}] 托管上传能力={upload_allowed}（当前库 {cap.get('currentDbType')}）",
+                 f"{c} {json.dumps(cap, ensure_ascii=False)[:200]}")
 
     # 2. 地区申请两种格式导出（伪造 organizationId 也必须被忽略，限本人组织）
     exp_ids = {}
@@ -128,8 +130,14 @@ def run(client, report, db, clients):
                 "organizationCode": "REGION_01", "organizationName": "地区托管"}
         c, r, _ = region_client.call("POST", "/api/saas/onboarding", form)
         oid = (data_of(r) or {}).get("id")
-        report.check(c == 200 and oid, f"[{db}] 合法本组织归档包通过安全扫描",
-                     f"{c} {json.dumps(r, ensure_ascii=False)[:250]}")
-        if oid:
-            c2, r2, _ = super_client.call("POST", f"/api/saas/onboarding/{oid}/review", {"approve": True})
-            report.check(c2 == 200, f"[{db}] 超管审核通过托管入驻", f"{c2} {json.dumps(r2, ensure_ascii=False)[:200]}")
+        if not upload_allowed:
+            # SQLite/H2 等非分布式库：合法包也必须被拒绝（产品边界，403/400 均可）
+            report.check(c in (400, 403),
+                         f"[{db}] 非分布式库上传合法包被正确拒绝",
+                         f"{c} {json.dumps(r, ensure_ascii=False)[:200]}")
+        else:
+            report.check(c == 200 and oid, f"[{db}] 合法本组织归档包通过安全扫描",
+                         f"{c} {json.dumps(r, ensure_ascii=False)[:250]}")
+            if oid:
+                c2, r2, _ = super_client.call("POST", f"/api/saas/onboarding/{oid}/review", {"approve": True})
+                report.check(c2 == 200, f"[{db}] 超管审核通过托管入驻", f"{c2} {json.dumps(r2, ensure_ascii=False)[:200]}")

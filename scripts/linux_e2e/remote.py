@@ -62,6 +62,14 @@ DATABASES = {
         "env": f"export POSTGRES_URL='{PG_URL}'\nexport POSTGRES_USER={PG_USER}\nexport POSTGRES_PASS={PG_PASS}\n",
         "profile": "postgres",
     },
+    # H2 文件库（profile 内嵌，MODE=MySQL）：数据文件在 run-e2e-h2/data 下，
+    # prepare 的 rm -rf run_dir 即完成重置，无需外部 reset。
+    "h2": {
+        "db": "h2",
+        "reset": "true",
+        "env": "",
+        "profile": "h2",
+    },
 }
 
 

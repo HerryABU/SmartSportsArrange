@@ -53,9 +53,12 @@ def install(client, report, db):
         if (data_of(r) or {}).get("installed"):
             report.check(True, f"[{db}] 安装向导完成（已安装）")
             return True
+        # H2 走 profile 内嵌文件库，安装向导按「进程内」口径（dbType=sqlite，不重启），
+        # 数据实际落在 h2 profile 的 H2 库上；其余库按自身类型（外部库走重启切换）。
+        wizard_type = {"h2": "sqlite"}.get(db, db)
         code, r, _ = client.call("POST", "/api/setup/install", {
             "siteName": f"Linux Full Smoke {db}", "adminUsername": "admin",
-            "adminPassword": "admin123", "dbType": db}, timeout=90)
+            "adminPassword": "admin123", "dbType": wizard_type}, timeout=90)
         if code == 200:
             report.check(True, f"[{db}] 安装向导完成")
             return True
