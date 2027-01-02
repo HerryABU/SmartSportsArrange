@@ -6,6 +6,8 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.context.annotation.Bean;
 
 import java.io.File;
@@ -31,6 +33,8 @@ public class SportsApplication {
             printHelp();
             System.exit(0);
         }
+        // === 临时目录兜底：Termux/Android 等环境 /tmp 不存在或不可写 ===
+        ensureWritableTempDir();
         // === 运行目录 .env 文件：提供数据库/运行配置（覆盖下方 db-config.json）===
         applyEnvFile();
         // === 数据库热迁移：若存在外部连接配置，启动时自动切换数据源（.env 已指定数据源时让位）===
@@ -38,6 +42,40 @@ public class SportsApplication {
         // === 应用运行配置：自定义端口/绑定地址（--app.port / --app.host 等）===
         applyAppConfig(args);
         SpringApplication.run(SportsApplication.class, args);
+    }
+
+    /**
+     * 确保 java.io.tmpdir 可用：Termux/Android 等环境默认临时目录不存在或不可写，
+     * 而 Tomcat 创建 work 目录、sqlite-jdbc 释放本地库都依赖它。
+     * 当前临时目录无法实际创建文件时，回退到运行目录下的 ./data/tmp（自动创建）。
+     */
+    private static void ensureWritableTempDir() {
+        String tmp = System.getProperty("java.io.tmpdir");
+        if (tmp != null && !tmp.isBlank() && isDirCreatable(new File(tmp))) return;
+        try {
+            File fallback = new File("./data/tmp").getCanonicalFile();
+            if (!fallback.isDirectory() && !fallback.mkdirs()) return;
+            if (!isDirCreatable(fallback)) return;
+            System.setProperty("java.io.tmpdir", fallback.getAbsolutePath());
+            // JDK 在 JVM 启动时就缓存了旧的 tmpdir，Files.createTempDirectory(prefix) 不受
+            // 之后 setProperty 影响 → 另行标记，由 WebServerFactoryCustomizer 显式指定 Tomcat 目录。
+            File docbase = new File(fallback, "docbase");
+            if (!docbase.isDirectory()) docbase.mkdirs();
+            System.setProperty("sports.tomcat.fallback-dir", fallback.getAbsolutePath());
+            System.out.println("[init] 默认临时目录不可用，改用: " + fallback.getAbsolutePath());
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 目录可写性探针：实际创建并删除一个临时文件，避免只靠 canWrite() 的误判 */
+    private static boolean isDirCreatable(File dir) {
+        if (dir == null || !dir.isDirectory()) return false;
+        try {
+            File probe = File.createTempFile("sports", ".tmp", dir);
+            return probe.delete();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** 是否请求显示帮助页（-h / --help / /? / -? / /h） */
@@ -551,12 +589,30 @@ public class SportsApplication {
         }
     }
 
+    /**
+     * 临时目录回退时（Termux/Android 等默认 /tmp 不可用），给 Tomcat 显式指定 basedir 与 docBase，
+     * 绕开 JDK 启动期已缓存的旧 java.io.tmpdir；正常环境不做任何改动。
+     */
+    @Bean
+    WebServerFactoryCustomizer<TomcatServletWebServerFactory> tomcatTempDirCustomizer() {
+        return factory -> {
+            String dir = System.getProperty("sports.tomcat.fallback-dir");
+            if (dir == null || dir.isBlank()) return;
+            File base = new File(dir);
+            if (!base.isDirectory()) return;
+            factory.setBaseDirectory(base);
+            File docBase = new File(base, "docbase");
+            if (!docBase.isDirectory()) docBase.mkdirs();
+            factory.setDocumentRoot(docBase);
+        };
+    }
+
     /** 启动时自动创建数据目录和数据库文件父目录 */
     @Bean
     ApplicationRunner ensureDataDirs() {
         return args -> {
             List<String> dirs = List.of(
-                "./data", "./data/logs", "./data/uploads",
+                "./data", "./data/tmp", "./data/logs", "./data/uploads",
                 "./data/exports", "./data/backup", "./data/avatars"
             );
             for (String dir : dirs) {
