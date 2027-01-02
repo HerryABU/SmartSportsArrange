@@ -270,7 +270,10 @@ public class ScheduleBuildComponent {
         String name = (u.event.getDefaultVenue() != null && !u.event.getDefaultVenue().isBlank())
                 ? u.event.getDefaultVenue().trim()
                 : codeToName.getOrDefault(code, code);
-        int slots = fieldVenueCodes.contains(code) ? fieldSlots : codeToParallelMax.getOrDefault(code, 1);
+        // 指定场地的独立池：一个场地名只能同时容纳一个项目，否则落库后会与
+        // 赛程自检的「同一场地重叠」口径冲突（VENUE_OVERLAP blocker）。
+        // 天数/时段不足时由求解器错开到其它时段，而不是在同一场地复刻并发槽位。
+        int slots = 1;
         Pool p = new Pool("场地-" + code, slots, java.util.List.of(name));
         dedicatedPools.put(code, p);
         return p;
