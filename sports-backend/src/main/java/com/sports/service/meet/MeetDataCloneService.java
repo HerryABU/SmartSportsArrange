@@ -133,7 +133,8 @@ public class MeetDataCloneService {
                 for (int i = 0; i < colList.size(); i++) {
                     String c = colList.get(i);
                     Object v = rs.getObject(i + 2);
-                    if ("class_info_id".equals(c) && v != null) {
+                    // 同 cloneWithAthlete：元数据列名大小写因库而异（H2 大写），比较必须不区分大小写
+                    if ("class_info_id".equalsIgnoreCase(c) && v != null) {
                         Long mapped = classMap.get(((Number) v).longValue());
                         v = mapped != null ? mapped : null;  // 旧届班级不在映射里则置空，避免指向旧届
                     }
@@ -169,7 +170,9 @@ public class MeetDataCloneService {
                 for (int i = 0; i < colList.size(); i++) {
                     String c = colList.get(i);
                     Object v = rs.getObject(i + 1);
-                    if ("athlete_id".equals(c) && v != null) {
+                    // 列名来自元数据的真实大小写（H2 返回大写），比较必须不区分大小写，
+                    // 否则重映射静默失效，克隆届的 athlete_id 全部指向旧届
+                    if ("athlete_id".equalsIgnoreCase(c) && v != null) {
                         Long mapped = athleteMap.get(((Number) v).longValue());
                         if (mapped == null) { skip = true; break; }
                         v = mapped;
@@ -185,19 +188,34 @@ public class MeetDataCloneService {
         counts.put(table, n);
     }
 
-    /** 按方言引用列名，避免 MySQL 8 保留字（如 parade_score.rank）在顺延复制 SQL 中语法错误。 */
+    /**
+     * 按方言引用列名：
+     * <ul>
+     *   <li>MySQL 族 → 反引号小写（MySQL 标识符折叠为小写，rank 等 8.0 保留字必须引用）；</li>
+     *   <li>H2 → 双引号 + 元数据真实大小写（H2 把未引用标识符折叠为大写存储，但方言引用建的列
+     *       保持小写——同表可能混两种大小写，必须按 getColumns 返回的原样引用；且 day/year 是
+     *       语法保留字，裸名直接语法报错）；</li>
+     *   <li>PG / SQLite → 裸名（标识符折叠为小写，总与建表折叠结果一致，不误伤保留字）。</li>
+     * </ul>
+     */
     private String quoteAll(Connection con, List<String> cols) throws SQLException {
         String product = con.getMetaData().getDatabaseProductName();
         String p = product == null ? "" : product.toLowerCase(Locale.ROOT);
         boolean mysqlFamily = p.contains("mysql") || p.contains("mariadb");
-        String q = mysqlFamily ? "`" : "\"";
-        return cols.stream().map(c -> q + c + q).collect(java.util.stream.Collectors.joining(","));
+        boolean h2 = p.equals("h2") || p.startsWith("h2 ");
+        return cols.stream()
+                .map(c -> mysqlFamily ? "`" + c + "`"
+                        : h2 ? "\"" + c + "\""
+                        : c)
+                .collect(java.util.stream.Collectors.joining(","));
     }
 
     /**
-     * 取表的所有列（小写、去重、跳过 id / meet_id）。
+     * 取表的所有列（**保留元数据返回的真实大小写**、去重、跳过 id / meet_id）。
      * Windows 上 MySQL 单实例常有多个库同表名：getColumns(null,null,table,null) 会把其它库的列一起返回，
      * 导致 INSERT 列重复（Column 'xxx' specified twice），必须按当前 catalog/schema 限定。
+     * H2 中同一张表可能混两种大小写（未引用列折叠为大写、方言引用列保持小写），
+     * 一律小写化会让 "DAY"→day 精确匹配失败，所以必须原样保留。
      */
     private List<String> columnsOf(Connection con, String table) throws SQLException {
         List<String> colList = new ArrayList<>();
@@ -209,9 +227,13 @@ public class MeetDataCloneService {
             colList.clear();
             try (ResultSet rs = md.getColumns(cat, schema, t, null)) {
                 while (rs.next()) {
-                    String c = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
-                    if ("id".equals(c) || "meet_id".equals(c)) continue;
-                    if (!colList.contains(c)) colList.add(c);
+                    String c = rs.getString("COLUMN_NAME");
+                    if ("id".equalsIgnoreCase(c) || "meet_id".equalsIgnoreCase(c)) continue;
+                    boolean dup = false;
+                    for (String x : colList) {
+                        if (x.equalsIgnoreCase(c)) { dup = true; break; }
+                    }
+                    if (!dup) colList.add(c);
                 }
             }
             if (!colList.isEmpty()) break;
