@@ -90,7 +90,9 @@ def run_server_console(client, report, db):
 
     cur = _ok(client, report, db, "数据库迁移当前信息", "GET", "/api/db-migration/current")
     tgts = _ok(client, report, db, "数据库迁移目标列表", "GET", "/api/db-migration/targets")
-    report.check(cur.get("type") == db and cur.get("tableCount", 0) >= 25
+    # mariadb 走 mysql 协议族，迁移服务按协议归类型为 mysql
+    expect_type = {"mariadb": "mysql"}.get(db, db)
+    report.check(cur.get("type") == expect_type and cur.get("tableCount", 0) >= 25
                  and isinstance(tgts, list) and len(tgts) >= 2,
                  f"[{db}] 迁移信息真实库类型与表数 {cur.get('type')}/{cur.get('tableCount')} targets={tgts}",
                  f"{json.dumps(cur, ensure_ascii=False)[:250]} targets={tgts}")
