@@ -138,17 +138,24 @@ public class BackupService {
         String type = detectType(conn.getMetaData().getURL());
         DatabaseMetaData md = conn.getMetaData();
         List<String> tables = new ArrayList<>();
-        try (ResultSet rs = md.getTables(null, null, "%", new String[]{"TABLE"})) {
+        // 必须按 catalog/schema 限定当前库：MariaDB 驱动在 null catalog 下会返回
+        // mysql/sys/performance_schema 等系统库的表（如 columns_priv），导出即报错。
+        String cat = null, schema = null;
+        try { cat = conn.getCatalog(); } catch (Exception ignored) { }
+        try { schema = conn.getSchema(); } catch (Exception ignored) { }
+        try (ResultSet rs = md.getTables(cat, schema, "%", new String[]{"TABLE"})) {
             while (rs.next()) tables.add(rs.getString("TABLE_NAME"));
         }
-        String quote = "mysql".equals(type) ? "`" : "\"";
+        String quote = ("mysql".equals(type) || "mariadb".equals(type)) ? "`" : "\"";
         try (PrintWriter pw = new PrintWriter(sqlFile, "UTF-8")) {
             pw.println("-- Database backup: " + LocalDateTime.now());
             for (String t : tables) {
                 try (Statement st = conn.createStatement()) {
                     // MySQL 大表：设为 Integer.MIN_VALUE 令 JDBC 驱动逐行流式返回，
                     // 避免把整表行一次性缓冲进客户端内存（OOM 风险）；SQLite 忽略此值。
+                    // MariaDB 驱动不支持 MIN_VALUE（invalid fetch size），只能用正值。
                     if ("mysql".equals(type)) st.setFetchSize(Integer.MIN_VALUE);
+                    else if (!"sqlite".equals(type)) st.setFetchSize(1000);
                     try (ResultSet rs = st.executeQuery("SELECT * FROM " + quoteIdent(t, quote))) {
                     ResultSetMetaData rsmd = rs.getMetaData();
                     int colCount = rsmd.getColumnCount();
@@ -184,7 +191,11 @@ public class BackupService {
     private String detectType(String url) {
         if (url == null) return "sqlite";
         String l = url.toLowerCase();
-        if (l.contains("mysql")) return "mysql";
+        // 必须先按 JDBC 前缀判 mariadb：库名可能含 "mysql"（如 sports_e2e_mysql），
+        // 先查 mysql 会把 jdbc:mariadb:// 误判成 MySQL。
+        if (l.startsWith("jdbc:mariadb") || l.contains(":mariadb:")) return "mariadb";
+        if (l.startsWith("jdbc:mysql") || l.contains(":mysql:")) return "mysql";
+        if (l.contains("postgres")) return "postgres";
         if (l.contains("h2")) return "h2";
         return "sqlite";
     }
