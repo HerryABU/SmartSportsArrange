@@ -34,7 +34,7 @@ import java.time.LocalDateTime;
 @Table(name = "admin_time_protection", indexes = {
         @Index(name = "idx_atp_type", columnList = "target_type"),
         @Index(name = "idx_atp_target", columnList = "target_type,target_id"),
-        @Index(name = "idx_atp_day", columnList = "day")
+        @Index(name = "idx_atp_day", columnList = "`day`")
 })
 @SQLRestriction("deleted_at IS NULL")
 public class AdminTimeProtection {

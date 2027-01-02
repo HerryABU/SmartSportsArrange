@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "event_schedule", indexes = {
         @Index(name = "idx_event_schedule_event", columnList = "event_id"),
-        @Index(name = "idx_event_schedule_day", columnList = "day")
+        @Index(name = "idx_event_schedule_day", columnList = "`day`")
 })
 public class EventSchedule {
 

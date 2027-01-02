@@ -32,7 +32,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "sports_meet", indexes = {
         @Index(name = "idx_meet_active", columnList = "active"),
-        @Index(name = "idx_meet_year", columnList = "year")
+        @Index(name = "idx_meet_year", columnList = "`year`")
 })
 public class SportsMeet {
 
