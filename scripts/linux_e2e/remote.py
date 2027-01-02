@@ -17,7 +17,7 @@ PG_USER = os.environ.get("SPORTS_PG_USER", "sports")
 PG_PASS = os.environ.get("SPORTS_PG_PASS", "sports123")
 BASE_DIR = "/home/admin/sports-stress"
 JAR_NAME = "sports-3.2.1.jar"
-PORT = 18899
+PORT = 8000
 
 MYSQL_URL = (
     "jdbc:mariadb://127.0.0.1:3306/sports_e2e_mysql"
