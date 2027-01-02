@@ -7,7 +7,7 @@ import traceback
 from remote import Client, Remote, Report, PORT as REMOTE_PORT
 from llm import run_llm
 
-from . import helpers, orchestration, results_flow, business_flow
+from . import helpers, orchestration, schedule_deep, results_flow, business_flow
 from . import advanced_flow, competition_flow, consoles, saas_hosting
 
 
@@ -17,7 +17,7 @@ def run_one(remote, db):
         print(f"\n>>> [{db}] 准备干净库与 JAR (port={REMOTE_PORT}, saas=true)", flush=True)
         run_dir = remote.prepare(db, saas_enabled=True)
         ok, msg = remote.wait_health(240)
-        report.check(ok, f"[{db}] JAR 启动健康", msg if not ok else "health 200 version=3.2.1")
+        report.check(ok, f"[{db}] JAR 启动健康", msg if not ok else "health 200 version=3.2.3")
         if not ok:
             print(remote.log_tail(run_dir, 100))
             return report.summary()
@@ -33,6 +33,9 @@ def run_one(remote, db):
 
         print(f">>> [{db}] 阶段2 复式算法模式编排全链路", flush=True)
         items, checked, by_code = orchestration.run(client, report, db)
+
+        print(f">>> [{db}] 阶段2.5 编排算法深度判定（两次编排/独立审计/兼项间隔/决赛链路）", flush=True)
+        schedule_deep.run(client, report, db, by_code)
 
         print(f">>> [{db}] 阶段3 成绩/排名/统计/导出物/秩序册", flush=True)
         results_flow.run(client, report, db, checked, by_code)

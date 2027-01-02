@@ -25,7 +25,7 @@ def setup_orgs_and_accounts(super_client, report, db):
     server_row = next((x for x in org_rows if x.get("code") == "SERVER"), None)
     server_id = server_row.get("id") if server_row else None
     report.check((ov or {}).get("service", {}).get("status") == "UP"
-                 and (ov or {}).get("service", {}).get("version") == "3.2.1"
+                 and (ov or {}).get("service", {}).get("version") == "3.2.3"
                  and (ov or {}).get("database", {}).get("status") == "UP"
                  and (ov or {}).get("database", {}).get("tableCount", 0) >= 25
                  and server_id is not None,

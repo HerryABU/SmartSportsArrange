@@ -27,15 +27,16 @@ def run(client, report, db):
     auto_arr = auto.get("autoArrange") or {}
     # residualConflicts 是规则求解器单元级软缓冲冲突计数（间隔不足），days=-1 密集编排下允许存在；
     # 硬约束以独立自检 verification（hardOk/blockerCount）与冲突清单 blocker 为准。
-    soft_only = (ver.get("hardOk") is True and ver.get("blockerCount") == 0
-                 and ver.get("warningCount", 0) == 0)
+    # 硬口径：hardOk + 0 blocker；warningCount 是非阻塞告警（如径田紧邻可顺延对），
+    # 属「无法消除的兼项先保留」语义，允许非零但必须在标签中可见。
+    hard_only = ver.get("hardOk") is True and ver.get("blockerCount") == 0
     report.check(c == 200 and auto.get("mode") == "optimize"
                  and feas.get("feasible") is True
-                 and len(items) > 0 and soft_only
+                 and len(items) > 0 and hard_only
                  and auto_arr.get("failed", 0) == 0,
                  f"[{db}] 复式算法编排可行 items={len(items)} feasible={feas.get('feasible')} "
-                 f"hardOk={ver.get('hardOk')} blocker=0 residualSoft={avoid.get('residualConflicts')} "
-                 f"warnings={len(auto.get('warnings') or [])}",
+                 f"hardOk={ver.get('hardOk')} blocker=0 warnings={ver.get('warningCount')} "
+                 f"softResidual={avoid.get('residualConflicts')} autoWarnings={len(auto.get('warnings') or [])}",
                  f"{c} mode={auto.get('mode')} feasibility={json.dumps(feas, ensure_ascii=False)[:200]} "
                  f"verification={json.dumps(ver, ensure_ascii=False)[:200]}")
     chain = {k: pf.get(k) for k in ("winner", "ga", "lns", "mnsa", "alns", "fixopt", "realConflictRefine")}
