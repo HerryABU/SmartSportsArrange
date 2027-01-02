@@ -66,8 +66,8 @@ public class AdminTimeProtection {
     @Column(name = "target_name", length = 50)
     private String targetName;
 
-    /** 第几天（1-based）；null = 适用于全部天数 */
-    @Column
+    /** 第几天（1-based）；null = 适用于全部天数；day 是 H2 保留字，需按方言引用 */
+    @Column(name = "`day`")
     private Integer day;
 
     /** 开始时间 HH:mm */

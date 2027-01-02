@@ -48,8 +48,8 @@ public class SportsMeet {
     @Column(length = 20, nullable = false)
     private String season;
 
-    /** 举办年份：年级递归与自然升级的基准 */
-    @Column(nullable = false)
+    /** 举办年份：年级递归与自然升级的基准；year 是 H2 保留字，需按方言引用 */
+    @Column(name = "`year`", nullable = false)
     private Integer year;
 
     /** 展示名：第X届Y季节运动会（由 composeName 生成） */

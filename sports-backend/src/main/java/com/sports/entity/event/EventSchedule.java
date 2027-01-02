@@ -37,8 +37,8 @@ public class EventSchedule {
     @JoinColumn(name = "event_id")
     private Event event;
 
-    /** 第几天（1-based） */
-    @Column(nullable = false)
+    /** 第几天（1-based）；day 是 H2 保留字，反引号由 Hibernate 按方言转为对应引用符 */
+    @Column(name = "`day`", nullable = false)
     private Integer day;
 
     /** 具体日期 yyyy-MM-dd（由 meet_schedule 的 startDate 推算） */
