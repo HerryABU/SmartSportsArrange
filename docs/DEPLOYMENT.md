@@ -16,6 +16,7 @@ java -jar sports-3.2.4.jar
 java -jar sports-3.2.4.jar --spring.profiles.active=mysql
 java -jar sports-3.2.4.jar --spring.profiles.active=mariadb    # MariaDB 11.x 使用官方 mariadb-java-client 驱动
 java -jar sports-3.2.4.jar --spring.profiles.active=postgres   # 需先 CREATE DATABASE sports_meet OWNER sports
+java -jar sports-3.2.4.jar --spring.profiles.active=h2         # 嵌入式 H2 文件库（MODE=MySQL），数据在 ./data/sports_meet.mv.db
 
 # 开启 SaaS 三级租户（四身份登录入口与三套独立管理台、地区导出审核、入驻上传扫描）
 # 默认关闭，登录页显示原版四类角色入口，供单位或个人单机构部署使用
