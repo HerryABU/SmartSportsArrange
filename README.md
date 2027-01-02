@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?style=flat&logo=vuedotjs" alt="Vue">
   <img src="https://img.shields.io/badge/Element%20Plus-2.14-409EFF?style=flat" alt="Element Plus">
   <img src="https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20MariaDB%20%7C%20PostgreSQL-003B57?style=flat&logo=sqlite" alt="DB">
-  <img src="https://img.shields.io/badge/version-3.2.1-4F46E5?style=flat" alt="Version">
+  <img src="https://img.shields.io/badge/version-3.2.3-4F46E5?style=flat" alt="Version">
   <img src="https://img.shields.io/badge/license-AGPL%20v3-blue" alt="License">
 </p>
 
@@ -38,7 +38,7 @@
 .\start.ps1     # 启动（默认 8080，可用 -Port 9090 自定义）
 ```
 
-已有 JAR 可直接运行 `java -jar sports-3.2.1.jar`（默认 SQLite，数据文件在 `data/`），浏览器访问 `http://localhost:8080`。首次启动进入安装向导 `/setup`，之后进入登录页 `/login`。MySQL / MariaDB / PostgreSQL 的 profile 与连接变量见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+已有 JAR 可直接运行 `java -jar sports-3.2.3.jar`（默认 SQLite，数据文件在 `data/`），浏览器访问 `http://localhost:8080`。首次启动进入安装向导 `/setup`，之后进入登录页 `/login`。MySQL / MariaDB / PostgreSQL 的 profile 与连接变量见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 > Windows CMD 用户可双击 `start.bat`；PowerShell 用户运行 `.\start.ps1`。
 

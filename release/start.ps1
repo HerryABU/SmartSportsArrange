@@ -1,4 +1,4 @@
-# 运动会智能编排系统 v3.2.1 —— 嵌入式版启动程序（自带 JDK，无需安装 Java）
+# 运动会智能编排系统 v3.2.3 —— 嵌入式版启动程序（自带 JDK，无需安装 Java）
 # 用法：
 #   .\start.ps1                        默认端口（跟随 data/app-config.json / .env SERVER_PORT，兜底 8080）
 #   .\start.ps1 -Port 8899             指定端口
@@ -12,9 +12,9 @@ param([int]$Port = -1, [Alias("Host")][string]$BindHost = "", [string]$Xmx = "")
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $root = $PSScriptRoot
-$jar = Join-Path $root "sports-3.2.1.jar"
+$jar = Join-Path $root "sports-3.2.3.jar"
 if (-not (Test-Path $jar)) {
-  Write-Host "[ERROR] 未找到 sports-3.2.1.jar，请与 start.ps1 放在同一目录" -ForegroundColor Red
+  Write-Host "[ERROR] 未找到 sports-3.2.3.jar，请与 start.ps1 放在同一目录" -ForegroundColor Red
   exit 1
 }
 
@@ -51,7 +51,7 @@ if ($BindHost -ne "") { $extra += @("--app.host=$BindHost") }
 $jvm = @()
 if ($Xmx -ne "") { $jvm += @("-Xmx$Xmx") }
 $bindTip = if ($BindHost -ne "") { "    绑定: $BindHost" } else { "" }
-Write-Host "=== 运动会智能编排系统 v3.2.1（嵌入式版：前端与 16 个模型都在 jar 内）===" -ForegroundColor Green
+Write-Host "=== 运动会智能编排系统 v3.2.3（嵌入式版：前端与 16 个模型都在 jar 内）===" -ForegroundColor Green
 Write-Host "    Java : $java" -ForegroundColor Cyan
 Write-Host "    端口 : $Port$bindTip" -ForegroundColor Cyan
 Write-Host "    访问 : http://localhost:$Port" -ForegroundColor Cyan
