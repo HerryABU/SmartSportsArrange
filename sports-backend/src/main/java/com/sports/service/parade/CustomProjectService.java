@@ -37,7 +37,10 @@ public class CustomProjectService {
     @Transactional(readOnly = true)
     public Optional<CustomProject> getByCode(String code) {
         if (code == null || code.isBlank()) return Optional.empty();
-        return customProjectRepository.findByCode(code);
+        // 顺延复制后同一 code 在多个届各存一份，必须先限定当前届，否则全局 findByCode 抛唯一结果异常
+        Long meetId = meetService.getActiveOrCreateDefault().getId();
+        Optional<CustomProject> current = customProjectRepository.findByCodeAndMeet(code, meetId);
+        return current.isPresent() ? current : customProjectRepository.findByCode(code);
     }
 
     /** 创建 / 更新一个自定义项目（id 为空则新建） */

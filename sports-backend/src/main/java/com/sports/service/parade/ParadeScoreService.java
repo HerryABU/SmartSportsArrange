@@ -41,9 +41,10 @@ public class ParadeScoreService {
     public List<ParadeScore> list(String projectCode, String grade) {
         String code = normalizeCode(projectCode);
         String normGrade = Grades.norm(grade);
+        Long meetId = meetService.getActiveOrCreateDefault().getId();
         List<ParadeScore> list = (normGrade == null || normGrade.isBlank())
-                ? paradeScoreRepository.findByProjectCode(code)
-                : paradeScoreRepository.findByProjectCode(code).stream()
+                ? paradeScoreRepository.findByMeetIdAndProjectCode(meetId, code)
+                : paradeScoreRepository.findByMeetIdAndProjectCode(meetId, code).stream()
                     .filter(p -> normGrade.equals(p.getGrade()))
                     .toList();
         list.sort(Comparator.comparing(ParadeScore::getScore).reversed());
@@ -54,6 +55,7 @@ public class ParadeScoreService {
     public List<ParadeScore> saveAll(String projectCode, List<Map<String, Object>> items) {
         String code = normalizeCode(projectCode);
         CustomProject project = resolveProject(code);
+        Long meetId = meetService.getActiveOrCreateDefault().getId();
         List<ParadeScore> saved = new ArrayList<>();
         for (Map<String, Object> item : items) {
             Long classId = item.get("classId") instanceof Number n
@@ -66,7 +68,8 @@ public class ParadeScoreService {
             ClassInfo ci = classInfoRepository.findById(classId).orElse(null);
             if (ci == null) continue;
 
-            ParadeScore existing = paradeScoreRepository.findByProjectCodeAndClassId(code, classId).orElse(null);
+            ParadeScore existing = paradeScoreRepository
+                    .findByMeetIdAndProjectCodeAndClassId(meetId, code, classId).orElse(null);
             ParadeScore ps = existing != null ? existing : new ParadeScore();
             ps.setClassInfo(ci);
             ps.setClassName(ci.getName());
@@ -113,6 +116,7 @@ public class ParadeScoreService {
     public Map<String, Object> importExcel(String projectCode, MultipartFile file) {
         String code = normalizeCode(projectCode);
         CustomProject project = resolveProject(code);
+        Long meetId = meetService.getActiveOrCreateDefault().getId();
         String fn = file.getOriginalFilename();
         log.info("导入项目[{}]得分: {}", code, fn);
         int success = 0;
@@ -165,7 +169,8 @@ public class ParadeScoreService {
                         errors.add(err);
                         continue;
                     }
-                    ParadeScore existing = paradeScoreRepository.findByProjectCodeAndClassId(code, ci.getId()).orElse(null);
+                    ParadeScore existing = paradeScoreRepository
+                            .findByMeetIdAndProjectCodeAndClassId(meetId, code, ci.getId()).orElse(null);
                     ParadeScore ps = existing != null ? existing : new ParadeScore();
                     ps.setClassInfo(ci);
                     ps.setClassName(ci.getName());

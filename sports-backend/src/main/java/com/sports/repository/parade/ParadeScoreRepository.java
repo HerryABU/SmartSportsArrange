@@ -18,8 +18,17 @@ public interface ParadeScoreRepository extends JpaRepository<ParadeScore, Long> 
     @Query("SELECT p FROM ParadeScore p WHERE p.projectCode = :projectCode AND p.deletedAt IS NULL ORDER BY p.score DESC")
     List<ParadeScore> findByProjectCode(@Param("projectCode") String projectCode);
 
+    @Query("SELECT p FROM ParadeScore p WHERE p.meet.id = :meetId AND p.projectCode = :projectCode AND p.deletedAt IS NULL ORDER BY p.score DESC")
+    List<ParadeScore> findByMeetIdAndProjectCode(@Param("meetId") Long meetId, @Param("projectCode") String projectCode);
+
     @Query("SELECT p FROM ParadeScore p WHERE p.projectCode = :projectCode AND p.classInfo.id = :classId AND p.deletedAt IS NULL")
     Optional<ParadeScore> findByProjectCodeAndClassId(@Param("projectCode") String projectCode, @Param("classId") Long classId);
+
+    /** 顺延复制后同一 projectCode+classId 在各届各存一份，查询必须限定当前届 */
+    @Query("SELECT p FROM ParadeScore p WHERE p.meet.id = :meetId AND p.projectCode = :projectCode AND p.classInfo.id = :classId AND p.deletedAt IS NULL")
+    Optional<ParadeScore> findByMeetIdAndProjectCodeAndClassId(@Param("meetId") Long meetId,
+                                                               @Param("projectCode") String projectCode,
+                                                               @Param("classId") Long classId);
 
     @Query("SELECT p FROM ParadeScore p WHERE p.deletedAt IS NULL ORDER BY p.score DESC")
     List<ParadeScore> findAllActive();
