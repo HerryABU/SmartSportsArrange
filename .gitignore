@@ -110,3 +110,6 @@ release/**/*.tar.gz
 # Python 脚本编译缓存
 __pycache__/
 *.pyc
+
+# ---------- Android 构建产�� ----------
+android/build/
