@@ -50,19 +50,19 @@ if (-not $SkipBackend) {
   Write-Host "[2/2] Backend OK" -ForegroundColor Green
 }
 
-$jar = Join-Path $root "sports-backend\target\sports-3.2.3.jar"
+$jar = Join-Path $root "sports-backend\target\sports-3.2.4.jar"
 if (Test-Path $jar) {
   # 清理根目录其它版本 jar（自动更新可能拉下不同版本号）：start.ps1 按版本号选最大，
   # 若残留比当前构建更新的 jar，会导致 build.ps1 后启动的仍是旧版更新包。
   $trash = Join-Path $root "_trash"
-  $stale = @(Get-ChildItem -Path $root -Filter "sports-*.jar" -File | Where-Object { $_.Name -ne "sports-3.2.3.jar" })
+  $stale = @(Get-ChildItem -Path $root -Filter "sports-*.jar" -File | Where-Object { $_.Name -ne "sports-3.2.4.jar" })
   if ($stale.Count -gt 0) {
     if (-not (Test-Path $trash)) { New-Item -ItemType Directory -Force -Path $trash | Out-Null }
     foreach ($s in $stale) { Move-Item -Force $s.FullName $trash -ErrorAction SilentlyContinue }
   }
   Copy-Item $jar $root -Force
-  $sizeMb = [math]::Round((Get-Item (Join-Path $root "sports-3.2.3.jar")).Length / 1MB, 1)
-  Write-Host "[OUTPUT] sports-3.2.3.jar ($sizeMb MB)" -ForegroundColor Cyan
+  $sizeMb = [math]::Round((Get-Item (Join-Path $root "sports-3.2.4.jar")).Length / 1MB, 1)
+  Write-Host "[OUTPUT] sports-3.2.4.jar ($sizeMb MB)" -ForegroundColor Cyan
 }
 
 $elapsed = $timer.Elapsed.TotalSeconds.ToString("0.0")
